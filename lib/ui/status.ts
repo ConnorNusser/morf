@@ -32,7 +32,7 @@ export const statusFrame = (color: string, strength: "full" | "soft" = "full") =
   shadowOffset: { width: 0, height: 0 },
 });
 
-export const statusPad = { h: space.lg, top: space.xl, bottom: space.lg } as const;
+export const statusPad = { h: space.lg, top: space.lg, bottom: space.md } as const;
 
 /** Glow strengths for filled accents (buttons, fills, glyphs). Kept low: the frame carries the look. */
 export const statusGlow = { fill: 0.3, glyph: 0.45, bar: 0.4 } as const;
