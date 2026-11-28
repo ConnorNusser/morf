@@ -394,7 +394,7 @@ const styles = StyleSheet.create({
     flexDirection: "row",
     alignItems: "center",
     gap: space.sm,
-    marginBottom: space.lg,
+    marginBottom: space.md,
   },
   navRow: {
     flexDirection: "row",
