@@ -1,5 +1,5 @@
 import { useTheme } from "@/contexts/ThemeContext";
-import { radius } from "@/lib/ui/tokens";
+import { statusAccent, statusFrame } from "@/lib/ui/status";
 import { Ionicons } from "@expo/vector-icons";
 import React from "react";
 import { StyleSheet, TouchableOpacity, ViewStyle } from "react-native";
@@ -32,7 +32,7 @@ function IconButton({
       hitSlop={8}
       style={[
         styles.button,
-        { backgroundColor: currentTheme.colors.surface },
+        statusFrame(statusAccent(currentTheme), "soft"),
         disabled && styles.disabled,
         style,
       ]}
@@ -52,7 +52,6 @@ const styles = StyleSheet.create({
   button: {
     width: 40,
     height: 40,
-    borderRadius: radius.control,
     alignItems: "center",
     justifyContent: "center",
   },

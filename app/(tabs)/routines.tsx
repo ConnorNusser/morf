@@ -5,6 +5,8 @@ import { formatRelativeDate } from '@/lib/ui/formatters';
 import RoutineEditorModal from '@/components/workout/RoutineEditorModal';
 import RoutineGeneratorModal from '@/components/workout/RoutineGeneratorModal';
 import RoutineProgressModal from '@/components/workout/RoutineProgressModal';
+import IconButton from '@/components/IconButton';
+import StatusButton from '@/components/ui/StatusButton';
 import ScreenBackground from '@/components/ui/ScreenBackground';
 import { useTheme } from '@/contexts/ThemeContext';
 import { useUser } from '@/contexts/UserContext';
@@ -520,24 +522,12 @@ export default function NotesScreen() {
     <ScreenBackground>
     <SafeAreaView style={layout.flex1}>
       <RNView style={styles.header}>
-        <Text weight="bold" style={[styles.headerTitle, { color: currentTheme.colors.text }]}>
+        <Text variant="screenTitle" weight="bold" tone="primary">
           Routines
         </Text>
         <RNView style={styles.headerActions}>
-          <TouchableOpacity
-            style={[styles.headerButton, { backgroundColor: currentTheme.colors.surface }]}
-            onPress={() => setShowRoutineGenerator(true)}
-            activeOpacity={0.7}
-          >
-            <Ionicons name="sparkles" size={18} color={currentTheme.colors.primary} />
-          </TouchableOpacity>
-          <TouchableOpacity
-            style={[styles.headerButton, { backgroundColor: currentTheme.colors.surface }]}
-            onPress={handleCreateRoutine}
-            activeOpacity={0.7}
-          >
-            <Ionicons name="add" size={22} color={currentTheme.colors.text} />
-          </TouchableOpacity>
+          <IconButton icon="sparkles" onPress={() => setShowRoutineGenerator(true)} iconColor={currentTheme.colors.primary} />
+          <IconButton icon="add" onPress={handleCreateRoutine} />
         </RNView>
       </RNView>
 
@@ -780,21 +770,13 @@ export default function NotesScreen() {
                 resizeMode="contain"
               />
             </RNView>
-            <Text weight="semiBold" style={[styles.emptyTitle, { color: currentTheme.colors.text }]}>
+            <Text variant="title" weight="bold" tone="primary" style={styles.emptyTitle}>
               No routines yet
             </Text>
-            <Text weight="regular" style={[styles.emptyText, { color: currentTheme.colors.text + '50' }]}>
+            <Text variant="body" tone="secondary" style={styles.emptyText}>
               Generate a personalized program{'\n'}based on your goals
             </Text>
-            <TouchableOpacity
-              style={[styles.emptyButton, { backgroundColor: currentTheme.colors.primary }]}
-              onPress={() => setShowRoutineGenerator(true)}
-              activeOpacity={0.8}
-            >
-              <Text weight="semiBold" style={[styles.emptyButtonText]}>
-                Generate with AI
-              </Text>
-            </TouchableOpacity>
+            <StatusButton title="Generate with AI" icon="sparkles" onPress={() => setShowRoutineGenerator(true)} style={styles.emptyButton} />
           </RNView>
         )}
       </ScrollView>

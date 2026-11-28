@@ -2,6 +2,7 @@ import { Text, useInk } from "@/components/Themed";
 import { useTheme } from "@/contexts/ThemeContext";
 import { radius, screenGutter, space } from "@/lib/ui/tokens";
 import { Ionicons } from "@expo/vector-icons";
+import StatusButton from "@/components/ui/StatusButton";
 import React, { ComponentProps } from "react";
 import {
   Image,
@@ -45,16 +46,7 @@ function EmptyState({ art, icon, title, subtitle, cta }: EmptyStateProps) {
         </Text>
       )}
       {cta && (
-        <TouchableOpacity
-          style={[styles.cta, { backgroundColor: currentTheme.colors.primary }]}
-          onPress={cta.onPress}
-          activeOpacity={0.85}
-        >
-          {cta.icon && <Ionicons name={cta.icon} size={18} color="#fff" />}
-          <Text variant="title" weight="semiBold" style={styles.ctaText}>
-            {cta.label}
-          </Text>
-        </TouchableOpacity>
+        <StatusButton title={cta.label} icon={cta.icon} onPress={cta.onPress} style={styles.cta} />
       )}
     </View>
   );
@@ -80,15 +72,6 @@ const styles = StyleSheet.create({
     textAlign: "center",
   },
   cta: {
-    flexDirection: "row",
-    alignItems: "center",
-    gap: space.sm,
-    paddingHorizontal: screenGutter,
-    paddingVertical: space.md,
-    borderRadius: radius.pill,
     marginTop: space.section,
-  },
-  ctaText: {
-    color: "#fff",
   },
 });

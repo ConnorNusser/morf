@@ -441,21 +441,12 @@ export const styles = StyleSheet.create({
     marginBottom: 20,
   },
   emptyTitle: {
-    fontSize: 20,
     marginBottom: 8,
   },
   emptyText: {
-    fontSize: 14,
     textAlign: 'center',
-    lineHeight: 20,
   },
   emptyButton: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 6,
-    paddingHorizontal: 20,
-    paddingVertical: 12,
-    borderRadius: 24,
     marginTop: 24,
   },
   emptyButtonText: {

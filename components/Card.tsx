@@ -1,15 +1,22 @@
+import StatusPanel from '@/components/ui/StatusPanel';
 import React from 'react';
-import { StyleProp, View, ViewStyle } from 'react-native';
+import { StyleProp, ViewStyle } from 'react-native';
 
 interface CardProps {
   children: React.ReactNode;
   style?: StyleProp<ViewStyle>;
+  /** Optional notched title. */
+  title?: string;
   padding?: number;
 }
 
-// Flat (no fill/border/shadow), full-width; `padding` only sets vertical rhythm.
-function Card({ children, style, padding = 12 }: CardProps) {
-  return <View style={[{ paddingVertical: padding }, style]}>{children}</View>;
+// Status-window card: a soft glowing frame (components/ui/StatusPanel).
+function Card({ children, style, title }: CardProps) {
+  return (
+    <StatusPanel title={title} strength="soft" style={style}>
+      {children}
+    </StatusPanel>
+  );
 }
 
 export default Card;

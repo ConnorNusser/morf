@@ -308,6 +308,8 @@ const styles = StyleSheet.create({
     borderRadius: 17,
   },
   appName: {
+    // The Morf wordmark stays in the system face (not status-window Orbitron).
+    fontFamily: "System",
     letterSpacing: track.display,
   },
   viewSelector: {
