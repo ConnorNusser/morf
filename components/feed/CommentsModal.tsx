@@ -1,6 +1,10 @@
 import { Text, View } from '@/components/Themed';
 import UserAvatar from '@/components/ui/UserAvatar';
-import { useLikePop } from '@/hooks/useLikePop';
+import StatusLikeButton from '@/components/ui/StatusLikeButton';
+import { StatusFontContext } from '@/components/ui/StatusPanel';
+import StatusTag from '@/components/ui/StatusTag';
+import { readableInkOn } from '@/lib/ui/contrast';
+import { statusAccent, statusFrame } from '@/lib/ui/status';
 import { useTheme } from '@/contexts/ThemeContext';
 import { usePauseVideosWhileOpen } from '@/contexts/VideoPlayerContext';
 import { formatRelativeTime } from '@/lib/ui/formatters';
@@ -62,13 +66,8 @@ function CommentItem({
   const likeCount = likes.length;
   const userHasLiked = currentUserId ? likes.some(l => l.user_id === currentUserId) : false;
 
-  const { likeAnimatedStyle, pop } = useLikePop();
-
-  const handleLike = () => {
-    playHapticFeedback('light', false);
-    pop();
-    onLike(comment.id);
-  };
+  const accent = statusAccent(currentTheme);
+  const handleLike = () => onLike(comment.id);
 
   const handleDelete = () => {
     playHapticFeedback('medium', false);
@@ -90,7 +89,7 @@ function CommentItem({
   };
 
   const commentContent = (
-    <View style={[styles.commentItem, { backgroundColor: currentTheme.colors.background }]}>
+    <View style={[styles.commentItem, statusFrame(accent, "soft"), { backgroundColor: currentTheme.colors.background }]}>
       <TouchableOpacity
         onPress={() => onUserPress(comment.user_id, comment.username, comment.profile_picture_url)}
         activeOpacity={0.7}
@@ -103,9 +102,11 @@ function CommentItem({
             onPress={() => onUserPress(comment.user_id, comment.username, comment.profile_picture_url)}
             activeOpacity={0.7}
           >
-            <Text style={[styles.commentUsername, { color: currentTheme.colors.text, fontWeight: '600' }]}>
-              @{comment.username}
-            </Text>
+            <StatusFontContext.Provider value={true}>
+              <Text variant="meta" weight="bold" style={{ color: accent }}>
+                @{comment.username.toUpperCase()}
+              </Text>
+            </StatusFontContext.Provider>
           </TouchableOpacity>
           <Text style={[styles.commentTime, { color: currentTheme.colors.text + '50', fontWeight: '400' }]}>
             {formatRelativeTime(new Date(comment.created_at))}
@@ -115,30 +116,7 @@ function CommentItem({
           {comment.text}
         </Text>
       </View>
-      <TouchableOpacity
-        style={styles.commentLikeButton}
-        onPress={handleLike}
-        activeOpacity={0.6}
-      >
-        <Animated.View style={likeAnimatedStyle}>
-          <Ionicons
-            name={userHasLiked ? 'heart' : 'heart-outline'}
-            size={22}
-            color={userHasLiked ? currentTheme.colors.primary : currentTheme.colors.text + '40'}
-          />
-        </Animated.View>
-        {likeCount > 0 && (
-          <Text style={[
-            styles.commentLikeCount,
-            {
-              color: userHasLiked ? currentTheme.colors.primary : currentTheme.colors.text + '50',
-              fontWeight: '500'
-            }
-          ]}>
-            {likeCount}
-          </Text>
-        )}
-      </TouchableOpacity>
+      <StatusLikeButton liked={userHasLiked} count={likeCount} onToggle={handleLike} />
     </View>
   );
 
@@ -168,6 +146,7 @@ export default function CommentsModal({
   onUserPress,
 }: CommentsModalProps) {
   const { currentTheme } = useTheme();
+  const sheetAccent = statusAccent(currentTheme);
   usePauseVideosWhileOpen(visible);
   const [commentText, setCommentText] = useState('');
   const [isSubmitting, setIsSubmitting] = useState(false);
@@ -305,14 +284,17 @@ export default function CommentsModal({
 
         <View style={[
           styles.container,
-          { backgroundColor: currentTheme.colors.background },
+          statusFrame(sheetAccent, "full"),
+          { backgroundColor: currentTheme.colors.background, borderBottomWidth: 0 },
           isKeyboardVisible && styles.containerExpanded
         ]}>
-          <View style={[styles.header, { borderBottomColor: currentTheme.colors.border }]}>
-            <View style={styles.handle} />
-            <Text variant="body" tone="primary" weight="semiBold">
-              Comments {comments.length > 0 && `(${comments.length})`}
-            </Text>
+          <View style={[styles.header, { borderBottomColor: sheetAccent + '40' }]}>
+            <View style={[styles.handle, { backgroundColor: sheetAccent }]} />
+            <StatusFontContext.Provider value={true}>
+              <Text variant="body" weight="bold" style={{ color: sheetAccent, letterSpacing: 2 }}>
+                COMMENTS{comments.length > 0 ? ` [${comments.length}]` : ''}
+              </Text>
+            </StatusFontContext.Provider>
           </View>
 
           <ScrollView
@@ -324,13 +306,11 @@ export default function CommentsModal({
           >
             {comments.length === 0 ? (
               <View style={styles.emptyState}>
-                <Ionicons name="chatbubble-outline" size={40} color={currentTheme.colors.text + '30'} />
-                <Text style={[styles.emptyTitle, { color: currentTheme.colors.text, fontWeight: '600' }]}>
+                <Ionicons name="chatbubble-outline" size={40} color={sheetAccent} />
+                <Text variant="title" weight="bold" tone="primary" style={styles.emptyTitle}>
                   No comments yet
                 </Text>
-                <Text style={[styles.emptyText, { color: currentTheme.colors.text + '60', fontWeight: '400' }]}>
-                  Be the first to comment!
-                </Text>
+                <StatusTag tag="Quest">Be the first to comment.</StatusTag>
               </View>
             ) : (
               <View style={styles.commentsList}>
@@ -355,12 +335,12 @@ export default function CommentsModal({
               onPress={focusInput}
               activeOpacity={0.7}
             >
-              <RNView style={[styles.inputWrapper, { backgroundColor: currentTheme.colors.surface }]}>
+              <RNView style={[styles.inputWrapper, statusFrame(sheetAccent, "soft")]}>
                 <Text style={[styles.placeholderText, { color: currentTheme.colors.text + '40', fontWeight: '400' }]}>
                   Add a comment...
                 </Text>
                 <RNView style={styles.sendButtonPlaceholder}>
-                  <Ionicons name="arrow-up-circle" size={28} color={currentTheme.colors.text + '30'} />
+                  <Ionicons name="caret-up" size={22} color={currentTheme.colors.text + '30'} />
                 </RNView>
               </RNView>
             </TouchableOpacity>
@@ -379,7 +359,7 @@ export default function CommentsModal({
         {(
           <InputAccessoryView nativeID={COMMENTS_INPUT_ACCESSORY_ID}>
             <RNView style={[styles.accessoryContainer, { backgroundColor: currentTheme.colors.background, borderTopColor: currentTheme.colors.border }]}>
-              <RNView style={[styles.inputWrapper, { backgroundColor: currentTheme.colors.surface }]}>
+              <RNView style={[styles.inputWrapper, statusFrame(sheetAccent, "soft")]}>
                 <TextInput
                   style={[
                     styles.input,
@@ -401,8 +381,9 @@ export default function CommentsModal({
                     styles.sendButton,
                     {
                       backgroundColor: commentText.trim() && !isSubmitting
-                        ? currentTheme.colors.primary
+                        ? sheetAccent
                         : 'transparent',
+                      borderRadius: 4,
                     }
                   ]}
                   onPress={handleSubmitComment}
@@ -412,9 +393,9 @@ export default function CommentsModal({
                     <ActivityIndicator size="small" color={currentTheme.colors.primary} />
                   ) : (
                     <Ionicons
-                      name="arrow-up-circle"
-                      size={28}
-                      color={commentText.trim() ? '#fff' : currentTheme.colors.text + '30'}
+                      name="caret-up"
+                      size={22}
+                      color={commentText.trim() ? readableInkOn(sheetAccent) : currentTheme.colors.text + '30'}
                     />
                   )}
                 </TouchableOpacity>
@@ -438,9 +419,8 @@ const styles = StyleSheet.create({
   },
   container: {
     height: SCREEN_HEIGHT * 0.5,
-    borderTopLeftRadius: 20,
-    borderTopRightRadius: 20,
-    overflow: 'hidden',
+    borderBottomLeftRadius: 0,
+    borderBottomRightRadius: 0,
   },
   containerExpanded: {
     height: SCREEN_HEIGHT * 0.8,
@@ -475,7 +455,6 @@ const styles = StyleSheet.create({
     gap: 8,
   },
   emptyTitle: {
-    fontSize: 16,
     marginTop: 8,
   },
   emptyText: {
@@ -489,7 +468,7 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'flex-start',
     gap: 10,
-    paddingVertical: 4,
+    padding: 12,
   },
   commentContent: {
     flex: 1,

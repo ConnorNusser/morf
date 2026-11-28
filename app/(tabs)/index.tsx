@@ -4,6 +4,8 @@ import CareerModal from "@/components/gamification/CareerModal";
 import LevelIntroModal from "@/components/gamification/LevelIntroModal";
 import LeagueBoard from "@/components/home/league/LeagueBoard";
 import LeagueCard from "@/components/home/league/LeagueCard";
+import StatusLevelPanel from "@/components/gamification/StatusLevelPanel";
+import StatusPanel from "@/components/ui/StatusPanel";
 import LeaderboardModal from "@/components/profile/LeaderboardModal";
 import HoloRankCard from "@/components/home/HoloRankCard";
 import Last14DaysGrid from "@/components/home/Last14DaysGrid";
@@ -298,6 +300,8 @@ export default function HomeScreen() {
           onOpenCareer={() => setShowCareer(true)}
         />
 
+        {level ? <StatusLevelPanel level={level} /> : null}
+
         <WeeklyGoalCard />
         <TodayCard />
         <LaggingMuscleCard />
@@ -312,11 +316,9 @@ export default function HomeScreen() {
           }}
         />
 
-        <NavRow
-          label="All-Time Leaderboards"
-          variant="card"
-          onPress={() => setShowLeaderboard(true)}
-        />
+        <StatusPanel title="Leaderboards">
+          <NavRow label="All-time rankings" onPress={() => setShowLeaderboard(true)} />
+        </StatusPanel>
 
         <Last14DaysGrid />
       </ScrollView>
@@ -383,7 +385,7 @@ const styles = StyleSheet.create({
   },
   content: {
     padding: screenGutter,
-    gap: space.sm,
+    gap: space.xs,
   },
   homeContent: {
     flexGrow: 1,

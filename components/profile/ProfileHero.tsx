@@ -4,7 +4,8 @@
 import { Text, useInk } from '@/components/Themed';
 import RankAvatar from '@/components/ui/RankAvatar';
 import StrengthHeadline from '@/components/ui/StrengthHeadline';
-import RankMark from '@/components/ui/RankMark';
+import StatusLevelPanel from '@/components/gamification/StatusLevelPanel';
+import StatusLevelChip from '@/components/ui/StatusLevelChip';
 import UserAvatar from '@/components/ui/UserAvatar';
 import { useTheme } from '@/contexts/ThemeContext';
 import { StrengthTier } from '@/lib/data/strengthStandards';
@@ -53,10 +54,11 @@ export default function ProfileHero({ uri, username, level, tier, overallPercent
             {username ? `@${username}` : 'Set a username'}
           </Text>
         </TouchableOpacity>
-        {level ? <RankMark level={level.level} progress={level.progress} /> : null}
+        {level ? <StatusLevelChip level={level.level} /> : null}
       </View>
       <View style={[styles.rule, { backgroundColor: ink.hairline }]} />
       <StrengthHeadline percentile={tier ? overallPercentile : 0} letterSize={112} />
+      {level ? <StatusLevelPanel level={level} /> : null}
     </View>
   );
 }
