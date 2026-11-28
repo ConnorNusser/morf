@@ -228,12 +228,12 @@ describe('anchor robustness (audit regressions)', () => {
     expect(t).toEqual({ weight: 225, reps: 6 });
   });
 
-  it('a role-recorded pyramid does not freeze — heaviest known work set anchors', () => {
-    // Nothing repeated, but every set is labeled work: trust the label.
+  it('a role-recorded pyramid does not freeze — judged at its median, not its peak', () => {
+    // judgeSession: one set at 225 must not prescribe every set at 225 next time.
     const w = session('heavy', [[185, 5], [205, 5], [225, 5]], 1);
     w.exercises[0].completedSets.forEach(s => { s.isWarmup = false; });
     const t = target(calculateRoutine(heavy, { [BENCH]: record(225, 5) }, 'lbs', [w]));
-    expect(t).toEqual({ weight: 225, reps: 6 });
+    expect(t).toEqual({ weight: 205, reps: 6 });
   });
 
   it('prescribed warmups ramp — no two warmups share a weight', () => {
@@ -364,10 +364,10 @@ describe('median-set judgment', () => {
     ]).exercises[0];
 
   it('8/9/9/4 is an overshoot, not a miss — load climbs', () => {
-    // Upper median 9 → translated to the 6-rep equivalent and held.
+    // Upper-median e1RM ≈ 9 reps at 135 → past the 6–8 range → one load step.
     const ex = judge([8, 9, 9, 4]);
-    expect(ex.workingWeight).toBe(145);
-    expect(ex.progression).toBe('maintain');
+    expect(ex.workingWeight).toBe(140);
+    expect(ex.progression).toBe('increase');
     expect(ex.sets.find(s => !s.isWarmup)?.reps).toBe(6);
   });
 

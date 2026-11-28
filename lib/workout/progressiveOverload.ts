@@ -13,23 +13,30 @@ import {
 } from '@/types';
 import { DAY_MS, roundWeight } from '@/lib/utils/utils';
 import { epleyFactor } from '@/lib/data/strengthStandards';
-import { LastPerformance, LoggedSet, nextPrescription, loadIncrement, resolveWorkingSet, NextPrescription } from './progression';
+import { judgeSession } from './judgeSession';
+import { LastPerformance, nextPrescription, loadIncrement, loadStep, NextPrescription } from './progression';
 import { getCatalogExercise } from './exerciseCatalog';
 
-/** The coach's-notebook anchor: this routine's own column in the log. */
+/** The coach's-notebook anchor: this routine's own column in the log, judged
+ *  as a whole session (judgeSession) — reps at the working weight. */
 export interface RoutineAnchor extends LastPerformance {
   at: Date;
+  /** Reps the routine prescribed that session, when recorded. */
+  targetReps?: number;
 }
 
-/** Working set from this routine's most recent readable session — other days and
+/** Judgement of this routine's most recent readable session — other days and
  *  freestyle sessions can't move it. `occurrence`: the nth slot of a duplicated
- *  exercise reads the nth logged entry. An unreadable session (nothing resolves)
- *  is skipped rather than guessed at. */
+ *  exercise reads the nth logged entry. Sessions with nothing judgeable are
+ *  skipped. */
 export function getRoutineAnchor(
   routineId: string,
   exerciseId: string,
   history: LoggedWorkout[],
   occurrence = 0,
+  /** A session must have at least this many judged working sets to count — one
+   *  checked set out of a 3-set prescription neither ratchets nor deloads. */
+  minSets = 1,
 ): RoutineAnchor | null {
   const sessions = history
     .filter(w => w.routineId === routineId)
@@ -37,15 +44,17 @@ export function getRoutineAnchor(
   for (const w of sessions) {
     const ex = (w.exercises ?? []).filter(e => e.id === exerciseId)[occurrence];
     if (!ex) continue;
-    const set = resolveWorkingSet((ex.completedSets ?? []) as LoggedSet[]);
-    if (set) return { ...set, at: new Date(w.createdAt) };
+    const judged = judgeSession(ex.completedSets ?? []);
+    if (judged && judged.sets >= minSets) return { weight: judged.weight, reps: judged.reps, unit: judged.unit, targetReps: judged.targetReps, at: new Date(w.createdAt) };
   }
   return null;
 }
 
-// Reps within this of the slot's floor are directly comparable; further out is
-// another rep range's work and gets re-expressed (equivalentWeight).
-const REP_RANGE_TOLERANCE = 2;
+// Legacy sessions (no recorded target): reps within this of the slot's floor are
+// judged as performance; further out is read as a routine edit and translated
+// (equivalentWeight). Half the floor (≥3) so ordinary misses/overshoots get
+// judged — sessions with a recorded target don't need this guess at all.
+const legacyTolerance = (floor: number) => Math.max(3, Math.round(floor / 2));
 
 // Warmups top out at this fraction of the working weight, ramping down in
 // WARMUP_RAMP_STEP steps (floored) for earlier warmups — distinct weights so a
@@ -123,7 +132,7 @@ function calculateRoutineExerciseWeights(
 
   const increment = loadIncrement(exercise.exerciseId, weightUnit);
   const range = { floor: workingReps, ceiling: workingReps + 2 };
-  const inBand = (reps: number) => Math.abs(reps - workingReps) <= REP_RANGE_TOLERANCE;
+  const inBand = (reps: number) => Math.abs(reps - workingReps) <= legacyTolerance(workingReps);
 
   const anchorStale =
     anchor && record &&
@@ -131,23 +140,30 @@ function calculateRoutineExerciseWeights(
     Date.now() - anchor.at.getTime() > ANCHOR_STALE_MS;
 
   let prescription: NextPrescription | undefined;
+  let anchored = false;
   let lastPerformed: CalculatedRoutineExercise['lastPerformed'] | undefined;
   if (anchor && !anchorStale) {
     const anchorWeight = anchor.unit === weightUnit
       ? anchor.weight
       : convertWeight(anchor.weight, anchor.unit, weightUnit);
-    if (anchorWeight === 0 || inBand(anchor.reps)) {
+    // The routine was edited since that session when its recorded target falls
+    // outside today's range; legacy sessions (no target) fall back to the reps.
+    const edited = anchor.targetReps != null
+      ? anchor.targetReps < range.floor || anchor.targetReps > range.ceiling
+      : !inBand(anchor.reps);
+    if (anchorWeight === 0 || !edited) {
       // Bodyweight anchors are reps-only — never rep-translated, whatever the reps.
       prescription = nextPrescription(
         { weight: anchorWeight, reps: anchor.reps, unit: weightUnit },
         range,
-        increment,
+        anchorWeight > 0 ? loadStep(exercise.exerciseId, anchorWeight, weightUnit) : increment,
       );
     } else {
       // Routine's reps were edited since that session — translate, don't judge.
       prescription = { weight: equivalentWeight(anchor, workingReps, weightUnit, increment), reps: workingReps, change: 'hold' };
     }
     lastPerformed = { weight: Math.round(anchorWeight), reps: anchor.reps, date: anchor.at, completed: true };
+    anchored = true;
   } else if (record) {
     // Seed from the global record and HOLD — day one validates; it never earns
     // an increase off another day's work.
@@ -194,7 +210,14 @@ function calculateRoutineExerciseWeights(
     progression,
     unit: weightUnit,
     estimated1RM,
+    anchored,
   };
+}
+
+// Multi-set slots need ≥2 judged working sets; single-set slots need one.
+function minSetsFor(exercise: RoutineExercise): number {
+  const working = Array.isArray(exercise.sets) ? exercise.sets.filter(s => !s.isWarmup).length : (exercise.sets as unknown as number) || 3;
+  return Math.min(2, Math.max(1, working));
 }
 
 /** One routine's display targets, anchored to its own history. */
@@ -216,7 +239,9 @@ export function calculateRoutine(
         exercise,
         weightUnit,
         records[exercise.exerciseId],
-        exercise.exerciseId ? getRoutineAnchor(routine.id, exercise.exerciseId, history, occurrence) : null
+        exercise.exerciseId
+          ? getRoutineAnchor(routine.id, exercise.exerciseId, history, occurrence, minSetsFor(exercise))
+          : null
       );
     }),
   };
@@ -245,7 +270,8 @@ export type AdherenceStatus = 'improving' | 'holding' | 'easing' | 'new';
 export function getExerciseAdherenceStatus(
   exercise: CalculatedRoutineExercise
 ): AdherenceStatus {
-  if (!exercise.lastPerformed) return 'new';
+  // Seeded from another day's record ≠ started in this routine.
+  if (!exercise.lastPerformed || exercise.anchored === false) return 'new';
   if (exercise.progression === 'increase') return 'improving';
   if (exercise.progression === 'decrease') return 'easing';
   return 'holding';
