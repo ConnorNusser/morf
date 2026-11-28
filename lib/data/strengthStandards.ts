@@ -363,6 +363,667 @@ export const MALE_STANDARDS: Record<string, StrengthStandard> = {
     elite: 2.50,          // 75th percentile
     god: 3.50,            // 90th percentile
   },
+  // Source: strengthlevel.com community bodyweight-ratio standards (numbers only,
+  // fetched 2026-11). SL Beginner/Novice/Intermediate/Advanced/Elite map onto
+  // beginner/intermediate/advanced/elite/god. Dumbbell ratios are per dumbbell.
+  'shrugs-barbell': { // strengthlevel.com: Barbell Shrug
+    beginner:     0.50,      // SL Beginner
+    intermediate: 1.00,      // SL Novice
+    advanced:     1.50,      // SL Intermediate
+    elite:        2.25,      // SL Advanced
+    god:          3.00,      // SL Elite
+  },
+  'shrugs-dumbbells': { // strengthlevel.com: Dumbbell Shrug
+    beginner:     0.20,      // SL Beginner
+    intermediate: 0.35,      // SL Novice
+    advanced:     0.55,      // SL Intermediate
+    elite:        0.80,      // SL Advanced
+    god:          1.10,      // SL Elite
+  },
+  'reverse-lunge-barbell': { // strengthlevel.com: Barbell Reverse Lunge
+    beginner:     0.50,      // SL Beginner
+    intermediate: 0.75,      // SL Novice
+    advanced:     1.25,      // SL Intermediate
+    elite:        1.75,      // SL Advanced
+    god:          2.25,      // SL Elite
+  },
+  'split-squat-dumbbells': { // strengthlevel.com: Dumbbell Split Squat
+    beginner:     0.15,      // SL Beginner
+    intermediate: 0.25,      // SL Novice
+    advanced:     0.40,      // SL Intermediate
+    elite:        0.60,      // SL Advanced
+    god:          0.80,      // SL Elite
+  },
+  'split-squat-barbell': { // strengthlevel.com: Split Squat
+    beginner:     0.25,      // SL Beginner
+    intermediate: 0.75,      // SL Novice
+    advanced:     1.00,      // SL Intermediate
+    elite:        1.75,      // SL Advanced
+    god:          2.25,      // SL Elite
+  },
+  'good-morning-barbell': { // strengthlevel.com: Good Morning
+    beginner:     0.25,      // SL Beginner
+    intermediate: 0.75,      // SL Novice
+    advanced:     1.00,      // SL Intermediate
+    elite:        1.50,      // SL Advanced
+    god:          2.25,      // SL Elite
+  },
+  'glute-bridge-barbell': { // strengthlevel.com: Barbell Glute Bridge
+    beginner:     0.50,      // SL Beginner
+    intermediate: 1.00,      // SL Novice
+    advanced:     1.75,      // SL Intermediate
+    elite:        2.50,      // SL Advanced
+    god:          3.75,      // SL Elite
+  },
+  'hip-abduction-machine': { // strengthlevel.com: Hip Abduction
+    beginner:     0.50,      // SL Beginner
+    intermediate: 0.75,      // SL Novice
+    advanced:     1.25,      // SL Intermediate
+    elite:        1.75,      // SL Advanced
+    god:          2.25,      // SL Elite
+  },
+  'hip-adduction-machine': { // strengthlevel.com: Hip Adduction
+    beginner:     0.50,      // SL Beginner
+    intermediate: 0.75,      // SL Novice
+    advanced:     1.25,      // SL Intermediate
+    elite:        2.00,      // SL Advanced
+    god:          2.50,      // SL Elite
+  },
+  'calf-raise-dumbbells': { // strengthlevel.com: Dumbbell Calf Raise
+    beginner:     0.10,      // SL Beginner
+    intermediate: 0.25,      // SL Novice
+    advanced:     0.45,      // SL Intermediate
+    elite:        0.75,      // SL Advanced
+    god:          1.10,      // SL Elite
+  },
+  'calf-raise-barbell': { // strengthlevel.com: Barbell Calf Raise
+    beginner:     0.50,      // SL Beginner
+    intermediate: 1.00,      // SL Novice
+    advanced:     1.50,      // SL Intermediate
+    elite:        2.25,      // SL Advanced
+    god:          3.25,      // SL Elite
+  },
+  'seated-calf-raise-machine': { // strengthlevel.com: Seated Calf Raise
+    beginner:     0.25,      // SL Beginner
+    intermediate: 0.75,      // SL Novice
+    advanced:     1.25,      // SL Intermediate
+    elite:        1.75,      // SL Advanced
+    god:          2.50,      // SL Elite
+  },
+  'calf-press-machine': { // strengthlevel.com: Sled Press Calf Raise
+    beginner:     1.00,      // SL Beginner
+    intermediate: 1.50,      // SL Novice
+    advanced:     2.50,      // SL Intermediate
+    elite:        3.75,      // SL Advanced
+    god:          5.00,      // SL Elite
+  },
+  'box-squat-barbell': { // strengthlevel.com: Box Squat
+    beginner:     1.00,      // SL Beginner
+    intermediate: 1.50,      // SL Novice
+    advanced:     2.00,      // SL Intermediate
+    elite:        2.50,      // SL Advanced
+    god:          3.25,      // SL Elite
+  },
+  'pause-squat-barbell': { // strengthlevel.com: Pause Squat
+    beginner:     0.75,      // SL Beginner
+    intermediate: 1.25,      // SL Novice
+    advanced:     1.75,      // SL Intermediate
+    elite:        2.25,      // SL Advanced
+    god:          2.75,      // SL Elite
+  },
+  'belt-squat-machine': { // strengthlevel.com: Belt Squat
+    beginner:     1.00,      // SL Beginner
+    intermediate: 1.50,      // SL Novice
+    advanced:     2.25,      // SL Intermediate
+    elite:        3.25,      // SL Advanced
+    god:          4.50,      // SL Elite
+  },
+  'rack-pull-barbell': { // strengthlevel.com: Rack Pull
+    beginner:     1.25,      // SL Beginner
+    intermediate: 1.75,      // SL Novice
+    advanced:     2.25,      // SL Intermediate
+    elite:        3.00,      // SL Advanced
+    god:          3.75,      // SL Elite
+  },
+  'deficit-deadlift-barbell': { // strengthlevel.com: Deficit Deadlift
+    beginner:     1.00,      // SL Beginner
+    intermediate: 1.50,      // SL Novice
+    advanced:     2.00,      // SL Intermediate
+    elite:        2.50,      // SL Advanced
+    god:          3.25,      // SL Elite
+  },
+  'stiff-leg-deadlift-barbell': { // strengthlevel.com: Stiff Leg Deadlift
+    beginner:     0.75,      // SL Beginner
+    intermediate: 1.25,      // SL Novice
+    advanced:     1.50,      // SL Intermediate
+    elite:        2.25,      // SL Advanced
+    god:          2.75,      // SL Elite
+  },
+  'trap-bar-deadlift-barbell': { // strengthlevel.com: Hex Bar Deadlift
+    beginner:     1.25,      // SL Beginner
+    intermediate: 1.50,      // SL Novice
+    advanced:     2.00,      // SL Intermediate
+    elite:        2.75,      // SL Advanced
+    god:          3.25,      // SL Elite
+  },
+  'pendlay-row-barbell': { // strengthlevel.com: Pendlay Row
+    beginner:     0.50,      // SL Beginner
+    intermediate: 0.75,      // SL Novice
+    advanced:     1.25,      // SL Intermediate
+    elite:        1.50,      // SL Advanced
+    god:          1.75,      // SL Elite
+  },
+  't-bar-row-barbell': { // strengthlevel.com: T Bar Row
+    beginner:     0.50,      // SL Beginner
+    intermediate: 0.75,      // SL Novice
+    advanced:     1.00,      // SL Intermediate
+    elite:        1.50,      // SL Advanced
+    god:          2.00,      // SL Elite
+  },
+  'chest-supported-row-dumbbells': { // strengthlevel.com: Chest Supported Dumbbell Row
+    beginner:     0.15,      // SL Beginner
+    intermediate: 0.30,      // SL Novice
+    advanced:     0.45,      // SL Intermediate
+    elite:        0.70,      // SL Advanced
+    god:          0.95,      // SL Elite
+  },
+  'chest-supported-row-machine': { // strengthlevel.com: Machine Row (closest match)
+    beginner:     0.50,      // SL Beginner
+    intermediate: 0.75,      // SL Novice
+    advanced:     1.25,      // SL Intermediate
+    elite:        1.75,      // SL Advanced
+    god:          2.50,      // SL Elite
+  },
+  'single-arm-row-dumbbells': { // strengthlevel.com: Dumbbell Row
+    beginner:     0.20,      // SL Beginner
+    intermediate: 0.35,      // SL Novice
+    advanced:     0.55,      // SL Intermediate
+    elite:        0.75,      // SL Advanced
+    god:          1.00,      // SL Elite
+  },
+  'meadows-row-barbell': { // strengthlevel.com: Meadows Row
+    beginner:     0.20,      // SL Beginner
+    intermediate: 0.40,      // SL Novice
+    advanced:     0.70,      // SL Intermediate
+    elite:        1.05,      // SL Advanced
+    god:          1.45,      // SL Elite
+  },
+  'straight-arm-pulldown-cables': { // strengthlevel.com: Straight Arm Pulldown
+    beginner:     0.25,      // SL Beginner
+    intermediate: 0.40,      // SL Novice
+    advanced:     0.65,      // SL Intermediate
+    elite:        1.00,      // SL Advanced
+    god:          1.35,      // SL Elite
+  },
+  'face-pull-cables': { // strengthlevel.com: Face Pull
+    beginner:     0.20,      // SL Beginner
+    intermediate: 0.35,      // SL Novice
+    advanced:     0.60,      // SL Intermediate
+    elite:        0.90,      // SL Advanced
+    god:          1.25,      // SL Elite
+  },
+  'pull-through-cables': { // strengthlevel.com: Cable Pull Through
+    beginner:     0.25,      // SL Beginner
+    intermediate: 0.50,      // SL Novice
+    advanced:     0.75,      // SL Intermediate
+    elite:        1.25,      // SL Advanced
+    god:          1.75,      // SL Elite
+  },
+  'close-grip-lat-pulldown-cables': { // strengthlevel.com: Close Grip Lat Pulldown
+    beginner:     0.75,      // SL Beginner
+    intermediate: 1.00,      // SL Novice
+    advanced:     1.25,      // SL Intermediate
+    elite:        1.50,      // SL Advanced
+    god:          1.75,      // SL Elite
+  },
+  'shrug-cables': { // strengthlevel.com: Cable Shrug
+    beginner:     0.50,      // SL Beginner
+    intermediate: 0.75,      // SL Novice
+    advanced:     1.25,      // SL Intermediate
+    elite:        2.00,      // SL Advanced
+    god:          2.50,      // SL Elite
+  },
+  'shrug-machine': { // strengthlevel.com: Machine Shrug
+    beginner:     0.75,      // SL Beginner
+    intermediate: 1.25,      // SL Novice
+    advanced:     1.75,      // SL Intermediate
+    elite:        2.50,      // SL Advanced
+    god:          3.50,      // SL Elite
+  },
+  'shrug-smith-machine': { // strengthlevel.com: Smith Machine Shrug
+    beginner:     0.75,      // SL Beginner
+    intermediate: 1.00,      // SL Novice
+    advanced:     1.50,      // SL Intermediate
+    elite:        2.25,      // SL Advanced
+    god:          2.75,      // SL Elite
+  },
+  'decline-bench-press-barbell': { // strengthlevel.com: Decline Bench Press
+    beginner:     0.75,      // SL Beginner
+    intermediate: 1.00,      // SL Novice
+    advanced:     1.25,      // SL Intermediate
+    elite:        1.75,      // SL Advanced
+    god:          2.25,      // SL Elite
+  },
+  'decline-bench-press-dumbbells': { // strengthlevel.com: Decline Dumbbell Bench Press
+    beginner:     0.20,      // SL Beginner
+    intermediate: 0.30,      // SL Novice
+    advanced:     0.45,      // SL Intermediate
+    elite:        0.65,      // SL Advanced
+    god:          0.90,      // SL Elite
+  },
+  'close-grip-bench-press-barbell': { // strengthlevel.com: Close Grip Bench Press
+    beginner:     0.50,      // SL Beginner
+    intermediate: 0.75,      // SL Novice
+    advanced:     1.25,      // SL Intermediate
+    elite:        1.50,      // SL Advanced
+    god:          2.00,      // SL Elite
+  },
+  'incline-fly-dumbbells': { // strengthlevel.com: Incline Dumbbell Fly
+    beginner:     0.10,      // SL Beginner
+    intermediate: 0.20,      // SL Novice
+    advanced:     0.30,      // SL Intermediate
+    elite:        0.45,      // SL Advanced
+    god:          0.65,      // SL Elite
+  },
+  'dumbbell-pullover-dumbbells': { // strengthlevel.com: Dumbbell Pullover
+    beginner:     0.15,      // SL Beginner
+    intermediate: 0.30,      // SL Novice
+    advanced:     0.45,      // SL Intermediate
+    elite:        0.65,      // SL Advanced
+    god:          0.85,      // SL Elite
+  },
+  'floor-press-barbell': { // strengthlevel.com: Floor Press
+    beginner:     0.50,      // SL Beginner
+    intermediate: 0.75,      // SL Novice
+    advanced:     1.25,      // SL Intermediate
+    elite:        1.50,      // SL Advanced
+    god:          2.25,      // SL Elite
+  },
+  'floor-press-dumbbells': { // strengthlevel.com: Dumbbell Floor Press
+    beginner:     0.15,      // SL Beginner
+    intermediate: 0.30,      // SL Novice
+    advanced:     0.45,      // SL Intermediate
+    elite:        0.60,      // SL Advanced
+    god:          0.85,      // SL Elite
+  },
+  'landmine-press-barbell': { // strengthlevel.com: Landmine Press
+    beginner:     0.25,      // SL Beginner
+    intermediate: 0.45,      // SL Novice
+    advanced:     0.70,      // SL Intermediate
+    elite:        1.05,      // SL Advanced
+    god:          1.45,      // SL Elite
+  },
+  'front-raise-dumbbells': { // strengthlevel.com: Dumbbell Front Raise
+    beginner:     0.05,      // SL Beginner
+    intermediate: 0.10,      // SL Novice
+    advanced:     0.20,      // SL Intermediate
+    elite:        0.35,      // SL Advanced
+    god:          0.50,      // SL Elite
+  },
+  'front-raise-barbell': { // strengthlevel.com: Barbell Front Raise
+    beginner:     0.10,      // SL Beginner
+    intermediate: 0.20,      // SL Novice
+    advanced:     0.45,      // SL Intermediate
+    elite:        0.80,      // SL Advanced
+    god:          1.15,      // SL Elite
+  },
+  'upright-row-barbell': { // strengthlevel.com: Upright Row
+    beginner:     0.25,      // SL Beginner
+    intermediate: 0.45,      // SL Novice
+    advanced:     0.75,      // SL Intermediate
+    elite:        1.05,      // SL Advanced
+    god:          1.45,      // SL Elite
+  },
+  'upright-row-dumbbells': { // strengthlevel.com: Dumbbell Upright Row
+    beginner:     0.10,      // SL Beginner
+    intermediate: 0.20,      // SL Novice
+    advanced:     0.30,      // SL Intermediate
+    elite:        0.45,      // SL Advanced
+    god:          0.65,      // SL Elite
+  },
+  'upright-row-cables': { // strengthlevel.com: Cable Upright Row
+    beginner:     0.25,      // SL Beginner
+    intermediate: 0.50,      // SL Novice
+    advanced:     0.75,      // SL Intermediate
+    elite:        1.25,      // SL Advanced
+    god:          1.50,      // SL Elite
+  },
+  'push-press-barbell': { // strengthlevel.com: Push Press
+    beginner:     0.50,      // SL Beginner
+    intermediate: 0.75,      // SL Novice
+    advanced:     1.00,      // SL Intermediate
+    elite:        1.25,      // SL Advanced
+    god:          1.75,      // SL Elite
+  },
+  'push-press-dumbbells': { // strengthlevel.com: Dumbbell Push Press
+    beginner:     0.15,      // SL Beginner
+    intermediate: 0.25,      // SL Novice
+    advanced:     0.40,      // SL Intermediate
+    elite:        0.60,      // SL Advanced
+    god:          0.80,      // SL Elite
+  },
+  'machine-lateral-raise-machine': { // strengthlevel.com: Machine Lateral Raise
+    beginner:     0.30,      // SL Beginner
+    intermediate: 0.50,      // SL Novice
+    advanced:     0.75,      // SL Intermediate
+    elite:        1.10,      // SL Advanced
+    god:          1.45,      // SL Elite
+  },
+  'seated-overhead-press-dumbbells': { // strengthlevel.com: Seated Dumbbell Shoulder Press
+    beginner:     0.20,      // SL Beginner
+    intermediate: 0.30,      // SL Novice
+    advanced:     0.40,      // SL Intermediate
+    elite:        0.55,      // SL Advanced
+    god:          0.70,      // SL Elite
+  },
+  'seated-overhead-press-barbell': { // strengthlevel.com: Seated Shoulder Press
+    beginner:     0.50,      // SL Beginner
+    intermediate: 0.50,      // SL Novice
+    advanced:     1.00,      // SL Intermediate
+    elite:        1.25,      // SL Advanced
+    god:          1.50,      // SL Elite
+  },
+  'ez-bar-curl-barbell': { // strengthlevel.com: EZ Bar Curl
+    beginner:     0.30,      // SL Beginner
+    intermediate: 0.40,      // SL Novice
+    advanced:     0.60,      // SL Intermediate
+    elite:        0.80,      // SL Advanced
+    god:          1.00,      // SL Elite
+  },
+  'incline-curl-dumbbells': { // strengthlevel.com: Incline Dumbbell Curl
+    beginner:     0.10,      // SL Beginner
+    intermediate: 0.15,      // SL Novice
+    advanced:     0.25,      // SL Intermediate
+    elite:        0.35,      // SL Advanced
+    god:          0.45,      // SL Elite
+  },
+  'concentration-curl-dumbbells': { // strengthlevel.com: Dumbbell Concentration Curl
+    beginner:     0.10,      // SL Beginner
+    intermediate: 0.20,      // SL Novice
+    advanced:     0.25,      // SL Intermediate
+    elite:        0.40,      // SL Advanced
+    god:          0.50,      // SL Elite
+  },
+  'spider-curl-barbell': { // strengthlevel.com: Spider Curl
+    beginner:     0.15,      // SL Beginner
+    intermediate: 0.25,      // SL Novice
+    advanced:     0.45,      // SL Intermediate
+    elite:        0.65,      // SL Advanced
+    god:          0.90,      // SL Elite
+  },
+  'reverse-curl-barbell': { // strengthlevel.com: Reverse Barbell Curl
+    beginner:     0.15,      // SL Beginner
+    intermediate: 0.30,      // SL Novice
+    advanced:     0.50,      // SL Intermediate
+    elite:        0.75,      // SL Advanced
+    god:          1.00,      // SL Elite
+  },
+  'wrist-curl-dumbbells': { // strengthlevel.com: Dumbbell Wrist Curl
+    beginner:     0.10,      // SL Beginner
+    intermediate: 0.20,      // SL Novice
+    advanced:     0.35,      // SL Intermediate
+    elite:        0.55,      // SL Advanced
+    god:          0.75,      // SL Elite
+  },
+  'machine-curl-machine': { // strengthlevel.com: Machine Bicep Curl
+    beginner:     0.30,      // SL Beginner
+    intermediate: 0.50,      // SL Novice
+    advanced:     0.70,      // SL Intermediate
+    elite:        1.00,      // SL Advanced
+    god:          1.35,      // SL Elite
+  },
+  'preacher-curl-barbell': { // strengthlevel.com: Preacher Curl
+    beginner:     0.25,      // SL Beginner
+    intermediate: 0.40,      // SL Novice
+    advanced:     0.55,      // SL Intermediate
+    elite:        0.80,      // SL Advanced
+    god:          1.05,      // SL Elite
+  },
+  'skull-crushers-barbell': { // strengthlevel.com: Lying Tricep Extension
+    beginner:     0.20,      // SL Beginner
+    intermediate: 0.35,      // SL Novice
+    advanced:     0.55,      // SL Intermediate
+    elite:        0.75,      // SL Advanced
+    god:          1.00,      // SL Elite
+  },
+  'tricep-kickback-dumbbells': { // strengthlevel.com: Dumbbell Tricep Kickback
+    beginner:     0.05,      // SL Beginner
+    intermediate: 0.10,      // SL Novice
+    advanced:     0.25,      // SL Intermediate
+    elite:        0.35,      // SL Advanced
+    god:          0.50,      // SL Elite
+  },
+  'tricep-dip-machine': { // strengthlevel.com: Seated Dip Machine
+    beginner:     0.75,      // SL Beginner
+    intermediate: 1.00,      // SL Novice
+    advanced:     1.50,      // SL Intermediate
+    elite:        2.00,      // SL Advanced
+    god:          2.50,      // SL Elite
+  },
+  'jm-press-barbell': { // strengthlevel.com: JM Press
+    beginner:     0.25,      // SL Beginner
+    intermediate: 0.50,      // SL Novice
+    advanced:     0.75,      // SL Intermediate
+    elite:        1.25,      // SL Advanced
+    god:          1.50,      // SL Elite
+  },
+  'overhead-tricep-extension-dumbbells': { // strengthlevel.com: Dumbbell Tricep Extension
+    beginner:     0.05,      // SL Beginner
+    intermediate: 0.15,      // SL Novice
+    advanced:     0.25,      // SL Intermediate
+    elite:        0.45,      // SL Advanced
+    god:          0.60,      // SL Elite
+  },
+  'cable-crunch-cables': { // strengthlevel.com: Cable Crunch
+    beginner:     0.25,      // SL Beginner
+    intermediate: 0.50,      // SL Novice
+    advanced:     0.75,      // SL Intermediate
+    elite:        1.25,      // SL Advanced
+    god:          1.75,      // SL Elite
+  },
+  'wood-chop-cables': { // strengthlevel.com: Cable Woodchopper
+    beginner:     0.10,      // SL Beginner
+    intermediate: 0.25,      // SL Novice
+    advanced:     0.45,      // SL Intermediate
+    elite:        0.75,      // SL Advanced
+    god:          1.10,      // SL Elite
+  },
+  'power-clean-barbell': { // strengthlevel.com: Power Clean
+    beginner:     0.50,      // SL Beginner
+    intermediate: 0.75,      // SL Novice
+    advanced:     1.00,      // SL Intermediate
+    elite:        1.50,      // SL Advanced
+    god:          1.75,      // SL Elite
+  },
+  'hang-clean-barbell': { // strengthlevel.com: Hang Clean
+    beginner:     0.50,      // SL Beginner
+    intermediate: 0.75,      // SL Novice
+    advanced:     1.00,      // SL Intermediate
+    elite:        1.50,      // SL Advanced
+    god:          1.75,      // SL Elite
+  },
+  'clean-and-jerk-barbell': { // strengthlevel.com: Clean and Jerk
+    beginner:     0.50,      // SL Beginner
+    intermediate: 0.75,      // SL Novice
+    advanced:     1.25,      // SL Intermediate
+    elite:        1.50,      // SL Advanced
+    god:          2.00,      // SL Elite
+  },
+  'snatch-barbell': { // strengthlevel.com: Snatch
+    beginner:     0.50,      // SL Beginner
+    intermediate: 0.75,      // SL Novice
+    advanced:     1.00,      // SL Intermediate
+    elite:        1.25,      // SL Advanced
+    god:          1.50,      // SL Elite
+  },
+  'push-jerk-barbell': { // strengthlevel.com: Push Jerk
+    beginner:     0.50,      // SL Beginner
+    intermediate: 0.75,      // SL Novice
+    advanced:     1.00,      // SL Intermediate
+    elite:        1.50,      // SL Advanced
+    god:          1.75,      // SL Elite
+  },
+  'clean-and-press-barbell': { // strengthlevel.com: Clean and Press
+    beginner:     0.50,      // SL Beginner
+    intermediate: 0.75,      // SL Novice
+    advanced:     1.00,      // SL Intermediate
+    elite:        1.25,      // SL Advanced
+    god:          1.50,      // SL Elite
+  },
+  'thruster-barbell': { // strengthlevel.com: Thruster
+    beginner:     0.50,      // SL Beginner
+    intermediate: 0.50,      // SL Novice
+    advanced:     1.00,      // SL Intermediate
+    elite:        1.25,      // SL Advanced
+    god:          1.75,      // SL Elite
+  },
+  'thruster-dumbbells': { // strengthlevel.com: Dumbbell Thruster
+    beginner:     0.05,      // SL Beginner
+    intermediate: 0.15,      // SL Novice
+    advanced:     0.30,      // SL Intermediate
+    elite:        0.50,      // SL Advanced
+    god:          0.70,      // SL Elite
+  },
+  'seated-leg-curl-machine': { // strengthlevel.com: Seated Leg Curl
+    beginner:     0.50,      // SL Beginner
+    intermediate: 0.75,      // SL Novice
+    advanced:     1.00,      // SL Intermediate
+    elite:        1.50,      // SL Advanced
+    god:          2.00,      // SL Elite
+  },
+  'lying-leg-curl-machine': { // strengthlevel.com: Lying Leg Curl
+    beginner:     0.25,      // SL Beginner
+    intermediate: 0.50,      // SL Novice
+    advanced:     0.75,      // SL Intermediate
+    elite:        1.25,      // SL Advanced
+    god:          1.50,      // SL Elite
+  },
+  'zercher-squat-barbell': { // strengthlevel.com: Zercher Squat
+    beginner:     0.75,      // SL Beginner
+    intermediate: 1.00,      // SL Novice
+    advanced:     1.50,      // SL Intermediate
+    elite:        2.00,      // SL Advanced
+    god:          2.50,      // SL Elite
+  },
+  'safety-bar-squat-barbell': { // strengthlevel.com: Safety Bar Squat
+    beginner:     0.75,      // SL Beginner
+    intermediate: 1.25,      // SL Novice
+    advanced:     1.75,      // SL Intermediate
+    elite:        2.25,      // SL Advanced
+    god:          3.00,      // SL Elite
+  },
+  'overhead-squat-barbell': { // strengthlevel.com: Overhead Squat
+    beginner:     0.25,      // SL Beginner
+    intermediate: 0.50,      // SL Novice
+    advanced:     1.00,      // SL Intermediate
+    elite:        1.25,      // SL Advanced
+    god:          1.75,      // SL Elite
+  },
+  'squat-dumbbells': { // strengthlevel.com: Dumbbell Squat
+    beginner:     0.15,      // SL Beginner
+    intermediate: 0.25,      // SL Novice
+    advanced:     0.45,      // SL Intermediate
+    elite:        0.65,      // SL Advanced
+    god:          0.90,      // SL Elite
+  },
+  'deadlift-dumbbells': { // strengthlevel.com: Dumbbell Deadlift
+    beginner:     0.15,      // SL Beginner
+    intermediate: 0.35,      // SL Novice
+    advanced:     0.55,      // SL Intermediate
+    elite:        0.80,      // SL Advanced
+    god:          1.15,      // SL Elite
+  },
+  'snatch-grip-deadlift-barbell': { // strengthlevel.com: Snatch Deadlift
+    beginner:     0.75,      // SL Beginner
+    intermediate: 1.25,      // SL Novice
+    advanced:     1.75,      // SL Intermediate
+    elite:        2.25,      // SL Advanced
+    god:          3.00,      // SL Elite
+  },
+  'reverse-grip-lat-pulldown-cables': { // strengthlevel.com: Reverse Grip Lat Pulldown
+    beginner:     0.50,      // SL Beginner
+    intermediate: 0.75,      // SL Novice
+    advanced:     1.25,      // SL Intermediate
+    elite:        1.50,      // SL Advanced
+    god:          2.00,      // SL Elite
+  },
+  'behind-the-neck-press-barbell': { // strengthlevel.com: Behind The Neck Press
+    beginner:     0.35,      // SL Beginner
+    intermediate: 0.50,      // SL Novice
+    advanced:     0.75,      // SL Intermediate
+    elite:        1.05,      // SL Advanced
+    god:          1.35,      // SL Elite
+  },
+  'z-press-barbell': { // strengthlevel.com: Z Press
+    beginner:     0.35,      // SL Beginner
+    intermediate: 0.50,      // SL Novice
+    advanced:     0.75,      // SL Intermediate
+    elite:        1.00,      // SL Advanced
+    god:          1.25,      // SL Elite
+  },
+  'rope-hammer-curl-cables': { // strengthlevel.com: Cable Hammer Curl
+    beginner:     0.20,      // SL Beginner
+    intermediate: 0.35,      // SL Novice
+    advanced:     0.55,      // SL Intermediate
+    elite:        0.80,      // SL Advanced
+    god:          1.15,      // SL Elite
+  },
+  'zottman-curl-dumbbells': { // strengthlevel.com: Zottman Curl
+    beginner:     0.05,      // SL Beginner
+    intermediate: 0.15,      // SL Novice
+    advanced:     0.25,      // SL Intermediate
+    elite:        0.35,      // SL Advanced
+    god:          0.55,      // SL Elite
+  },
+  'machine-tricep-extension-machine': { // strengthlevel.com: Machine Tricep Extension
+    beginner:     0.25,      // SL Beginner
+    intermediate: 0.50,      // SL Novice
+    advanced:     1.00,      // SL Intermediate
+    elite:        1.25,      // SL Advanced
+    god:          1.75,      // SL Elite
+  },
+  'tate-press-dumbbells': { // strengthlevel.com: Tate Press
+    beginner:     0.05,      // SL Beginner
+    intermediate: 0.15,      // SL Novice
+    advanced:     0.30,      // SL Intermediate
+    elite:        0.50,      // SL Advanced
+    god:          0.75,      // SL Elite
+  },
+  'reverse-wrist-curl-dumbbells': { // strengthlevel.com: Dumbbell Reverse Wrist Curl
+    beginner:     0.05,      // SL Beginner
+    intermediate: 0.10,      // SL Novice
+    advanced:     0.20,      // SL Intermediate
+    elite:        0.35,      // SL Advanced
+    god:          0.55,      // SL Elite
+  },
+  'side-bend-dumbbells': { // strengthlevel.com: Dumbbell Side Bend
+    beginner:     0.10,      // SL Beginner
+    intermediate: 0.25,      // SL Novice
+    advanced:     0.45,      // SL Intermediate
+    elite:        0.70,      // SL Advanced
+    god:          1.05,      // SL Elite
+  },
+  'snatch-dumbbells': { // strengthlevel.com: Dumbbell Snatch
+    beginner:     0.10,      // SL Beginner
+    intermediate: 0.25,      // SL Novice
+    advanced:     0.40,      // SL Intermediate
+    elite:        0.60,      // SL Advanced
+    god:          0.85,      // SL Elite
+  },
+  'reverse-curl-dumbbells': { // strengthlevel.com: Dumbbell Reverse Curl
+    beginner:     0.05,      // SL Beginner
+    intermediate: 0.10,      // SL Novice
+    advanced:     0.25,      // SL Intermediate
+    elite:        0.40,      // SL Advanced
+    god:          0.60,      // SL Elite
+  },
+  'single-arm-lat-pulldown-cables': { // strengthlevel.com: One Arm Lat Pulldown
+    beginner:     0.30,      // SL Beginner
+    intermediate: 0.45,      // SL Novice
+    advanced:     0.70,      // SL Intermediate
+    elite:        1.00,      // SL Advanced
+    god:          1.35,      // SL Elite
+  },
 };
 
 export const FEMALE_STANDARDS: Record<string, StrengthStandard> = {
@@ -723,6 +1384,667 @@ export const FEMALE_STANDARDS: Record<string, StrengthStandard> = {
     advanced: 1.50,       // 50th percentile
     elite: 2.25,          // 75th percentile
     god: 3.00,            // 90th percentile
+  },
+  // Source: strengthlevel.com community bodyweight-ratio standards (numbers only,
+  // fetched 2026-11). SL Beginner/Novice/Intermediate/Advanced/Elite map onto
+  // beginner/intermediate/advanced/elite/god. Dumbbell ratios are per dumbbell.
+  'shrugs-barbell': { // strengthlevel.com: Barbell Shrug
+    beginner:     0.25,      // SL Beginner
+    intermediate: 0.50,      // SL Novice
+    advanced:     1.00,      // SL Intermediate
+    elite:        1.50,      // SL Advanced
+    god:          2.25,      // SL Elite
+  },
+  'shrugs-dumbbells': { // strengthlevel.com: Dumbbell Shrug
+    beginner:     0.10,      // SL Beginner
+    intermediate: 0.20,      // SL Novice
+    advanced:     0.40,      // SL Intermediate
+    elite:        0.60,      // SL Advanced
+    god:          0.85,      // SL Elite
+  },
+  'reverse-lunge-barbell': { // strengthlevel.com: Barbell Reverse Lunge
+    beginner:     0.50,      // SL Beginner
+    intermediate: 0.50,      // SL Novice
+    advanced:     0.75,      // SL Intermediate
+    elite:        1.25,      // SL Advanced
+    god:          1.50,      // SL Elite
+  },
+  'split-squat-dumbbells': { // strengthlevel.com: Dumbbell Split Squat
+    beginner:     0.10,      // SL Beginner
+    intermediate: 0.20,      // SL Novice
+    advanced:     0.30,      // SL Intermediate
+    elite:        0.45,      // SL Advanced
+    god:          0.60,      // SL Elite
+  },
+  'split-squat-barbell': { // strengthlevel.com: Split Squat
+    beginner:     0.25,      // SL Beginner
+    intermediate: 0.50,      // SL Novice
+    advanced:     0.75,      // SL Intermediate
+    elite:        1.25,      // SL Advanced
+    god:          1.50,      // SL Elite
+  },
+  'good-morning-barbell': { // strengthlevel.com: Good Morning
+    beginner:     0.25,      // SL Beginner
+    intermediate: 0.45,      // SL Novice
+    advanced:     0.70,      // SL Intermediate
+    elite:        1.05,      // SL Advanced
+    god:          1.40,      // SL Elite
+  },
+  'glute-bridge-barbell': { // strengthlevel.com: Barbell Glute Bridge
+    beginner:     0.50,      // SL Beginner
+    intermediate: 0.75,      // SL Novice
+    advanced:     1.50,      // SL Intermediate
+    elite:        2.25,      // SL Advanced
+    god:          3.25,      // SL Elite
+  },
+  'hip-abduction-machine': { // strengthlevel.com: Hip Abduction
+    beginner:     0.50,      // SL Beginner
+    intermediate: 0.75,      // SL Novice
+    advanced:     1.00,      // SL Intermediate
+    elite:        1.50,      // SL Advanced
+    god:          2.00,      // SL Elite
+  },
+  'hip-adduction-machine': { // strengthlevel.com: Hip Adduction
+    beginner:     0.25,      // SL Beginner
+    intermediate: 0.75,      // SL Novice
+    advanced:     1.00,      // SL Intermediate
+    elite:        1.50,      // SL Advanced
+    god:          2.00,      // SL Elite
+  },
+  'calf-raise-dumbbells': { // strengthlevel.com: Dumbbell Calf Raise
+    beginner:     0.10,      // SL Beginner
+    intermediate: 0.20,      // SL Novice
+    advanced:     0.35,      // SL Intermediate
+    elite:        0.55,      // SL Advanced
+    god:          0.80,      // SL Elite
+  },
+  'calf-raise-barbell': { // strengthlevel.com: Barbell Calf Raise
+    beginner:     0.50,      // SL Beginner
+    intermediate: 0.75,      // SL Novice
+    advanced:     1.25,      // SL Intermediate
+    elite:        1.75,      // SL Advanced
+    god:          2.50,      // SL Elite
+  },
+  'seated-calf-raise-machine': { // strengthlevel.com: Seated Calf Raise
+    beginner:     0.25,      // SL Beginner
+    intermediate: 0.50,      // SL Novice
+    advanced:     1.00,      // SL Intermediate
+    elite:        1.75,      // SL Advanced
+    god:          2.25,      // SL Elite
+  },
+  'calf-press-machine': { // strengthlevel.com: Sled Press Calf Raise
+    beginner:     0.50,      // SL Beginner
+    intermediate: 1.25,      // SL Novice
+    advanced:     2.00,      // SL Intermediate
+    elite:        3.00,      // SL Advanced
+    god:          4.25,      // SL Elite
+  },
+  'box-squat-barbell': { // strengthlevel.com: Box Squat
+    beginner:     0.50,      // SL Beginner
+    intermediate: 1.00,      // SL Novice
+    advanced:     1.25,      // SL Intermediate
+    elite:        1.75,      // SL Advanced
+    god:          2.25,      // SL Elite
+  },
+  'pause-squat-barbell': { // strengthlevel.com: Pause Squat
+    beginner:     0.50,      // SL Beginner
+    intermediate: 0.75,      // SL Novice
+    advanced:     1.25,      // SL Intermediate
+    elite:        1.50,      // SL Advanced
+    god:          2.00,      // SL Elite
+  },
+  'belt-squat-machine': { // strengthlevel.com: Belt Squat
+    beginner:     0.50,      // SL Beginner
+    intermediate: 1.00,      // SL Novice
+    advanced:     1.75,      // SL Intermediate
+    elite:        2.50,      // SL Advanced
+    god:          3.50,      // SL Elite
+  },
+  'rack-pull-barbell': { // strengthlevel.com: Rack Pull
+    beginner:     0.75,      // SL Beginner
+    intermediate: 1.25,      // SL Novice
+    advanced:     1.75,      // SL Intermediate
+    elite:        2.25,      // SL Advanced
+    god:          3.00,      // SL Elite
+  },
+  'deficit-deadlift-barbell': { // strengthlevel.com: Deficit Deadlift
+    beginner:     0.75,      // SL Beginner
+    intermediate: 1.00,      // SL Novice
+    advanced:     1.50,      // SL Intermediate
+    elite:        2.00,      // SL Advanced
+    god:          2.25,      // SL Elite
+  },
+  'stiff-leg-deadlift-barbell': { // strengthlevel.com: Stiff Leg Deadlift
+    beginner:     0.50,      // SL Beginner
+    intermediate: 0.75,      // SL Novice
+    advanced:     1.00,      // SL Intermediate
+    elite:        1.50,      // SL Advanced
+    god:          2.00,      // SL Elite
+  },
+  'trap-bar-deadlift-barbell': { // strengthlevel.com: Hex Bar Deadlift
+    beginner:     0.75,      // SL Beginner
+    intermediate: 1.00,      // SL Novice
+    advanced:     1.50,      // SL Intermediate
+    elite:        2.00,      // SL Advanced
+    god:          2.50,      // SL Elite
+  },
+  'pendlay-row-barbell': { // strengthlevel.com: Pendlay Row
+    beginner:     0.40,      // SL Beginner
+    intermediate: 0.55,      // SL Novice
+    advanced:     0.80,      // SL Intermediate
+    elite:        1.05,      // SL Advanced
+    god:          1.35,      // SL Elite
+  },
+  't-bar-row-barbell': { // strengthlevel.com: T Bar Row
+    beginner:     0.25,      // SL Beginner
+    intermediate: 0.40,      // SL Novice
+    advanced:     0.70,      // SL Intermediate
+    elite:        1.00,      // SL Advanced
+    god:          1.35,      // SL Elite
+  },
+  'chest-supported-row-dumbbells': { // strengthlevel.com: Chest Supported Dumbbell Row
+    beginner:     0.10,      // SL Beginner
+    intermediate: 0.20,      // SL Novice
+    advanced:     0.35,      // SL Intermediate
+    elite:        0.50,      // SL Advanced
+    god:          0.65,      // SL Elite
+  },
+  'chest-supported-row-machine': { // strengthlevel.com: Machine Row (closest match)
+    beginner:     0.25,      // SL Beginner
+    intermediate: 0.50,      // SL Novice
+    advanced:     0.75,      // SL Intermediate
+    elite:        1.25,      // SL Advanced
+    god:          1.50,      // SL Elite
+  },
+  'single-arm-row-dumbbells': { // strengthlevel.com: Dumbbell Row
+    beginner:     0.15,      // SL Beginner
+    intermediate: 0.25,      // SL Novice
+    advanced:     0.35,      // SL Intermediate
+    elite:        0.45,      // SL Advanced
+    god:          0.60,      // SL Elite
+  },
+  'meadows-row-barbell': { // strengthlevel.com: Meadows Row
+    beginner:     0.20,      // SL Beginner
+    intermediate: 0.30,      // SL Novice
+    advanced:     0.45,      // SL Intermediate
+    elite:        0.65,      // SL Advanced
+    god:          0.85,      // SL Elite
+  },
+  'straight-arm-pulldown-cables': { // strengthlevel.com: Straight Arm Pulldown
+    beginner:     0.15,      // SL Beginner
+    intermediate: 0.30,      // SL Novice
+    advanced:     0.45,      // SL Intermediate
+    elite:        0.70,      // SL Advanced
+    god:          0.95,      // SL Elite
+  },
+  'face-pull-cables': { // strengthlevel.com: Face Pull
+    beginner:     0.15,      // SL Beginner
+    intermediate: 0.30,      // SL Novice
+    advanced:     0.50,      // SL Intermediate
+    elite:        0.75,      // SL Advanced
+    god:          1.05,      // SL Elite
+  },
+  'pull-through-cables': { // strengthlevel.com: Cable Pull Through
+    beginner:     0.15,      // SL Beginner
+    intermediate: 0.35,      // SL Novice
+    advanced:     0.65,      // SL Intermediate
+    elite:        1.00,      // SL Advanced
+    god:          1.45,      // SL Elite
+  },
+  'close-grip-lat-pulldown-cables': { // strengthlevel.com: Close Grip Lat Pulldown
+    beginner:     0.40,      // SL Beginner
+    intermediate: 0.60,      // SL Novice
+    advanced:     0.80,      // SL Intermediate
+    elite:        1.05,      // SL Advanced
+    god:          1.30,      // SL Elite
+  },
+  'shrug-cables': { // strengthlevel.com: Cable Shrug
+    beginner:     0.25,      // SL Beginner
+    intermediate: 0.50,      // SL Novice
+    advanced:     0.75,      // SL Intermediate
+    elite:        1.25,      // SL Advanced
+    god:          2.00,      // SL Elite
+  },
+  'shrug-machine': { // strengthlevel.com: Machine Shrug
+    beginner:     0.25,      // SL Beginner
+    intermediate: 0.75,      // SL Novice
+    advanced:     1.25,      // SL Intermediate
+    elite:        2.25,      // SL Advanced
+    god:          3.25,      // SL Elite
+  },
+  'shrug-smith-machine': { // strengthlevel.com: Smith Machine Shrug
+    beginner:     0.25,      // SL Beginner
+    intermediate: 0.75,      // SL Novice
+    advanced:     1.00,      // SL Intermediate
+    elite:        1.75,      // SL Advanced
+    god:          2.50,      // SL Elite
+  },
+  'decline-bench-press-barbell': { // strengthlevel.com: Decline Bench Press
+    beginner:     0.25,      // SL Beginner
+    intermediate: 0.50,      // SL Novice
+    advanced:     0.75,      // SL Intermediate
+    elite:        1.25,      // SL Advanced
+    god:          1.50,      // SL Elite
+  },
+  'decline-bench-press-dumbbells': { // strengthlevel.com: Decline Dumbbell Bench Press
+    beginner:     0.10,      // SL Beginner
+    intermediate: 0.20,      // SL Novice
+    advanced:     0.35,      // SL Intermediate
+    elite:        0.50,      // SL Advanced
+    god:          0.70,      // SL Elite
+  },
+  'close-grip-bench-press-barbell': { // strengthlevel.com: Close Grip Bench Press
+    beginner:     0.30,      // SL Beginner
+    intermediate: 0.50,      // SL Novice
+    advanced:     0.75,      // SL Intermediate
+    elite:        1.05,      // SL Advanced
+    god:          1.35,      // SL Elite
+  },
+  'incline-fly-dumbbells': { // strengthlevel.com: Incline Dumbbell Fly
+    beginner:     0.05,      // SL Beginner
+    intermediate: 0.10,      // SL Novice
+    advanced:     0.20,      // SL Intermediate
+    elite:        0.30,      // SL Advanced
+    god:          0.40,      // SL Elite
+  },
+  'dumbbell-pullover-dumbbells': { // strengthlevel.com: Dumbbell Pullover
+    beginner:     0.10,      // SL Beginner
+    intermediate: 0.20,      // SL Novice
+    advanced:     0.30,      // SL Intermediate
+    elite:        0.40,      // SL Advanced
+    god:          0.55,      // SL Elite
+  },
+  'floor-press-barbell': { // strengthlevel.com: Floor Press
+    beginner:     0.25,      // SL Beginner
+    intermediate: 0.45,      // SL Novice
+    advanced:     0.70,      // SL Intermediate
+    elite:        1.05,      // SL Advanced
+    god:          1.40,      // SL Elite
+  },
+  'floor-press-dumbbells': { // strengthlevel.com: Dumbbell Floor Press
+    beginner:     0.10,      // SL Beginner
+    intermediate: 0.20,      // SL Novice
+    advanced:     0.30,      // SL Intermediate
+    elite:        0.40,      // SL Advanced
+    god:          0.50,      // SL Elite
+  },
+  'landmine-press-barbell': { // strengthlevel.com: Landmine Press
+    beginner:     0.15,      // SL Beginner
+    intermediate: 0.25,      // SL Novice
+    advanced:     0.45,      // SL Intermediate
+    elite:        0.65,      // SL Advanced
+    god:          0.90,      // SL Elite
+  },
+  'front-raise-dumbbells': { // strengthlevel.com: Dumbbell Front Raise
+    beginner:     0.05,      // SL Beginner
+    intermediate: 0.10,      // SL Novice
+    advanced:     0.15,      // SL Intermediate
+    elite:        0.25,      // SL Advanced
+    god:          0.30,      // SL Elite
+  },
+  'front-raise-barbell': { // strengthlevel.com: Barbell Front Raise
+    beginner:     0.05,      // SL Beginner
+    intermediate: 0.15,      // SL Novice
+    advanced:     0.30,      // SL Intermediate
+    elite:        0.50,      // SL Advanced
+    god:          0.70,      // SL Elite
+  },
+  'upright-row-barbell': { // strengthlevel.com: Upright Row
+    beginner:     0.20,      // SL Beginner
+    intermediate: 0.30,      // SL Novice
+    advanced:     0.50,      // SL Intermediate
+    elite:        0.70,      // SL Advanced
+    god:          0.95,      // SL Elite
+  },
+  'upright-row-dumbbells': { // strengthlevel.com: Dumbbell Upright Row
+    beginner:     0.10,      // SL Beginner
+    intermediate: 0.15,      // SL Novice
+    advanced:     0.20,      // SL Intermediate
+    elite:        0.30,      // SL Advanced
+    god:          0.40,      // SL Elite
+  },
+  'upright-row-cables': { // strengthlevel.com: Cable Upright Row
+    beginner:     0.15,      // SL Beginner
+    intermediate: 0.30,      // SL Novice
+    advanced:     0.55,      // SL Intermediate
+    elite:        0.85,      // SL Advanced
+    god:          1.20,      // SL Elite
+  },
+  'push-press-barbell': { // strengthlevel.com: Push Press
+    beginner:     0.35,      // SL Beginner
+    intermediate: 0.50,      // SL Novice
+    advanced:     0.70,      // SL Intermediate
+    elite:        0.90,      // SL Advanced
+    god:          1.15,      // SL Elite
+  },
+  'push-press-dumbbells': { // strengthlevel.com: Dumbbell Push Press
+    beginner:     0.10,      // SL Beginner
+    intermediate: 0.20,      // SL Novice
+    advanced:     0.25,      // SL Intermediate
+    elite:        0.35,      // SL Advanced
+    god:          0.45,      // SL Elite
+  },
+  'machine-lateral-raise-machine': { // strengthlevel.com: Machine Lateral Raise
+    beginner:     0.15,      // SL Beginner
+    intermediate: 0.25,      // SL Novice
+    advanced:     0.40,      // SL Intermediate
+    elite:        0.60,      // SL Advanced
+    god:          0.85,      // SL Elite
+  },
+  'seated-overhead-press-dumbbells': { // strengthlevel.com: Seated Dumbbell Shoulder Press
+    beginner:     0.10,      // SL Beginner
+    intermediate: 0.20,      // SL Novice
+    advanced:     0.25,      // SL Intermediate
+    elite:        0.35,      // SL Advanced
+    god:          0.45,      // SL Elite
+  },
+  'seated-overhead-press-barbell': { // strengthlevel.com: Seated Shoulder Press
+    beginner:     0.15,      // SL Beginner
+    intermediate: 0.30,      // SL Novice
+    advanced:     0.50,      // SL Intermediate
+    elite:        0.75,      // SL Advanced
+    god:          1.05,      // SL Elite
+  },
+  'ez-bar-curl-barbell': { // strengthlevel.com: EZ Bar Curl
+    beginner:     0.20,      // SL Beginner
+    intermediate: 0.30,      // SL Novice
+    advanced:     0.40,      // SL Intermediate
+    elite:        0.55,      // SL Advanced
+    god:          0.75,      // SL Elite
+  },
+  'incline-curl-dumbbells': { // strengthlevel.com: Incline Dumbbell Curl
+    beginner:     0.10,      // SL Beginner
+    intermediate: 0.10,      // SL Novice
+    advanced:     0.20,      // SL Intermediate
+    elite:        0.25,      // SL Advanced
+    god:          0.30,      // SL Elite
+  },
+  'concentration-curl-dumbbells': { // strengthlevel.com: Dumbbell Concentration Curl
+    beginner:     0.10,      // SL Beginner
+    intermediate: 0.15,      // SL Novice
+    advanced:     0.20,      // SL Intermediate
+    elite:        0.25,      // SL Advanced
+    god:          0.35,      // SL Elite
+  },
+  'spider-curl-barbell': { // strengthlevel.com: Spider Curl
+    beginner:     0.10,      // SL Beginner
+    intermediate: 0.20,      // SL Novice
+    advanced:     0.35,      // SL Intermediate
+    elite:        0.50,      // SL Advanced
+    god:          0.65,      // SL Elite
+  },
+  'reverse-curl-barbell': { // strengthlevel.com: Reverse Barbell Curl
+    beginner:     0.10,      // SL Beginner
+    intermediate: 0.20,      // SL Novice
+    advanced:     0.35,      // SL Intermediate
+    elite:        0.50,      // SL Advanced
+    god:          0.65,      // SL Elite
+  },
+  'wrist-curl-dumbbells': { // strengthlevel.com: Dumbbell Wrist Curl
+    beginner:     0.05,      // SL Beginner
+    intermediate: 0.10,      // SL Novice
+    advanced:     0.25,      // SL Intermediate
+    elite:        0.40,      // SL Advanced
+    god:          0.55,      // SL Elite
+  },
+  'machine-curl-machine': { // strengthlevel.com: Machine Bicep Curl
+    beginner:     0.15,      // SL Beginner
+    intermediate: 0.25,      // SL Novice
+    advanced:     0.40,      // SL Intermediate
+    elite:        0.60,      // SL Advanced
+    god:          0.80,      // SL Elite
+  },
+  'preacher-curl-barbell': { // strengthlevel.com: Preacher Curl
+    beginner:     0.15,      // SL Beginner
+    intermediate: 0.25,      // SL Novice
+    advanced:     0.40,      // SL Intermediate
+    elite:        0.55,      // SL Advanced
+    god:          0.75,      // SL Elite
+  },
+  'skull-crushers-barbell': { // strengthlevel.com: Lying Tricep Extension
+    beginner:     0.10,      // SL Beginner
+    intermediate: 0.20,      // SL Novice
+    advanced:     0.30,      // SL Intermediate
+    elite:        0.50,      // SL Advanced
+    god:          0.65,      // SL Elite
+  },
+  'tricep-kickback-dumbbells': { // strengthlevel.com: Dumbbell Tricep Kickback
+    beginner:     0.05,      // SL Beginner
+    intermediate: 0.10,      // SL Novice
+    advanced:     0.15,      // SL Intermediate
+    elite:        0.25,      // SL Advanced
+    god:          0.30,      // SL Elite
+  },
+  'tricep-dip-machine': { // strengthlevel.com: Seated Dip Machine
+    beginner:     0.50,      // SL Beginner
+    intermediate: 0.50,      // SL Novice
+    advanced:     1.00,      // SL Intermediate
+    elite:        1.25,      // SL Advanced
+    god:          1.50,      // SL Elite
+  },
+  'jm-press-barbell': { // strengthlevel.com: JM Press
+    beginner:     0.15,      // SL Beginner
+    intermediate: 0.30,      // SL Novice
+    advanced:     0.55,      // SL Intermediate
+    elite:        0.85,      // SL Advanced
+    god:          1.25,      // SL Elite
+  },
+  'overhead-tricep-extension-dumbbells': { // strengthlevel.com: Dumbbell Tricep Extension
+    beginner:     0.05,      // SL Beginner
+    intermediate: 0.10,      // SL Novice
+    advanced:     0.20,      // SL Intermediate
+    elite:        0.30,      // SL Advanced
+    god:          0.40,      // SL Elite
+  },
+  'cable-crunch-cables': { // strengthlevel.com: Cable Crunch
+    beginner:     0.25,      // SL Beginner
+    intermediate: 0.50,      // SL Novice
+    advanced:     0.75,      // SL Intermediate
+    elite:        1.25,      // SL Advanced
+    god:          1.50,      // SL Elite
+  },
+  'wood-chop-cables': { // strengthlevel.com: Cable Woodchopper
+    beginner:     0.10,      // SL Beginner
+    intermediate: 0.20,      // SL Novice
+    advanced:     0.30,      // SL Intermediate
+    elite:        0.50,      // SL Advanced
+    god:          0.65,      // SL Elite
+  },
+  'power-clean-barbell': { // strengthlevel.com: Power Clean
+    beginner:     0.45,      // SL Beginner
+    intermediate: 0.60,      // SL Novice
+    advanced:     0.80,      // SL Intermediate
+    elite:        1.05,      // SL Advanced
+    god:          1.35,      // SL Elite
+  },
+  'hang-clean-barbell': { // strengthlevel.com: Hang Clean
+    beginner:     0.45,      // SL Beginner
+    intermediate: 0.60,      // SL Novice
+    advanced:     0.80,      // SL Intermediate
+    elite:        1.05,      // SL Advanced
+    god:          1.30,      // SL Elite
+  },
+  'clean-and-jerk-barbell': { // strengthlevel.com: Clean and Jerk
+    beginner:     0.45,      // SL Beginner
+    intermediate: 0.60,      // SL Novice
+    advanced:     0.85,      // SL Intermediate
+    elite:        1.10,      // SL Advanced
+    god:          1.40,      // SL Elite
+  },
+  'snatch-barbell': { // strengthlevel.com: Snatch
+    beginner:     0.35,      // SL Beginner
+    intermediate: 0.45,      // SL Novice
+    advanced:     0.65,      // SL Intermediate
+    elite:        0.90,      // SL Advanced
+    god:          1.10,      // SL Elite
+  },
+  'push-jerk-barbell': { // strengthlevel.com: Push Jerk
+    beginner:     0.45,      // SL Beginner
+    intermediate: 0.60,      // SL Novice
+    advanced:     0.80,      // SL Intermediate
+    elite:        1.00,      // SL Advanced
+    god:          1.20,      // SL Elite
+  },
+  'clean-and-press-barbell': { // strengthlevel.com: Clean and Press
+    beginner:     0.25,      // SL Beginner
+    intermediate: 0.40,      // SL Novice
+    advanced:     0.60,      // SL Intermediate
+    elite:        0.85,      // SL Advanced
+    god:          1.15,      // SL Elite
+  },
+  'thruster-barbell': { // strengthlevel.com: Thruster
+    beginner:     0.30,      // SL Beginner
+    intermediate: 0.50,      // SL Novice
+    advanced:     0.70,      // SL Intermediate
+    elite:        0.95,      // SL Advanced
+    god:          1.20,      // SL Elite
+  },
+  'thruster-dumbbells': { // strengthlevel.com: Dumbbell Thruster
+    beginner:     0.10,      // SL Beginner
+    intermediate: 0.15,      // SL Novice
+    advanced:     0.20,      // SL Intermediate
+    elite:        0.35,      // SL Advanced
+    god:          0.45,      // SL Elite
+  },
+  'seated-leg-curl-machine': { // strengthlevel.com: Seated Leg Curl
+    beginner:     0.30,      // SL Beginner
+    intermediate: 0.50,      // SL Novice
+    advanced:     0.75,      // SL Intermediate
+    elite:        1.05,      // SL Advanced
+    god:          1.40,      // SL Elite
+  },
+  'lying-leg-curl-machine': { // strengthlevel.com: Lying Leg Curl
+    beginner:     0.25,      // SL Beginner
+    intermediate: 0.40,      // SL Novice
+    advanced:     0.60,      // SL Intermediate
+    elite:        0.85,      // SL Advanced
+    god:          1.10,      // SL Elite
+  },
+  'zercher-squat-barbell': { // strengthlevel.com: Zercher Squat
+    beginner:     0.50,      // SL Beginner
+    intermediate: 0.75,      // SL Novice
+    advanced:     1.00,      // SL Intermediate
+    elite:        1.25,      // SL Advanced
+    god:          1.75,      // SL Elite
+  },
+  'safety-bar-squat-barbell': { // strengthlevel.com: Safety Bar Squat
+    beginner:     0.50,      // SL Beginner
+    intermediate: 0.75,      // SL Novice
+    advanced:     1.25,      // SL Intermediate
+    elite:        1.75,      // SL Advanced
+    god:          2.25,      // SL Elite
+  },
+  'overhead-squat-barbell': { // strengthlevel.com: Overhead Squat
+    beginner:     0.30,      // SL Beginner
+    intermediate: 0.45,      // SL Novice
+    advanced:     0.70,      // SL Intermediate
+    elite:        0.95,      // SL Advanced
+    god:          1.25,      // SL Elite
+  },
+  'squat-dumbbells': { // strengthlevel.com: Dumbbell Squat
+    beginner:     0.10,      // SL Beginner
+    intermediate: 0.20,      // SL Novice
+    advanced:     0.35,      // SL Intermediate
+    elite:        0.50,      // SL Advanced
+    god:          0.70,      // SL Elite
+  },
+  'deadlift-dumbbells': { // strengthlevel.com: Dumbbell Deadlift
+    beginner:     0.10,      // SL Beginner
+    intermediate: 0.25,      // SL Novice
+    advanced:     0.40,      // SL Intermediate
+    elite:        0.60,      // SL Advanced
+    god:          0.85,      // SL Elite
+  },
+  'snatch-grip-deadlift-barbell': { // strengthlevel.com: Snatch Deadlift
+    beginner:     0.50,      // SL Beginner
+    intermediate: 0.75,      // SL Novice
+    advanced:     1.25,      // SL Intermediate
+    elite:        1.50,      // SL Advanced
+    god:          2.00,      // SL Elite
+  },
+  'reverse-grip-lat-pulldown-cables': { // strengthlevel.com: Reverse Grip Lat Pulldown
+    beginner:     0.40,      // SL Beginner
+    intermediate: 0.60,      // SL Novice
+    advanced:     0.80,      // SL Intermediate
+    elite:        1.10,      // SL Advanced
+    god:          1.35,      // SL Elite
+  },
+  'behind-the-neck-press-barbell': { // strengthlevel.com: Behind The Neck Press
+    beginner:     0.20,      // SL Beginner
+    intermediate: 0.35,      // SL Novice
+    advanced:     0.55,      // SL Intermediate
+    elite:        0.75,      // SL Advanced
+    god:          1.00,      // SL Elite
+  },
+  'z-press-barbell': { // strengthlevel.com: Z Press
+    beginner:     0.15,      // SL Beginner
+    intermediate: 0.25,      // SL Novice
+    advanced:     0.45,      // SL Intermediate
+    elite:        0.65,      // SL Advanced
+    god:          0.85,      // SL Elite
+  },
+  'rope-hammer-curl-cables': { // strengthlevel.com: Cable Hammer Curl
+    beginner:     0.15,      // SL Beginner
+    intermediate: 0.25,      // SL Novice
+    advanced:     0.40,      // SL Intermediate
+    elite:        0.60,      // SL Advanced
+    god:          0.80,      // SL Elite
+  },
+  'zottman-curl-dumbbells': { // strengthlevel.com: Zottman Curl
+    beginner:     0.05,      // SL Beginner
+    intermediate: 0.10,      // SL Novice
+    advanced:     0.15,      // SL Intermediate
+    elite:        0.20,      // SL Advanced
+    god:          0.30,      // SL Elite
+  },
+  'machine-tricep-extension-machine': { // strengthlevel.com: Machine Tricep Extension
+    beginner:     0.20,      // SL Beginner
+    intermediate: 0.40,      // SL Novice
+    advanced:     0.60,      // SL Intermediate
+    elite:        0.90,      // SL Advanced
+    god:          1.20,      // SL Elite
+  },
+  'tate-press-dumbbells': { // strengthlevel.com: Tate Press
+    beginner:     0.05,      // SL Beginner
+    intermediate: 0.10,      // SL Novice
+    advanced:     0.20,      // SL Intermediate
+    elite:        0.25,      // SL Advanced
+    god:          0.35,      // SL Elite
+  },
+  'reverse-wrist-curl-dumbbells': { // strengthlevel.com: Dumbbell Reverse Wrist Curl
+    beginner:     0.05,      // SL Beginner
+    intermediate: 0.10,      // SL Novice
+    advanced:     0.15,      // SL Intermediate
+    elite:        0.30,      // SL Advanced
+    god:          0.40,      // SL Elite
+  },
+  'side-bend-dumbbells': { // strengthlevel.com: Dumbbell Side Bend
+    beginner:     0.10,      // SL Beginner
+    intermediate: 0.20,      // SL Novice
+    advanced:     0.30,      // SL Intermediate
+    elite:        0.45,      // SL Advanced
+    god:          0.60,      // SL Elite
+  },
+  'snatch-dumbbells': { // strengthlevel.com: Dumbbell Snatch
+    beginner:     0.10,      // SL Beginner
+    intermediate: 0.15,      // SL Novice
+    advanced:     0.25,      // SL Intermediate
+    elite:        0.35,      // SL Advanced
+    god:          0.50,      // SL Elite
+  },
+  'reverse-curl-dumbbells': { // strengthlevel.com: Dumbbell Reverse Curl
+    beginner:     0.05,      // SL Beginner
+    intermediate: 0.10,      // SL Novice
+    advanced:     0.15,      // SL Intermediate
+    elite:        0.25,      // SL Advanced
+    god:          0.30,      // SL Elite
+  },
+  'single-arm-lat-pulldown-cables': { // strengthlevel.com: One Arm Lat Pulldown
+    beginner:     0.20,      // SL Beginner
+    intermediate: 0.30,      // SL Novice
+    advanced:     0.50,      // SL Intermediate
+    elite:        0.70,      // SL Advanced
+    god:          0.95,      // SL Elite
   },
 };
 
