@@ -648,7 +648,7 @@ export default function NotesScreen() {
             {/* Loose routines not tied to a program */}
             {standaloneRoutines.length > 0 && (
               <RNView style={styles.section}>
-                <SectionLabel>My routines</SectionLabel>
+                <SectionLabel style={sx.label}>My routines</SectionLabel>
                 {standaloneRoutines.map((routine) => renderRoutineCard(routine))}
               </RNView>
             )}
@@ -747,6 +747,7 @@ const sx = StyleSheet.create({
   program: { marginBottom: 8 },
   cell: { borderRadius: 1 },
   node: { width: 14, height: 14, borderRadius: 3, alignItems: 'center', justifyContent: 'center' },
+  label: { marginTop: 16 },
   addDay: { alignSelf: 'flex-start', marginTop: 4 },
   programActions: { flexWrap: 'wrap', gap: 8 },
 });
