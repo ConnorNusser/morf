@@ -88,20 +88,20 @@ export default function LevelJourneySheet({ visible, onClose, level }: Props) {
           </StatusFontContext.Provider>
         </StatusPanel>
 
-        {/* ---- Quest line: S at the top, E at the bottom ---- */}
+        {/* ---- Quest line: E at the top, the road ahead below ---- */}
         <StatusFontContext.Provider value={true}>
           <Text variant="meta" weight="bold" style={[styles.sectionLabel, { color: hue }]}>QUEST LINE</Text>
         </StatusFontContext.Provider>
         <View style={styles.ladder}>
-          {[...TIERS].reverse().map((t, idx, arr) => {
+          {TIERS.map((t, idx, arr) => {
             const steps = RANKS.filter(r => r.tier === t.id);
             const reached = level.level >= t.minLevel;
             const isCurrentTier = current.tier === t.id;
             const tHue = rankHue(t.id);
             const nextT = TIERS[t.index + 1];
             const last = idx === arr.length - 1;
-            // Rail below this node is lit if the tier below is reached (always, once you're above it).
-            const railLit = reached;
+            // The rail down to the next tier is lit once you've reached that tier.
+            const railLit = !!nextT && level.level >= nextT.minLevel;
             return (
               <Animated.View key={t.id} entering={FadeInDown.duration(220).delay(idx * 50)} style={styles.node}>
                 <View style={styles.railCol}>
