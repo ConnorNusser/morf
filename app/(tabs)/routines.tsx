@@ -369,7 +369,6 @@ export default function NotesScreen() {
             size="small"
             variant={highlight ? 'primary' : 'secondary'}
             icon="caret-forward"
-            disabled={!isActive}
             onPress={() => handleStartWorkout(routine)}
           />
         </RNView>
