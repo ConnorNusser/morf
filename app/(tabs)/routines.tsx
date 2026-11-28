@@ -7,6 +7,12 @@ import RoutineGeneratorModal from '@/components/workout/RoutineGeneratorModal';
 import RoutineProgressModal from '@/components/workout/RoutineProgressModal';
 import IconButton from '@/components/IconButton';
 import StatusButton from '@/components/ui/StatusButton';
+import NavRow from '@/components/ui/NavRow';
+import SectionLabel from '@/components/ui/SectionLabel';
+import StatusPanel, { StatusFontContext } from '@/components/ui/StatusPanel';
+import StatusTag from '@/components/ui/StatusTag';
+import { readableInkOn } from '@/lib/ui/contrast';
+import { statusAccent, statusFrame, statusGlow } from '@/lib/ui/status';
 import ScreenBackground from '@/components/ui/ScreenBackground';
 import { useTheme } from '@/contexts/ThemeContext';
 import { useUser } from '@/contexts/UserContext';
@@ -29,6 +35,7 @@ import {
   RefreshControl,
   SafeAreaView,
   ScrollView,
+  StyleSheet,
   TextInput,
   TouchableOpacity,
   View as RNView,
@@ -331,183 +338,105 @@ export default function NotesScreen() {
     return (
       <TouchableOpacity
         key={routine.id}
-        style={[
-          styles.routineCard,
-          // Transparent with a hairline outline (matching the ghost chips) so cards read as outlined not filled.
-          { backgroundColor: 'transparent', borderWidth: 1, borderColor: currentTheme.colors.text + '1A' },
-          highlight && {
-            backgroundColor: currentTheme.colors.primary + '12',
-            borderColor: currentTheme.colors.primary + '40',
-          },
-        ]}
+        style={[styles.routineCard, sx.card, statusFrame(accent, highlight ? 'full' : 'soft'), !highlight && sx.quiet]}
         onPress={() => toggleRoutineExpanded(routine.id)}
-        activeOpacity={0.7}
+        activeOpacity={0.75}
       >
         <RNView style={styles.cardContent}>
           <RNView style={styles.cardInfo}>
+            {highlight ? <StatusTag tag="Up next" /> : null}
             <RNView style={styles.routineNameRow}>
-              <Text
-                weight="semiBold"
-                style={[
-                  styles.routineName,
-                  { color: currentTheme.colors.text },
-                  !isActive && { opacity: 0.5 }
-                ]}
-                numberOfLines={1}
-              >
-                {routine.name}
-              </Text>
-              {isUpNext && (
-                <RNView style={[styles.upNextInline, { backgroundColor: currentTheme.colors.primary + '20' }]}>
-                  <Text weight="semiBold" style={[styles.upNextInlineText, { color: currentTheme.colors.primary }]}>UP NEXT</Text>
-                </RNView>
-              )}
-              {!isActive && (
-                <RNView style={[styles.pausedBadge, { backgroundColor: currentTheme.colors.text + '15' }]}>
-                  <Ionicons name="moon" size={10} color={currentTheme.colors.text + '50'} />
-                </RNView>
-              )}
+              <StatusFontContext.Provider value={true}>
+                <Text variant="body" weight="bold" tone="primary" numberOfLines={1} style={[sx.flexShrink, !isActive && sx.dim]}>
+                  {routine.name.toUpperCase()}
+                </Text>
+              </StatusFontContext.Provider>
+              {!isActive && <Ionicons name="moon" size={12} color={currentTheme.colors.text + '66'} />}
             </RNView>
-            <Text weight="regular" style={[styles.routineSubtitle, { color: currentTheme.colors.text + '70' }]}>
+            <Text variant="meta" tone="secondary" numberOfLines={1}>
               {exerciseCount} exercise{exerciseCount !== 1 ? 's' : ''}
               {muscleGroups.length > 0 && ` · ${muscleGroups.join(', ')}`}
             </Text>
             {routine.lastUsed && (
-              <Text weight="regular" style={[styles.routineDate, { color: currentTheme.colors.text + '40' }]}>
-                {formatRelativeDate(routine.lastUsed)}
+              <Text variant="meta" tone="muted">
+                Last run {formatRelativeDate(routine.lastUsed)}
               </Text>
             )}
-
           </RNView>
 
-          {/* Start button — prominent on the up-next day, quiet elsewhere. */}
-          <TouchableOpacity
-            style={[
-              styles.startButton,
-              highlight
-                ? { backgroundColor: currentTheme.colors.primary }
-                : isActive
-                  ? { backgroundColor: currentTheme.colors.primary + '15' }
-                  : { backgroundColor: currentTheme.colors.text + '15' },
-            ]}
-            onPress={(e) => {
-              e.stopPropagation();
-              handleStartWorkout(routine);
-            }}
-            activeOpacity={0.8}
-          >
-            <Text
-              weight="semiBold"
-              style={[
-                styles.startButtonText,
-                !highlight && { color: isActive ? currentTheme.colors.primary : currentTheme.colors.text + '60' },
-              ]}
-            >
-              Start
-            </Text>
-          </TouchableOpacity>
+          <StatusButton
+            title="Start"
+            size="small"
+            variant={highlight ? 'primary' : 'secondary'}
+            icon="caret-forward"
+            disabled={!isActive}
+            onPress={() => handleStartWorkout(routine)}
+          />
         </RNView>
 
         {!isExpanded && (
           <RNView style={styles.expandHint}>
-            <Ionicons name="chevron-down" size={14} color={currentTheme.colors.text + '35'} />
+            <Ionicons name="caret-down" size={12} color={accent + '80'} />
           </RNView>
         )}
 
         {isExpanded && (
           <RNView style={styles.expandedContent}>
             {routine.exercises?.length > 0 && (
-              <RNView style={[styles.exerciseList, { borderTopColor: currentTheme.colors.border }]}>
+              <RNView style={[sx.exList, { borderTopColor: accent + '33' }]}>
                 {routine.exercises.map((exercise, index) => {
-                  // Judged against the program's own prescription (rep bonuses, working weight), not est 1RM, which would contradict a lifter hitting every prescribed mark.
+                  // Judged against the program's own prescription (rep bonuses, working weight), not est 1RM.
                   const adherence = adherenceMeta(getExerciseAdherenceStatus(exercise));
                   return (
-                  <RNView
-                    key={`${exercise.exerciseId}-${index}`}
-                    style={styles.exerciseRow}
-                  >
-                    <RNView style={styles.exerciseInfo}>
-                      <Text weight="medium" style={[styles.exerciseName, { color: currentTheme.colors.text }]}>
-                        {exercise.exerciseName}
-                      </Text>
-                      <Text weight="regular" style={[styles.exerciseSets, { color: currentTheme.colors.text + '50' }]}>
-                        {exercise.sets?.length || 0} sets × {exercise.sets?.[0]?.reps || 0} reps
-                      </Text>
-                      <Text weight="semiBold" style={[styles.adherenceText, { color: adherence.color }]}>
-                        {adherence.label}
-                      </Text>
-                    </RNView>
-
-                    <RNView style={styles.weightInfo}>
-                      {exercise.workingWeight > 0 ? (
-                        <>
-                          <RNView style={styles.weightRow}>
-                            <Text weight="medium" style={[styles.weightValue, { color: currentTheme.colors.text + '90' }]}>
-                              {exercise.workingWeight} {exercise.unit}
-                            </Text>
-                            <Ionicons
-                              name={getProgressionIcon(exercise.progression)}
-                              size={12}
-                              color={getProgressionColor(exercise.progression, currentTheme.colors.text + '60')}
-                              style={{ marginLeft: 4 }}
-                            />
-                          </RNView>
-                        </>
-                      ) : (
-                        <Text weight="regular" style={[styles.noDataText, { color: currentTheme.colors.text + '30' }]}>
-                          —
+                    <RNView
+                      key={`${exercise.exerciseId}-${index}`}
+                      style={[sx.exRow, index > 0 && { borderTopColor: accent + '1F', borderTopWidth: StyleSheet.hairlineWidth, borderStyle: 'dashed' }]}
+                    >
+                      <RNView style={layout.flex1}>
+                        <Text variant="body" weight="medium" tone="primary" numberOfLines={1}>
+                          {exercise.exerciseName}
                         </Text>
+                        <Text variant="meta" tone="muted">
+                          {exercise.sets?.length || 0} × {exercise.sets?.[0]?.reps || 0}
+                          {'  '}
+                          <Text variant="meta" weight="bold" style={{ color: adherence.color }}>
+                            {adherence.label.toUpperCase()}
+                          </Text>
+                        </Text>
+                      </RNView>
+                      {exercise.workingWeight > 0 ? (
+                        <RNView style={sx.weight}>
+                          <StatusFontContext.Provider value={true}>
+                            <Text variant="body" weight="bold" tone="primary" style={sx.tabular}>
+                              {exercise.workingWeight}
+                              <Text variant="meta" tone="muted"> {exercise.unit}</Text>
+                            </Text>
+                          </StatusFontContext.Provider>
+                          <Ionicons
+                            name={getProgressionIcon(exercise.progression)}
+                            size={12}
+                            color={getProgressionColor(exercise.progression, currentTheme.colors.text + '60')}
+                          />
+                        </RNView>
+                      ) : (
+                        <Text variant="meta" tone="faint">—</Text>
                       )}
                     </RNView>
-                  </RNView>
                   );
                 })}
               </RNView>
             )}
 
-            <RNView style={[styles.actionRow, { borderTopColor: currentTheme.colors.border }]}>
-              <TouchableOpacity
-                style={styles.actionItem}
-                onPress={(e) => {
-                  e.stopPropagation();
-                  handleEditRoutine(routine);
-                }}
-              >
-                <Ionicons name="options-outline" size={18} color={currentTheme.colors.text + '60'} />
-                <Text weight="regular" style={[styles.actionText, { color: currentTheme.colors.text + '60' }]}>
-                  Edit
-                </Text>
-              </TouchableOpacity>
-
-              <TouchableOpacity
-                style={styles.actionItem}
-                onPress={(e) => {
-                  e.stopPropagation();
-                  handleToggleActive(routine);
-                }}
-              >
-                <Ionicons
-                  name={isActive ? 'moon-outline' : 'sunny-outline'}
-                  size={18}
-                  color={isActive ? '#FF9500' : '#34C759'}
-                />
-                <Text weight="regular" style={[styles.actionText, { color: isActive ? '#FF9500' : '#34C759' }]}>
-                  {isActive ? 'Pause' : 'Resume'}
-                </Text>
-              </TouchableOpacity>
-
-              <TouchableOpacity
-                style={styles.actionItem}
-                onPress={(e) => {
-                  e.stopPropagation();
-                  handleDeleteRoutine(routine.id, routine.name);
-                }}
-              >
-                <Ionicons name="close-circle-outline" size={18} color="#FF453A" />
-                <Text weight="regular" style={[styles.actionText, { color: '#FF453A' }]}>
-                  Remove
-                </Text>
-              </TouchableOpacity>
+            <RNView style={sx.cardActions}>
+              <StatusButton title="Edit" size="small" variant="secondary" icon="options-outline" onPress={() => handleEditRoutine(routine)} />
+              <StatusButton
+                title={isActive ? 'Pause' : 'Resume'}
+                size="small"
+                variant="secondary"
+                icon={isActive ? 'moon-outline' : 'sunny-outline'}
+                onPress={() => handleToggleActive(routine)}
+              />
+              <StatusButton title="Remove" size="small" variant="secondary" icon="close" color={DANGER} onPress={() => handleDeleteRoutine(routine.id, routine.name)} />
             </RNView>
           </RNView>
         )}
@@ -515,8 +444,7 @@ export default function NotesScreen() {
     );
   };
 
-  // Ghost treatment for quiet program-utility chips (Pause/Archive/Rename) — hairline outline on transparent so they read as secondary.
-  const ghostChip = { backgroundColor: 'transparent', borderColor: currentTheme.colors.text + '1A' };
+  const accent = statusAccent(currentTheme);
 
   return (
     <ScreenBackground>
@@ -540,17 +468,7 @@ export default function NotesScreen() {
       >
         {routines.length > 0 ? (
           <>
-            <TouchableOpacity
-              style={[styles.progressButton, { backgroundColor: 'transparent', borderWidth: 1, borderColor: currentTheme.colors.text + '1A' }]}
-              onPress={() => setShowRoutineProgress(true)}
-              activeOpacity={0.7}
-            >
-              <Ionicons name="stats-chart" size={18} color={currentTheme.colors.primary} />
-              <Text weight="medium" style={[styles.progressButtonText, { color: currentTheme.colors.text }]}>
-                View Progress
-              </Text>
-              <Ionicons name="chevron-forward" size={16} color={currentTheme.colors.text + '30'} />
-            </TouchableOpacity>
+            <NavRow label="View progress" icon="stats-chart" variant="card" onPress={() => setShowRoutineProgress(true)} />
 
             {/* Programs — grouped day-routines; exactly one is active at a time */}
             {programGroups.map(({ program, days }) => {
@@ -581,7 +499,7 @@ export default function NotesScreen() {
               const programImproving = programStatuses.filter(s => s === 'improving').length;
               const programHasTrend = programStatuses.some(s => s !== 'new');
               return (
-                <RNView key={program.id} style={styles.section}>
+                <StatusPanel key={program.id} title={isActiveProgram ? 'Active program' : statusLabel} strength={isActiveProgram ? 'full' : 'soft'} style={sx.program}>
                   <TouchableOpacity
                     style={styles.programHeader}
                     activeOpacity={isActiveProgram ? 1 : 0.7}
@@ -589,12 +507,11 @@ export default function NotesScreen() {
                   >
                     <RNView style={layout.flex1}>
                       <RNView style={styles.programTitleRow}>
-                        <Text weight="semiBold" style={[styles.programName, { color: currentTheme.colors.text }]} numberOfLines={1}>
+                        <Text variant="title" weight="bold" tone="primary" numberOfLines={1} style={sx.flexShrink}>
                           {program.name}
                         </Text>
-                        <Text weight="semiBold" style={[styles.statusText, { color: statusColor }]}>{statusLabel}</Text>
                       </RNView>
-                      <Text weight="regular" style={[styles.programMeta, { color: currentTheme.colors.text + '60' }]}>
+                      <Text variant="meta" tone="secondary">
                         {program.days} day{program.days === 1 ? '' : 's'}{program.source ? ` · ${program.source.program}` : ''}
                       </Text>
                       {isActiveProgram && days.length > 0 && (
@@ -603,18 +520,20 @@ export default function NotesScreen() {
                             {days.map((d, i) => (
                               <RNView
                                 key={d.id}
-                                style={[styles.cycleSegment, { backgroundColor: i < completedThisCycle ? '#34C759' : currentTheme.colors.text + '15' }]}
+                                style={[styles.cycleSegment, sx.cell, i < completedThisCycle ? { backgroundColor: accent, shadowColor: accent, shadowOpacity: statusGlow.bar, shadowRadius: 4, shadowOffset: { width: 0, height: 0 } } : { backgroundColor: accent + '1F' }]}
                               />
                             ))}
                           </RNView>
-                          <Text weight="medium" style={[styles.cycleCount, { color: currentTheme.colors.text + '66' }]}>
-                            {completedThisCycle}/{days.length}
-                          </Text>
+                          <StatusFontContext.Provider value={true}>
+                            <Text variant="meta" weight="bold" style={[sx.tabular, { color: accent }]}>
+                              {completedThisCycle}/{days.length}
+                            </Text>
+                          </StatusFontContext.Provider>
                         </RNView>
                       )}
                     </RNView>
                     {!isActiveProgram && (
-                      <Ionicons name={isExpanded ? 'chevron-up' : 'chevron-down'} size={18} color={currentTheme.colors.text + '50'} />
+                      <Ionicons name={isExpanded ? 'caret-up' : 'caret-down'} size={16} color={accent} />
                     )}
                   </TouchableOpacity>
 
@@ -627,19 +546,17 @@ export default function NotesScreen() {
                             : s === 'easing' ? trend.down
                             : s === 'holding' ? currentTheme.colors.text + '40'
                             : currentTheme.colors.text + '15';
-                          return <RNView key={i} style={[styles.momentumSeg, { backgroundColor: segColor }]} />;
+                          return <RNView key={i} style={[styles.momentumSeg, sx.cell, { backgroundColor: segColor }]} />;
                         })}
                       </RNView>
-                      <Text weight="medium" style={[styles.momentumLabel, { color: currentTheme.colors.text + '66' }]}>
-                        {programImproving} of {programStatuses.length} lifts improving
-                      </Text>
+                      <StatusTag tag="Momentum">{programImproving} of {programStatuses.length} lifts improving</StatusTag>
                     </RNView>
                   )}
 
                   {isExpanded && isReordering && (
                     <RNView style={styles.timeline}>
                       {days.map((routine, idx) => (
-                        <RNView key={routine.id} style={[styles.reorderRow, { borderColor: currentTheme.colors.text + '1A' }]}>
+                        <RNView key={routine.id} style={[styles.reorderRow, statusFrame(accent, 'soft')]}>
                           <Text weight="medium" style={[styles.reorderName, { color: currentTheme.colors.text }]} numberOfLines={1}>
                             {routine.name}
                           </Text>
@@ -681,12 +598,14 @@ export default function NotesScreen() {
                         return (
                           <RNView key={routine.id} style={styles.timelineRow}>
                             <RNView style={styles.spine}>
-                              {!isFirst && <RNView style={[styles.spineLineTop, { backgroundColor: currentTheme.colors.border }]} />}
-                              {!isLast && <RNView style={[styles.spineLineBottom, { backgroundColor: currentTheme.colors.border }]} />}
+                              {!isFirst && <RNView style={[styles.spineLineTop, { backgroundColor: accent + '40' }]} />}
+                              {!isLast && <RNView style={[styles.spineLineBottom, { backgroundColor: accent + '40' }]} />}
                               {isCompleted ? (
-                                <Ionicons name="checkmark-circle" size={17} color="#34C759" style={styles.spineCheck} />
+                                <RNView style={[sx.node, { backgroundColor: accent }]}>
+                                  <Ionicons name="checkmark" size={11} color={readableInkOn(accent)} />
+                                </RNView>
                               ) : (
-                                <RNView style={[styles.spineDot, { backgroundColor: dotFill, borderColor: dotBorder }]} />
+                                <RNView style={[sx.node, isUpNext ? { backgroundColor: accent, shadowColor: accent, shadowOpacity: statusGlow.glyph, shadowRadius: 6, shadowOffset: { width: 0, height: 0 } } : { borderWidth: 1.5, borderColor: accent + '66' }]} />
                               )}
                             </RNView>
                             <RNView style={layout.flex1}>{body}</RNView>
@@ -697,66 +616,39 @@ export default function NotesScreen() {
                   )}
 
                   {isExpanded && !isReordering && (
-                    <TouchableOpacity
-                      style={[styles.addDayButton, { borderColor: currentTheme.colors.primary + '40' }]}
-                      onPress={() => handleAddDay(program.id)}
-                      activeOpacity={0.7}
-                    >
-                      <Ionicons name="add" size={16} color={currentTheme.colors.primary} />
-                      <Text weight="medium" style={[styles.addDayText, { color: currentTheme.colors.primary }]}>
-                        Add day
-                      </Text>
-                    </TouchableOpacity>
+                    <StatusButton title="Add day" size="small" variant="secondary" icon="add" onPress={() => handleAddDay(program.id)} style={sx.addDay} />
                   )}
 
                   {/* Program controls — below the day list so the days lead and management reads as a footer. */}
-                  <RNView style={styles.programActions}>
+                  <RNView style={[styles.programActions, sx.programActions]}>
                     {isReordering ? (
-                      <TouchableOpacity style={[styles.programChip, { backgroundColor: currentTheme.colors.primary, borderColor: currentTheme.colors.primary }]} onPress={() => setReorderingProgramId(null)} activeOpacity={0.85}>
-                        <Text style={[styles.programChipText, { color: '#fff' }]}>Done</Text>
-                      </TouchableOpacity>
+                      <StatusButton title="Done" size="small" onPress={() => setReorderingProgramId(null)} />
                     ) : (
                       <>
                         {isActiveProgram ? (
                           <>
-                            <TouchableOpacity style={[styles.programChip, ghostChip]} onPress={() => handlePauseProgram(program.id)} activeOpacity={0.6}>
-                              <Text style={[styles.programChipText, { color: currentTheme.colors.text + 'CC' }]}>Pause</Text>
-                            </TouchableOpacity>
-                            <TouchableOpacity style={[styles.programChip, ghostChip]} onPress={() => handleArchiveProgram(program.id)} activeOpacity={0.6}>
-                              <Text style={[styles.programChipText, { color: currentTheme.colors.text + 'CC' }]}>Archive</Text>
-                            </TouchableOpacity>
+                            <StatusButton title="Pause" size="small" variant="secondary" onPress={() => handlePauseProgram(program.id)} />
+                            <StatusButton title="Archive" size="small" variant="secondary" onPress={() => handleArchiveProgram(program.id)} />
                           </>
                         ) : (
-                          <TouchableOpacity style={[styles.programChip, { backgroundColor: currentTheme.colors.primary, borderColor: currentTheme.colors.primary }]} onPress={() => handleStartProgram(program.id)} activeOpacity={0.85}>
-                            <Text style={[styles.programChipText, { color: '#fff' }]}>{program.status === 'archived' ? 'Restart' : 'Start'}</Text>
-                          </TouchableOpacity>
+                          <StatusButton title={program.status === 'archived' ? 'Restart' : 'Start'} size="small" onPress={() => handleStartProgram(program.id)} />
                         )}
                         {days.length > 1 && (
-                          <TouchableOpacity style={[styles.programChip, ghostChip]} onPress={() => { setExpandedProgramId(program.id); setReorderingProgramId(program.id); }} activeOpacity={0.6}>
-                            <Text style={[styles.programChipText, { color: currentTheme.colors.text + 'CC' }]}>Reorder</Text>
-                          </TouchableOpacity>
+                          <StatusButton title="Reorder" size="small" variant="secondary" onPress={() => { setExpandedProgramId(program.id); setReorderingProgramId(program.id); }} />
                         )}
-                        <TouchableOpacity style={[styles.programChip, ghostChip]} onPress={() => openRenameProgram(program)} activeOpacity={0.6}>
-                          <Text style={[styles.programChipText, { color: currentTheme.colors.text + 'CC' }]}>Rename</Text>
-                        </TouchableOpacity>
-                        <TouchableOpacity style={[styles.programChip, { backgroundColor: 'transparent', borderColor: '#E5484D33' }]} onPress={() => handleDeleteProgram(program)} activeOpacity={0.6}>
-                          <Text style={[styles.programChipText, { color: '#E5484D' }]}>Delete</Text>
-                        </TouchableOpacity>
+                        <StatusButton title="Rename" size="small" variant="secondary" onPress={() => openRenameProgram(program)} />
+                        <StatusButton title="Delete" size="small" variant="secondary" color={DANGER} onPress={() => handleDeleteProgram(program)} />
                       </>
                     )}
                   </RNView>
-
-                  <RNView style={[styles.programDivider, { backgroundColor: currentTheme.colors.border }]} />
-                </RNView>
+                </StatusPanel>
               );
             })}
 
             {/* Loose routines not tied to a program */}
             {standaloneRoutines.length > 0 && (
               <RNView style={styles.section}>
-                <Text weight="semiBold" style={[styles.sectionLabel, { color: currentTheme.colors.text + '50' }]}>
-                  MY ROUTINES
-                </Text>
+                <SectionLabel>My routines</SectionLabel>
                 {standaloneRoutines.map((routine) => renderRoutineCard(routine))}
               </RNView>
             )}
@@ -838,3 +730,23 @@ export default function NotesScreen() {
     </ScreenBackground>
   );
 }
+
+const DANGER = '#FF453A';
+
+// Status-window overrides layered on the shared notes-screen styles.
+const sx = StyleSheet.create({
+  card: { borderRadius: 6, marginBottom: 8 },
+  quiet: { shadowOpacity: 0, backgroundColor: 'transparent' },
+  dim: { opacity: 0.5 },
+  flexShrink: { flexShrink: 1 },
+  tabular: { fontVariant: ['tabular-nums'] },
+  exList: { borderTopWidth: StyleSheet.hairlineWidth, marginTop: 10 },
+  exRow: { flexDirection: 'row', alignItems: 'center', gap: 12, paddingVertical: 10 },
+  weight: { flexDirection: 'row', alignItems: 'center', gap: 4 },
+  cardActions: { flexDirection: 'row', gap: 8, marginTop: 10, flexWrap: 'wrap' },
+  program: { marginBottom: 8 },
+  cell: { borderRadius: 1 },
+  node: { width: 14, height: 14, borderRadius: 3, alignItems: 'center', justifyContent: 'center' },
+  addDay: { alignSelf: 'flex-start', marginTop: 4 },
+  programActions: { flexWrap: 'wrap', gap: 8 },
+});
