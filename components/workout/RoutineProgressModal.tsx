@@ -45,6 +45,8 @@ interface ExerciseProgress {
   weightHistory: WeightDataPoint[];
   repBonus: number;
   status: ExerciseStatus;
+  /** Bodyweight move: values are reps, not load. */
+  bodyweight?: boolean;
 }
 
 // Next-session guidance for a row, or null when there's nothing to show.
@@ -131,14 +133,18 @@ export default function RoutineProgressModal({
       for (const exercise of routine.exercises) {
         const weightHistory: WeightDataPoint[] = [];
         let sessionNum = 0;
+        let anyLoaded = false;
         for (const workout of routineWorkouts) {
           const ex = workout.exercises.find(e => e.id === exercise.exerciseId);
           if (!ex?.completedSets?.length) continue;
-          const completedSets = ex.completedSets.filter(s => s.completed && s.weight > 0);
-          if (completedSets.length === 0) continue;
+          const work = ex.completedSets.filter(s => s.completed && s.reps > 0 && s.isWarmup !== true);
+          if (work.length === 0) continue;
+          const loaded = work.filter(s => s.weight > 0);
+          if (loaded.length > 0) anyLoaded = true;
           sessionNum++;
           weightHistory.push({
-            weight: Math.max(...completedSets.map(s => s.weight)),
+            // Bodyweight moves chart their best reps (no load to plot).
+            weight: loaded.length > 0 ? Math.max(...loaded.map(s => s.weight)) : Math.max(...work.map(s => s.reps)),
             date: new Date(workout.createdAt),
             sessionNumber: sessionNum,
           });
@@ -169,6 +175,7 @@ export default function RoutineProgressModal({
           startWeight,
           weightHistory,
           repBonus: 0,
+          bodyweight: weightHistory.length > 0 && !anyLoaded,
           status,
         });
       }
@@ -477,7 +484,7 @@ export default function RoutineProgressModal({
             {exercise.status !== 'new' && (
               <View style={styles.exerciseDetail}>
                 <Text variant="meta" tone="muted">
-                  {exercise.currentWeight} {weightUnit}
+                  {exercise.currentWeight} {exercise.bodyweight ? 'reps' : weightUnit}
                   {weightGain > 0 && (
                     <Text variant="meta" style={{ color: trend.up }}> (+{weightGain})</Text>
                   )}
@@ -513,7 +520,7 @@ export default function RoutineProgressModal({
 
         {isExerciseExpanded && exercise.weightHistory.length > 0 && (
           <View style={[styles.chartWrapper, { borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: colors.border }]}>
-            <HistoryChart data={exercise.weightHistory} unit={weightUnit} />
+            <HistoryChart data={exercise.weightHistory} unit={exercise.bodyweight ? 'reps' : weightUnit} />
           </View>
         )}
       </View>

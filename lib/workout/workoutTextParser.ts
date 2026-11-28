@@ -17,6 +17,8 @@ export interface ParsedSet {
   duration?: number;  // seconds
   distance?: number;  // meters
   isWarmup?: boolean; // recorded set role (draft/routine); absent on plain text parses
+  targetWeight?: number; // routine prescription for this set (routine sessions)
+  targetReps?: number;
 }
 
 export interface ParsedExercise {
@@ -268,6 +270,8 @@ class WorkoutTextParser {
         duration: set.duration,
         distance: set.distance,
         isWarmup: set.isWarmup,
+        targetWeight: set.targetWeight,
+        targetReps: set.targetReps,
       }));
 
       const finalId = exerciseIdMap.get(index) || exerciseNameToId(ex.name);

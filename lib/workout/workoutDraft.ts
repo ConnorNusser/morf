@@ -15,6 +15,9 @@ export interface DraftSet {
   done?: boolean; // checked off (green row)
   // Recorded role — survives save so nothing downstream has to guess it.
   isWarmup?: boolean;
+  // Routine prescription, kept even when the lifter edits weight/reps.
+  targetWeight?: number;
+  targetReps?: number;
 }
 
 export interface DraftExercise {
@@ -93,7 +96,10 @@ export function buildDraft(
 ): WorkoutDraft {
   return parsed.exercises.map(pex => {
     const name = displayName(pex);
-    const sets: DraftSet[] = pex.sets.map(s => ({ weight: s.weight, reps: s.reps, unit: s.unit, duration: s.duration, isWarmup: s.isWarmup }));
+    const sets: DraftSet[] = pex.sets.map(s => ({
+      weight: s.weight, reps: s.reps, unit: s.unit, duration: s.duration, isWarmup: s.isWarmup,
+      ...(opts.asTarget ? { targetWeight: s.weight, targetReps: s.reps } : null),
+    }));
     return {
       key: nextKey(),
       name,
@@ -134,7 +140,7 @@ export function draftToParsedWorkout(draft: WorkoutDraft): ParsedWorkout {
       sets: ex.sets
         .filter(s => s.done === true)
         // Role stamped true/false on every saved set; absent = legacy session.
-        .map(s => ({ weight: s.weight, reps: s.reps, unit: s.unit, duration: s.duration, completed: true, isWarmup: s.isWarmup === true })),
+        .map(s => ({ weight: s.weight, reps: s.reps, unit: s.unit, duration: s.duration, completed: true, isWarmup: s.isWarmup === true, targetWeight: s.targetWeight, targetReps: s.targetReps })),
     }))
     .filter(ex => ex.sets.length > 0);
   return { exercises, confidence: 1, rawText: draftToLogText(draft) };
