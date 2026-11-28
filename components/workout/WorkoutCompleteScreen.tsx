@@ -1,4 +1,6 @@
 // Post-workout celebration. The hero is a shareable recap card (ViewShot →
+import SystemSequence from '@/components/workout/rewards/SystemSequence';
+import type { BonusKind, Win } from '@/lib/gamification/sessionWins';
 // system share sheet): brand, session title + stats, top lift, PRs, and the
 // lifter's overall standing. Below it: the career-style percentile progression
 // this session earned, plus any unlocked achievements.
@@ -114,6 +116,10 @@ interface WorkoutCompleteScreenProps {
   title?: string | null;
   // Overall strength percentile before → after this session.
   percentileMove?: PercentileMove | null;
+  /** Ranked session wins + variable bonus + next goal (reward sequence flag). */
+  wins?: Win[] | null;
+  bonus?: BonusKind | null;
+  nextGoal?: string | null;
 }
 
 function AchievementRewardRow({
@@ -534,6 +540,9 @@ export default function WorkoutCompleteScreen({
   rewards,
   title,
   percentileMove,
+  wins,
+  bonus,
+  nextGoal,
 }: WorkoutCompleteScreenProps) {
   const { currentTheme } = useTheme();
   const insets = useSafeAreaInsets();
@@ -968,6 +977,9 @@ export default function WorkoutCompleteScreen({
               {winsLine}
             </Animated.Text>
           )}
+
+          {/* ---- Reward sequence: ranked wins as SYSTEM notices, bonus, next quest ---- */}
+          {wins && wins.length > 0 && <SystemSequence wins={wins} bonus={bonus} nextGoal={nextGoal} />}
 
           {/* ---- Level: the banner only on a level-up, then the XP this session earned ---- */}
           {rewards?.leveledUp && <LevelUpBanner before={rewards.levelBefore} after={rewards.levelAfter} accent={xpAccent} />}

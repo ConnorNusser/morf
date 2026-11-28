@@ -1,4 +1,8 @@
 import Button from '@/components/Button';
+import { FEATURE_FLAGS } from '@/lib/config/featureFlags';
+import { BonusKind, nextGoalLine, rankSessionWins, Win } from '@/lib/gamification/sessionWins';
+import { getExercise , getCatalogExercise } from '@/lib/workout/exerciseCatalog';
+import { getWeekProgress } from '@/lib/workout/weeklyGoal';
 import IconButton from '@/components/IconButton';
 import { Text, View } from '@/components/Themed';
 import TierBadge from '@/components/TierBadge';
@@ -20,7 +24,6 @@ import { radius, screenGutter, space, track, trend } from '@/lib/ui/tokens';
 import playHapticFeedback from '@/lib/utils/haptic';
 import { calculateOverallPercentile, calculateWorkoutStats, convertWeightToLbs, formatDistance, formatDuration, formatSet, WorkoutStats } from '@/lib/utils/utils';
 import { ParsedWorkout } from '@/lib/workout/workoutTextParser';
-import { getCatalogExercise } from '@/lib/workout/exerciseCatalog';
 import { convertWeight, UserProfile, UserProgress, WeightUnit } from '@/types';
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import {
@@ -108,6 +111,9 @@ const WorkoutFinishModal: React.FC<WorkoutFinishModalProps> = ({
   const [sessionRewards, setSessionRewards] = useState<SessionRewards | null>(null);
   const [strengthWin, setStrengthWin] = useState(false);
   const [percentileMove, setPercentileMove] = useState<PercentileMove | null>(null);
+  const [sessionWins, setSessionWins] = useState<Win[] | null>(null);
+  const [sessionBonus, setSessionBonus] = useState<BonusKind | null>(null);
+  const [nextGoal, setNextGoal] = useState<string | null>(null);
   const [savedTitle, setSavedTitle] = useState<string | null>(null);
 
   useEffect(() => {
@@ -179,6 +185,26 @@ const WorkoutFinishModal: React.FC<WorkoutFinishModalProps> = ({
         const after = buildRewardSnapshot(afterHistory, { unit, overall: overallAfter, ...xpCtx });
         const rewards = computeSessionRewards(before, after);
         setSessionRewards(rewards);
+        if (FEATURE_FLAGS.rewardSequence) {
+          setSessionWins(
+            rankSessionWins({
+              rewards,
+              percentileMove: { before: overallBefore, after: overallAfter },
+              history: afterHistory,
+              weeklyGoal,
+              unit,
+              nameFor: (id) => getExercise(id)?.name ?? id,
+            }),
+          );
+          setSessionBonus(rewards.sessionXp?.bonusKind ?? null);
+          setNextGoal(
+            nextGoalLine({
+              percentile: overallAfter,
+              daysThisWeek: getWeekProgress(afterHistory, weeklyGoal).daysTrained,
+              weeklyGoal,
+            }),
+          );
+        }
         // The completion screen shows this level, so Home's one-time intro won't re-announce it.
         storageService.setLastSeenLevel(after.level.level);
         setPercentileMove({ before: overallBefore, after: overallAfter });
@@ -512,6 +538,9 @@ const WorkoutFinishModal: React.FC<WorkoutFinishModalProps> = ({
       rewards={sessionRewards}
       title={savedTitle}
       percentileMove={percentileMove}
+      wins={sessionWins}
+      bonus={sessionBonus}
+      nextGoal={nextGoal}
     />
   );
 
