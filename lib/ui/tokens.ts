@@ -17,8 +17,20 @@ export type InkTone = "primary" | AlphaStep;
 export const withAlpha = (color: string, step: AlphaStep): string =>
   color + ALPHA[step];
 
+// Blend two "#RRGGBB" colors (t = share of b).
+export const mixHex = (a: string, b: string, t: number): string => {
+  const p = (h: string, i: number) => parseInt(h.slice(1 + i * 2, 3 + i * 2), 16);
+  return "#" + [0, 1, 2]
+    .map((i) => Math.round(p(a, i) * (1 - t) + p(b, i) * t).toString(16).padStart(2, "0"))
+    .join("").toUpperCase();
+};
+
+// The softer tones (labels, captions, hairlines) lean toward the theme color so
+// the theme reads through the Swiss type, not just in accents.
+const softInk = (theme: Theme): string => mixHex(theme.colors.text.slice(0, 7), theme.colors.primary.slice(0, 7), 0.45);
+
 export const inkColor = (theme: Theme, tone: InkTone): string =>
-  tone === "primary" ? theme.colors.text : withAlpha(theme.colors.text, tone);
+  tone === "primary" ? theme.colors.text : withAlpha(softInk(theme), tone);
 
 export interface Ink {
   primary: string;
@@ -31,11 +43,11 @@ export interface Ink {
 
 export const inkRamp = (theme: Theme): Ink => ({
   primary: theme.colors.text,
-  secondary: withAlpha(theme.colors.text, "secondary"),
-  muted: withAlpha(theme.colors.text, "muted"),
-  faint: withAlpha(theme.colors.text, "faint"),
-  ghost: withAlpha(theme.colors.text, "ghost"),
-  hairline: withAlpha(theme.colors.text, "hairline"),
+  secondary: inkColor(theme, "secondary"),
+  muted: inkColor(theme, "muted"),
+  faint: inkColor(theme, "faint"),
+  ghost: inkColor(theme, "ghost"),
+  hairline: inkColor(theme, "hairline"),
 });
 
 // 12% wash of an accent color — for tier badges, delta pills, tinted chips.

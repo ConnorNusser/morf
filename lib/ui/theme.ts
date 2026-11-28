@@ -38,7 +38,7 @@ export const themes: Record<ThemeLevel, Theme> = {
     name: "beginner",
     colors: {
       background: "#12131C",
-      text: "#EEEEF6",
+      text: "#FFEDE6",
       primary: "#FF8A6B",
       secondary: "#1A1C28",
       accent: "#FFC56B",
@@ -60,7 +60,7 @@ export const themes: Record<ThemeLevel, Theme> = {
     name: "beginner_dark",
     colors: {
       background: "#111014",
-      text: "#F1EEF5",
+      text: "#FFE8F3",
       primary: "#FF6FAE",
       secondary: "#1B1820",
       accent: "#6FE3FF",
@@ -82,7 +82,7 @@ export const themes: Record<ThemeLevel, Theme> = {
     name: "intermediate",
     colors: {
       background: "#0C1A12",
-      text: "#E8F2EC",
+      text: "#E0F7E9",
       primary: "#5FD394",
       secondary: "#13241A",
       accent: "#2E8B57",
@@ -103,7 +103,7 @@ export const themes: Record<ThemeLevel, Theme> = {
     name: "advanced",
     colors: {
       background: "#0D1324",
-      text: "#EEF2FF",
+      text: "#E3EAFF",
       primary: "#7C9CFF",
       secondary: "#161E36",
       accent: "#3558C0",
@@ -124,7 +124,7 @@ export const themes: Record<ThemeLevel, Theme> = {
     name: "elite",
     colors: {
       background: "#140F1C",
-      text: "#F1ECF7",
+      text: "#F2E4FF",
       primary: "#D08BFF",
       secondary: "#1F1729",
       accent: "#9932CC",
@@ -145,7 +145,7 @@ export const themes: Record<ThemeLevel, Theme> = {
     name: "god",
     colors: {
       background: "#17140C",
-      text: "#FAF6E8",
+      text: "#FFF3D0",
       primary: "#FFD700",
       secondary: "#221E12",
       accent: "#FFE45C",
