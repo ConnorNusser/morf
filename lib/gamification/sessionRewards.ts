@@ -15,6 +15,8 @@ import { computeStrengthMilestones } from './strengthMilestones';
 import { computeBodyGraph } from './bodyGraph';
 import { levelForXp, LevelProgress } from './levelCurve';
 import { computeTierTimeline } from './tierTimeline';
+import { FEATURE_FLAGS } from '@/lib/config/featureFlags';
+import { rollBonuses } from './sessionWins';
 import { computeXpLedger, WorkoutXp, XpLedger } from './xp';
 
 // Minimal derived state needed to diff two points in a lifter's career.
@@ -63,6 +65,7 @@ export function buildRewardSnapshot(history: LoggedWorkout[], ctx: RewardContext
     weeklyGoal: ctx.weeklyGoal,
     tierTimeline: profile ? computeTierTimeline(history, profile) : [],
     achievements,
+    bonuses: FEATURE_FLAGS.rewardSequence ? rollBonuses(history) : undefined,
   });
   const regionTiers: RewardSnapshot['regionTiers'] = {};
   if (profile) {

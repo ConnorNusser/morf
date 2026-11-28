@@ -20,4 +20,10 @@ export const FEATURE_FLAGS = {
    * Override: EXPO_PUBLIC_FF_SUPABASE_FEED=false
    */
   supabaseFeed: parseFlag(process.env.EXPO_PUBLIC_FF_SUPABASE_FEED, true),
+  /**
+   * Post-workout reward sequence (docs/workout-reward-spec.md): ranked session
+   * wins as "SYSTEM" notices + seeded variable bonuses in the XP ledger.
+   * Override: EXPO_PUBLIC_FF_REWARD_SEQUENCE=false
+   */
+  rewardSequence: parseFlag(process.env.EXPO_PUBLIC_FF_REWARD_SEQUENCE, true),
 } as const;

@@ -7,6 +7,7 @@ import { DEFAULT_WEEKLY_GOAL } from '@/lib/workout/weeklyGoal';
 import { ALL_FEATURED_SECONDARY_LIFTS, ALL_MAIN_LIFTS, LoggedWorkout } from '@/types';
 import { Achievement } from './achievements';
 import { Rarity } from './rarity';
+import type { BonusKind } from './sessionWins';
 import { TierMilestone } from './tierTimeline';
 
 export const XP_RULES = {
@@ -20,6 +21,10 @@ export const XP_RULES = {
   tierUp: 150, // per overall-tier rank gained (first tier earned doesn't count)
   streakStep: 0.05, // multiplier gained per consecutive trained week after the first
   streakCap: 1.5,
+  // Variable bonuses (sessionWins.rollBonuses): surge multiplies the session's
+  // earned XP; a shard is flat; lucky lift doubles the next session's PR XP.
+  surge: 0.5,
+  rankShard: 75,
 } as const;
 
 export const ACHIEVEMENT_XP: Record<Rarity, number> = {
@@ -41,6 +46,8 @@ export interface WorkoutXp {
   multiplier: number; // streak multiplier applied to base + sets + prs
   weeklyGoal: number; // goal bonus (not multiplied)
   tierUp: number; // tier-up bonus (not multiplied)
+  bonus: number; // variable-bonus XP (surge / shard / lucky-lift payout)
+  bonusKind?: BonusKind; // bonus rolled on this session, if any
   total: number;
 }
 
@@ -54,6 +61,8 @@ export interface XpContext {
   weeklyGoal?: number; // current goal, applied retroactively
   tierTimeline?: TierMilestone[]; // from computeTierTimeline; each step after the first pays tierUp
   achievements?: Achievement[];
+  /** Seeded per-workout bonuses (sessionWins.rollBonuses); omitted = none. */
+  bonuses?: Map<string, BonusKind>;
 }
 
 function isWorkingSet(set: { completed: boolean; isWarmup?: boolean }): boolean {
@@ -84,6 +93,7 @@ export function computeXpLedger(history: LoggedWorkout[], ctx: XpContext = {}): 
   const tierPaidDays = new Set<string>();
   let lastWeek: number | null = null;
   let streakWeeks = 0;
+  let luckyPending = false;
 
   const workouts: WorkoutXp[] = [];
   for (const w of chronological) {
@@ -141,7 +151,18 @@ export function computeXpLedger(history: LoggedWorkout[], ctx: XpContext = {}): 
       tierUp = tierUpsByDay.get(day)! * XP_RULES.tierUp;
     }
 
-    const total = Math.round((base + sets + prs) * multiplier) + weeklyGoal + tierUp;
+    const earned = Math.round((base + sets + prs) * multiplier);
+    let bonus = 0;
+    if (luckyPending && prs > 0) {
+      bonus += Math.round(prs * multiplier);
+      luckyPending = false;
+    }
+    const bonusKind = counts ? ctx.bonuses?.get(w.id) : undefined;
+    if (bonusKind === 'xpSurge') bonus += Math.round(earned * XP_RULES.surge);
+    else if (bonusKind === 'rankShard') bonus += XP_RULES.rankShard;
+    else if (bonusKind === 'luckyLift') luckyPending = true;
+
+    const total = earned + weeklyGoal + tierUp + bonus;
     workouts.push({
       workoutId: w.id,
       date,
@@ -152,6 +173,8 @@ export function computeXpLedger(history: LoggedWorkout[], ctx: XpContext = {}): 
       multiplier,
       weeklyGoal,
       tierUp,
+      bonus,
+      bonusKind,
       total,
     });
   }

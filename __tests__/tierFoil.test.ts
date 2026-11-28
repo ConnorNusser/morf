@@ -42,7 +42,7 @@ describe('tierFoil', () => {
 
 describe('projectNextWorkoutXp', () => {
   const w = (base: number, sets: number, prs = 0, multiplier = 1): WorkoutXp =>
-    ({ workoutId: 'x', date: new Date(), base, sets, prs, prCount: 0, multiplier, weeklyGoal: 0, tierUp: 0, total: 0 });
+    ({ workoutId: 'x', date: new Date(), base, sets, prs, prCount: 0, multiplier, weeklyGoal: 0, tierUp: 0, bonus: 0, total: 0 });
   const ledger = (ws: WorkoutXp[]): XpLedger => ({ totalXp: 0, workouts: ws, achievementXp: 0 });
 
   it('falls back to a standard 18-set session with no history', () => {
