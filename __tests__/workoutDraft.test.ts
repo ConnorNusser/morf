@@ -1,5 +1,6 @@
 import {
   mergeParsed,
+  appendToLastExercise,
   draftFromParsed,
   draftToLogText,
   updateSet,
@@ -273,5 +274,18 @@ describe('totalVolume', () => {
   it('sums weight × reps across the draft', () => {
     const d = draftFromParsed({ exercises: [ex('Bench', [[100, 10], [100, 5]])], confidence: 1, rawText: '' });
     expect(totalVolume(d)).toBe(1500);
+  });
+});
+
+describe('appendToLastExercise', () => {
+  it('adds follow-up sets to the last exercise only, checked off', () => {
+    const d = draftFromParsed({ exercises: [ex('Squat', [[225, 5]]), ex('Bench', [[135, 8]])], confidence: 1, rawText: '' });
+    const next = appendToLastExercise(d, [{ weight: 155, reps: 6, unit: 'lbs' }], { done: true });
+    expect(next[0].sets).toHaveLength(1);
+    expect(next[1].sets.map(s => [s.weight, s.reps, s.done])).toEqual([[135, 8, undefined], [155, 6, true]]);
+    expect(next[1].key).toBe(d[1].key);
+  });
+  it('is a no-op on an empty draft', () => {
+    expect(appendToLastExercise([], [{ weight: 1, reps: 1, unit: 'lbs' }])).toEqual([]);
   });
 });

@@ -4,7 +4,7 @@ import { useTheme } from '@/contexts/ThemeContext';
 import playHapticFeedback from '@/lib/utils/haptic';
 import { radius, screenGutter, space } from '@/lib/ui/tokens';
 import { getCatalogExercise } from '@/lib/workout/exerciseCatalog';
-import { matchExerciseByName } from '@/lib/workout/localWorkoutParser';
+import { matchExerciseByName, parseFollowUpSets } from '@/lib/workout/localWorkoutParser';
 import { ParsedSet, workoutTextParser } from '@/lib/workout/workoutTextParser';
 import { WeightUnit } from '@/types';
 import { Ionicons } from '@expo/vector-icons';
@@ -17,12 +17,17 @@ interface PredictiveCardProps {
   text: string;
   weightUnit: WeightUnit;
   onCommit: () => void;
+  /** Last exercise in the workout — a numbers-only line ("155x6") previews as more sets for it. */
+  lastExercise?: { name: string; exerciseId?: string; sets: ParsedSet[] };
 }
 
 interface PreviewLine {
   name: string;
   summary?: string; // set summary; absent = a recognized exercise to add (no sets yet)
 }
+
+const summarize = (sets: ParsedSet[], unit: WeightUnit) =>
+  sets.map((s: ParsedSet) => (s.weight > 0 ? `${s.weight} ${unit} × ${s.reps}` : `${s.reps} reps`)).join(',  ');
 
 function toLines(parsed: { exercises: { name: string; matchedExerciseId?: string; sets: ParsedSet[] }[] }, unit: WeightUnit): PreviewLine[] {
   return parsed.exercises
@@ -31,7 +36,7 @@ function toLines(parsed: { exercises: { name: string; matchedExerciseId?: string
     .filter(ex => ex.sets.length > 0)
     .map(ex => ({
       name: ex.matchedExerciseId ? getCatalogExercise(ex.matchedExerciseId)?.name || ex.name : ex.name,
-      summary: ex.sets.map((s: ParsedSet) => (s.weight > 0 ? `${s.weight} ${unit} × ${s.reps}` : `${s.reps} reps`)).join(',  '),
+      summary: summarize(ex.sets, unit),
     }));
 }
 
@@ -41,7 +46,7 @@ function localIsReasonable(parsed: { exercises: { matchedExerciseId?: string; se
     parsed.exercises.every(ex => !!ex.matchedExerciseId && ex.sets.length > 0 && ex.sets.every(s => s.reps > 0));
 }
 
-export default function PredictiveCard({ text, weightUnit, onCommit }: PredictiveCardProps) {
+export default function PredictiveCard({ text, weightUnit, onCommit, lastExercise }: PredictiveCardProps) {
   const { currentTheme } = useTheme();
   const { colors } = currentTheme;
   const ink = useInk();
@@ -61,6 +66,10 @@ export default function PredictiveCard({ text, weightUnit, onCommit }: Predictiv
     const handle = setTimeout(async () => {
       const settle = (next: PreviewLine[]) => { if (id === reqId.current) { setLines(next); setLoading(false); } };
       const refine = (next: PreviewLine[]) => { if (id === reqId.current && next.length > 0) setLines(next); };
+
+      // 0) Numbers only — more sets for the last exercise (mirrors commitText).
+      const more = lastExercise ? parseFollowUpSets(text, weightUnit, lastExercise) : null;
+      if (lastExercise && more) { settle([{ name: lastExercise.name, summary: summarize(more, weightUnit) }]); return; }
 
       const local = workoutTextParser.parseLocal(text, weightUnit);
       const localLines = toLines(local, weightUnit);
@@ -97,7 +106,7 @@ export default function PredictiveCard({ text, weightUnit, onCommit }: Predictiv
       settle([]);
     }, PAUSE_MS);
     return () => clearTimeout(handle);
-  }, [text, weightUnit]);
+  }, [text, weightUnit, lastExercise]);
 
   useEffect(() => {
     if (!loading) return;

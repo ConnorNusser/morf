@@ -84,6 +84,14 @@ export function mergeParsed(draft: WorkoutDraft, parsed: ParsedExercise[], opts:
   return next;
 }
 
+/** Append follow-up sets ("155x6" after "bench 135x8") to the last exercise in the draft. */
+export function appendToLastExercise(draft: WorkoutDraft, sets: ParsedExercise['sets'], opts: { done?: boolean } = {}): WorkoutDraft {
+  if (!draft.length || !sets.length) return draft;
+  const last = draft[draft.length - 1];
+  const added: DraftSet[] = sets.map(s => ({ weight: s.weight, reps: s.reps, unit: s.unit, duration: s.duration, done: opts.done }));
+  return [...draft.slice(0, -1), { ...last, sets: [...last.sets, ...added] }];
+}
+
 export function draftFromParsed(parsed: ParsedWorkout): WorkoutDraft {
   return mergeParsed([], parsed.exercises);
 }

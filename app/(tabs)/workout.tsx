@@ -862,6 +862,7 @@ export default function WorkoutScreen() {
                 text={composerText}
                 weightUnit={weightUnit}
                 onCommit={handleComposerSend}
+                lastExercise={draft[draft.length - 1]}
               />
 
               {/* Composer (open) — auto-growing input + mic + send. No Done button:
