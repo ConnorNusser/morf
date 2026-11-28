@@ -21,26 +21,47 @@ const SHEEN: Record<string, { duration: number; rest: number } | null> = {
 
 const TILE = 20;
 
-function StatusLevelChip({ level, delay = 0 }: { level?: number; delay?: number }) {
+interface Props {
+  level?: number;
+  delay?: number;
+  /** 0..1 through the level: draws a thin EXP bar along the plate's bottom edge. */
+  progress?: number;
+  /** "md" = header size (bigger tile + number). */
+  size?: "sm" | "md";
+  /** Always glint (e.g. the viewer's own plate in the header). */
+  glint?: boolean;
+}
+
+function StatusLevelChip({ level, delay = 0, progress, size = "sm", glint }: Props) {
   if (level == null || level < 1) return null;
   const rank = rankForLevel(level);
   const hue = rankHue(rank.tier);
-  const sheen = SHEEN[rank.tier];
+  const sheen = SHEEN[rank.tier] ?? (glint ? { duration: 1000, rest: 5000 } : null);
+  const md = size === "md";
+  const tile = md ? TILE + 6 : TILE;
   return (
-    <View style={[styles.plate, { borderColor: hue + "80", backgroundColor: hue + "14" }]} accessibilityLabel={`Rank ${rank.name}, level ${level}`}>
-      <View style={[styles.tile, { backgroundColor: hue }]}>
+    <View
+      style={[styles.plate, md && styles.plateMd, { borderColor: hue + "80", backgroundColor: hue + "14" }]}
+      accessibilityLabel={`Rank ${rank.name}, level ${level}`}
+    >
+      <View style={[styles.tile, { backgroundColor: hue, height: tile, minWidth: tile + 4 }]}>
         <StatusFontContext.Provider value={true}>
-          <Text variant="meta" weight="bold" style={styles.tileText}>
+          <Text variant="meta" weight="bold" style={[styles.tileText, md && styles.tileTextMd]}>
             {rank.name.replace("-", "−")}
           </Text>
         </StatusFontContext.Provider>
-        {sheen ? <StatusSheen width={TILE + 12} duration={sheen.duration} rest={sheen.rest} delay={delay} /> : null}
+        {sheen ? <StatusSheen width={tile + 12} duration={sheen.duration} rest={sheen.rest} delay={delay} /> : null}
       </View>
       <StatusFontContext.Provider value={true}>
-        <Text variant="meta" weight="bold" style={[styles.lv, { color: hue }]}>
+        <Text variant="meta" weight="bold" style={[styles.lv, md && styles.lvMd, { color: hue }]}>
           LV {level}
         </Text>
       </StatusFontContext.Provider>
+      {progress != null ? (
+        <View style={[styles.xpTrack, { backgroundColor: hue + "26" }]} pointerEvents="none">
+          <View style={[styles.xpFill, { width: `${Math.max(4, Math.min(1, progress) * 100)}%`, backgroundColor: hue }]} />
+        </View>
+      ) : null}
     </View>
   );
 }
@@ -69,4 +90,9 @@ const styles = StyleSheet.create({
   },
   tileText: { color: "#0B0C10", fontSize: 11, lineHeight: 14 },
   lv: { fontVariant: ["tabular-nums"], fontSize: 12, lineHeight: 15, letterSpacing: 1 },
+  plateMd: { paddingLeft: 3, paddingRight: space.md, paddingVertical: 4, gap: space.sm, overflow: "hidden" },
+  tileTextMd: { fontSize: 13, lineHeight: 16 },
+  lvMd: { fontSize: 16, lineHeight: 20 },
+  xpTrack: { position: "absolute", left: 0, right: 0, bottom: 0, height: 2 },
+  xpFill: { height: 2 },
 });

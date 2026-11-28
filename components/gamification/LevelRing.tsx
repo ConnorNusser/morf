@@ -1,6 +1,6 @@
 import AnimatedBar from '@/components/AnimatedBar';
 import RankEmblem from '@/components/gamification/RankEmblem';
-import RankMark from '@/components/ui/RankMark';
+import StatusLevelChip from '@/components/ui/StatusLevelChip';
 import { Text, TextVariant, useInk } from '@/components/Themed';
 import TierGlass from '@/components/ui/TierGlass';
 import { LevelProgress, levelTitle } from '@/lib/gamification/levelCurve';
@@ -145,10 +145,8 @@ export function LevelPill({ level, onPress }: LevelPillProps) {
       accessibilityRole="button"
       accessibilityLabel={`Level ${level.level}, ${level.title}. View career`}
     >
-      <TierGlass style={styles.pill}>
-        {/* Swiss: the typographic rank mark, not the shaded crest. */}
-        <RankMark level={level.level} progress={level.progress} compact />
-      </TierGlass>
+      {/* Status-window level plate: glinting rank tile, LV, thin EXP bar. */}
+      <StatusLevelChip level={level.level} progress={level.progress} size="md" glint />
     </TouchableOpacity>
   );
 }

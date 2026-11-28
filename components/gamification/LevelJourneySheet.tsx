@@ -1,18 +1,24 @@
-// The level journey: the whole letter-rank ladder (E- → S+) as one Swiss
-// timeline. Ranks you've passed are filled, your current rank is the large
-// badge with XP to the next rung, future ranks are faint with the level they
-// start at. Full-screen modal opened from the level pill in the Home header.
-import HexTierBadge from '@/components/gamification/HexTierBadge';
-import { Text, useInk } from '@/components/Themed';
-import ScreenModal from '@/components/ui/ScreenModal';
-import ProgressHairline from '@/components/ui/ProgressHairline';
-import { StrengthTier } from '@/lib/data/strengthStandards';
-import { LevelProgress, totalXpForLevel } from '@/lib/gamification/levelCurve';
-import { formatXp } from '@/lib/gamification/levelDisplay';
-import { nextRank, RANKS, rankForLevel, rankGradientForLevel, TIERS } from '@/lib/gamification/ranks';
-import { screenGutter, space } from '@/lib/ui/tokens';
-import React from 'react';
-import { ScrollView, StyleSheet, View } from 'react-native';
+// The level journey, status-window style: a "quest line" up the letter-rank
+// ladder (E− → S+). A glowing current-rank panel on top (crest, LV, EXP cells
+// through the rank, [NEXT RANK]), then the ladder as a vertical rail from S at
+// the top down to E: reached tiers are lit crests on a lit rail, the current
+// tier is framed with its step tiles, locked tiers are faint with a lock.
+// Full-screen modal opened from the level plate / Level panel.
+import { Text } from "@/components/Themed";
+import ScreenModal from "@/components/ui/ScreenModal";
+import StatusPanel, { StatusFontContext } from "@/components/ui/StatusPanel";
+import StatusSheen from "@/components/ui/StatusSheen";
+import StatusTag from "@/components/ui/StatusTag";
+import { useTheme } from "@/contexts/ThemeContext";
+import { LevelProgress, totalXpForLevel } from "@/lib/gamification/levelCurve";
+import { formatXp } from "@/lib/gamification/levelDisplay";
+import { nextRank, RANKS, rankForLevel, TIERS } from "@/lib/gamification/ranks";
+import { rankHue, STATUS_FONT, statusFrame, statusGlow, statusRadius } from "@/lib/ui/status";
+import { screenGutter, space } from "@/lib/ui/tokens";
+import { Ionicons } from "@expo/vector-icons";
+import React from "react";
+import { ScrollView, StyleSheet, View } from "react-native";
+import Animated, { FadeInDown } from "react-native-reanimated";
 
 interface Props {
   visible: boolean;
@@ -20,78 +26,148 @@ interface Props {
   level: LevelProgress | null;
 }
 
+const CELLS = 10;
+const pretty = (n: string) => n.replace("-", "−");
+
 export default function LevelJourneySheet({ visible, onClose, level }: Props) {
-  const ink = useInk();
+  const { currentTheme } = useTheme();
   if (!level) return null;
   const current = rankForLevel(level.level);
   const next = nextRank(level.level);
-  // Progress through the current rank (by XP), for the hairline.
+  const hue = rankHue(current.tier);
+  // Progress through the current rank (by XP).
   const rankStartXp = totalXpForLevel(current.minLevel);
   const rankEndXp = next ? totalXpForLevel(next.minLevel) : rankStartXp + 1;
   const rankProgress = next ? (level.totalXp - rankStartXp) / Math.max(1, rankEndXp - rankStartXp) : 1;
   const xpToNextRank = next ? Math.max(0, rankEndXp - level.totalXp) : 0;
-  const [soft] = rankGradientForLevel(level.level, level.progress);
+  const lit = Math.floor(Math.max(0, Math.min(1, rankProgress)) * CELLS);
+  const muted = currentTheme.colors.text + "40";
 
   return (
     <ScreenModal visible={visible} onClose={onClose} title="Level journey">
       <ScrollView contentContainerStyle={styles.content} showsVerticalScrollIndicator={false}>
-        <View style={styles.hero}>
-          <HexTierBadge tier={current.name as StrengthTier} size={88} />
-          <View style={styles.heroText}>
-            <Text variant="heading" weight="bold" tone="primary">Rank {current.name}</Text>
-            <Text variant="body" tone="secondary" style={styles.tabular}>Level {level.level}</Text>
-            <Text variant="meta" tone="muted" style={styles.tabular}>
-              {next ? `${formatXp(xpToNextRank)} XP to ${next.name} (Lv ${next.minLevel})` : 'Top rank'}
-            </Text>
-          </View>
-        </View>
-        <ProgressHairline
-          progress={rankProgress}
-          color={soft}
-          startLabel={`${current.name} · Lv ${current.minLevel}`}
-          endLabel={next ? `${next.name} · Lv ${next.minLevel}` : ''}
-          style={styles.bar}
-        />
-
-        {/* One row per letter tier; its three steps are the chips on the right. */}
-        <View style={[styles.ladder, { borderTopColor: ink.hairline }]}>
-          {[...TIERS].reverse().map(t => {
-            const steps = RANKS.filter(r => r.tier === t.id);
-            const reachedTier = level.level >= t.minLevel;
-            return (
-              <View key={t.id} style={[styles.row, { borderBottomColor: ink.hairline }]}>
-                <View style={[styles.rowBadge, !reachedTier && styles.dim]}>
-                  <HexTierBadge tier={t.id as StrengthTier} size={36} />
-                </View>
-                <Text variant="meta" tone={reachedTier ? 'secondary' : 'faint'} style={[styles.range, styles.tabular]}>
-                  Lv {t.minLevel}{TIERS[t.index + 1] ? `–${TIERS[t.index + 1].minLevel - 1}` : '+'}
-                </Text>
-                <View style={styles.steps}>
-                  {steps.map(r => {
-                    const isCurrent = r.index === current.index;
-                    const reached = r.index <= current.index;
-                    return (
-                      <View
-                        key={r.id}
-                        style={[
-                          styles.step,
-                          { borderColor: reached ? r.colorSoft : ink.ghost },
-                          reached && { backgroundColor: isCurrent ? r.colorSoft : 'transparent' },
-                        ]}
-                      >
-                        <Text
-                          variant="meta"
-                          weight={isCurrent ? 'bold' : 'semiBold'}
-                          tone={isCurrent ? undefined : reached ? 'secondary' : 'faint'}
-                          style={isCurrent ? { color: '#0B0F0D' } : undefined}
-                        >
-                          {r.name}
-                        </Text>
-                      </View>
-                    );
-                  })}
-                </View>
+        {/* ---- Current rank ---- */}
+        <StatusPanel title="Current rank" color={hue}>
+          <View style={styles.hero}>
+            <View style={[styles.crestGlow, { shadowColor: hue }]}>
+              <View style={[styles.crest, { backgroundColor: hue }]}>
+                <Text style={styles.crestText}>{pretty(current.name)}</Text>
+                <StatusSheen width={76} duration={900} rest={2400} />
               </View>
+            </View>
+            <View style={styles.heroText}>
+              <Text variant="meta" tone="secondary" style={styles.caps}>RANK {pretty(current.name)}</Text>
+              <Text variant="hero" weight="bold" tone="primary" style={styles.tabular}>LV {level.level}</Text>
+              <Text variant="meta" tone="secondary" style={styles.tabular}>
+                {formatXp(level.totalXp)} EXP total
+              </Text>
+            </View>
+          </View>
+          <View style={styles.cells}>
+            {Array.from({ length: CELLS }, (_, i) => (
+              <View
+                key={i}
+                style={[
+                  styles.cell,
+                  { backgroundColor: i < lit ? hue : hue + "1F" },
+                  i < lit && { shadowColor: hue, shadowOpacity: statusGlow.bar, shadowRadius: 4, shadowOffset: { width: 0, height: 0 } },
+                ]}
+              />
+            ))}
+          </View>
+          <StatusFontContext.Provider value={false}>
+            <View style={styles.nextLine}>
+              {next ? (
+                <StatusTag tag="Next rank" color={hue}>
+                  {pretty(next.name)} at Lv {next.minLevel} · {formatXp(xpToNextRank)} EXP to go
+                </StatusTag>
+              ) : (
+                <StatusTag tag="Max rank" color={hue}>You reached the top of the ladder.</StatusTag>
+              )}
+            </View>
+          </StatusFontContext.Provider>
+        </StatusPanel>
+
+        {/* ---- Quest line: S at the top, E at the bottom ---- */}
+        <StatusFontContext.Provider value={true}>
+          <Text variant="meta" weight="bold" style={[styles.sectionLabel, { color: hue }]}>QUEST LINE</Text>
+        </StatusFontContext.Provider>
+        <View style={styles.ladder}>
+          {[...TIERS].reverse().map((t, idx, arr) => {
+            const steps = RANKS.filter(r => r.tier === t.id);
+            const reached = level.level >= t.minLevel;
+            const isCurrentTier = current.tier === t.id;
+            const tHue = rankHue(t.id);
+            const nextT = TIERS[t.index + 1];
+            const last = idx === arr.length - 1;
+            // Rail below this node is lit if the tier below is reached (always, once you're above it).
+            const railLit = reached;
+            return (
+              <Animated.View key={t.id} entering={FadeInDown.duration(220).delay(idx * 50)} style={styles.node}>
+                <View style={styles.railCol}>
+                  <View
+                    style={[
+                      styles.nodeTile,
+                      reached
+                        ? { backgroundColor: tHue, shadowColor: tHue, shadowOpacity: isCurrentTier ? statusGlow.glyph : 0, shadowRadius: 8, shadowOffset: { width: 0, height: 0 } }
+                        : { borderWidth: 1.5, borderColor: muted },
+                    ]}
+                  >
+                    {reached ? (
+                      <Text style={styles.nodeText}>{t.name}</Text>
+                    ) : (
+                      <Ionicons name="lock-closed" size={14} color={muted} />
+                    )}
+                  </View>
+                  {!last ? <View style={[styles.rail, { backgroundColor: railLit ? tHue + "99" : muted }]} /> : null}
+                </View>
+
+                <View style={[styles.nodeBody, isCurrentTier && [styles.currentBody, statusFrame(tHue, "soft")]]}>
+                  <View style={styles.nodeHead}>
+                    <StatusFontContext.Provider value={true}>
+                      <Text variant="body" weight="bold" style={{ color: reached ? tHue : muted, letterSpacing: 1 }}>
+                        RANK {t.name}
+                      </Text>
+                    </StatusFontContext.Provider>
+                    <Text variant="meta" tone={reached ? "secondary" : "faint"} style={styles.tabular}>
+                      Lv {t.minLevel}{nextT ? `–${nextT.minLevel - 1}` : "+"}
+                    </Text>
+                  </View>
+                  <View style={styles.steps}>
+                    {steps.map(r => {
+                      const isCurrent = r.index === current.index;
+                      const got = r.index <= current.index;
+                      return (
+                        <View
+                          key={r.id}
+                          style={[
+                            styles.step,
+                            got ? { backgroundColor: isCurrent ? tHue : tHue + "33", borderColor: tHue } : { borderColor: muted },
+                          ]}
+                        >
+                          <StatusFontContext.Provider value={true}>
+                            <Text
+                              variant="meta"
+                              weight="bold"
+                              style={{ color: isCurrent ? "#0B0C10" : got ? tHue : muted }}
+                            >
+                              {pretty(r.name)}
+                            </Text>
+                          </StatusFontContext.Provider>
+                          <Text variant="meta" style={[styles.stepLv, { color: isCurrent ? "#0B0C10AA" : muted }]}>
+                            Lv {r.minLevel}
+                          </Text>
+                        </View>
+                      );
+                    })}
+                  </View>
+                  {isCurrentTier ? (
+                    <View style={styles.youTag}>
+                      <StatusTag tag="You are here" color={tHue} />
+                    </View>
+                  ) : null}
+                </View>
+              </Animated.View>
             );
           })}
         </View>
@@ -100,17 +176,32 @@ export default function LevelJourneySheet({ visible, onClose, level }: Props) {
   );
 }
 
+const NODE = 40;
+
 const styles = StyleSheet.create({
-  content: { paddingHorizontal: screenGutter, paddingBottom: space.section },
-  hero: { flexDirection: 'row', alignItems: 'center', gap: space.lg, marginTop: space.sm },
+  content: { paddingHorizontal: screenGutter, paddingBottom: space.section * 2 },
+  hero: { flexDirection: "row", alignItems: "center", gap: space.lg },
+  crestGlow: { shadowOpacity: statusGlow.glyph, shadowRadius: 10, shadowOffset: { width: 0, height: 0 } },
+  crest: { width: 76, height: 76, borderRadius: statusRadius, alignItems: "center", justifyContent: "center", overflow: "hidden" },
+  crestText: { fontFamily: STATUS_FONT.black, fontSize: 30, color: "#0B0C10" },
   heroText: { flex: 1, gap: 2 },
-  bar: { marginTop: space.lg },
-  ladder: { marginTop: space.section, borderTopWidth: StyleSheet.hairlineWidth },
-  row: { flexDirection: 'row', alignItems: 'center', gap: space.md, paddingVertical: space.sm, borderBottomWidth: StyleSheet.hairlineWidth },
-  rowBadge: { width: 36 },
-  dim: { opacity: 0.4 },
-  range: { width: 64 },
-  steps: { flex: 1, flexDirection: 'row', justifyContent: 'flex-end', gap: space.xs },
-  step: { minWidth: 44, paddingVertical: 4, paddingHorizontal: space.sm, borderRadius: 999, borderWidth: 1, alignItems: 'center' },
-  tabular: { fontVariant: ['tabular-nums'] },
+  caps: { letterSpacing: 2 },
+  tabular: { fontVariant: ["tabular-nums"] },
+  cells: { flexDirection: "row", gap: 4, marginTop: space.lg },
+  cell: { flex: 1, height: 10, borderRadius: 1 },
+  nextLine: { marginTop: space.md },
+  sectionLabel: { letterSpacing: 3, marginTop: space.section, marginBottom: space.md },
+  ladder: {},
+  node: { flexDirection: "row", gap: space.md },
+  railCol: { width: NODE, alignItems: "center" },
+  nodeTile: { width: NODE, height: NODE, borderRadius: statusRadius, alignItems: "center", justifyContent: "center" },
+  nodeText: { fontFamily: STATUS_FONT.black, fontSize: 18, color: "#0B0C10" },
+  rail: { width: 2, flex: 1, minHeight: space.lg, marginVertical: 4 },
+  nodeBody: { flex: 1, paddingBottom: space.lg, gap: space.sm },
+  currentBody: { padding: space.md, marginBottom: space.md },
+  nodeHead: { flexDirection: "row", alignItems: "baseline", justifyContent: "space-between", minHeight: NODE - 8 },
+  steps: { flexDirection: "row", gap: space.sm },
+  step: { flex: 1, borderWidth: 1, borderRadius: statusRadius - 2, paddingVertical: space.xs + 2, alignItems: "center", gap: 1 },
+  stepLv: { fontSize: 11, lineHeight: 14 },
+  youTag: { marginTop: 2 },
 });
