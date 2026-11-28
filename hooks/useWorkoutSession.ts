@@ -20,6 +20,7 @@ import {
   buildDraft,
   draftToLogText,
   draftToRoutineExercises,
+  appendToLastExercise,
   mergeParsed,
   moveExercise as moveExerciseInDraft,
   moveExerciseToEdge as moveExerciseToEdgeInDraft,
@@ -31,7 +32,7 @@ import {
   updateSet as updateSetInDraft,
 } from '@/lib/workout/workoutDraft';
 import { getLastSetsFor } from '@/lib/workout/autofill';
-import { matchExerciseByName } from '@/lib/workout/localWorkoutParser';
+import { exerciseUsageFromHistory, matchExerciseByName, parseFollowUpSets, setExerciseUsage } from '@/lib/workout/localWorkoutParser';
 import { updateExerciseRecords } from '@/lib/workout/progression';
 import { pausedSpanSeconds, sessionElapsedSeconds } from '@/lib/workout/sessionClock';
 import { CalculatedRoutine, CustomExercise, FEATURED_SECONDARY_LIFTS, LoggedWorkout, isMainLift, UserLift, WeightUnit } from '@/types';
@@ -107,6 +108,10 @@ export function useWorkoutSession(): UseWorkoutSessionReturn {
 
   const [draft, setDraft] = useState<WorkoutDraft>([]);
   const [composerText, setComposerText] = useState('');
+  // Latest draft for commitText's follow-up check (avoids a stale closure between quick commits).
+  const draftRef = useRef(draft);
+  draftRef.current = draft;
+  const committingRef = useRef(false);
   // Quick-start: session is active even before any set is logged.
   const [manuallyStarted, setManuallyStarted] = useState(false);
   const [workoutStartTime, setWorkoutStartTime] = useState<Date | null>(null);
@@ -160,6 +165,8 @@ export function useWorkoutSession(): UseWorkoutSessionReturn {
       }, null);
       setLastWorkout(newest);
       setHistory(history);
+      // Ambiguous names ("rdl", "row") resolve to the variant this user actually trains.
+      setExerciseUsage(exerciseUsageFromHistory(history));
       setCustomExercises(custom);
     } catch (error) {
       console.error('Error loading last workout for prefill:', error);
@@ -237,7 +244,18 @@ export function useWorkoutSession(): UseWorkoutSessionReturn {
     const mergeInto = (exercises: ParsedWorkout['exercises']) =>
       setDraft(d => mergeParsed(d, exercises, { done: true }));
 
-    const local = workoutTextParser.parseLocal(trimmed);
+    // A numbers-only follow-up ("155x6", "x8", "10 8 6", "same again") continues the last lift —
+    // deterministic, so it works with AI off and never asks the model to guess a name.
+    const lastEx = draftRef.current[draftRef.current.length - 1];
+    if (lastEx) {
+      const more = parseFollowUpSets(trimmed, weightUnit, { exerciseId: lastEx.exerciseId, sets: lastEx.sets });
+      if (more) {
+        setDraft(d => appendToLastExercise(d, more, { done: true }));
+        return true;
+      }
+    }
+
+    const local = workoutTextParser.parseLocal(trimmed, weightUnit);
     // "Known" = matched the built-in catalog or a custom exercise by name.
     const norm = (s: string) => s.toLowerCase().trim();
     const isKnown = (ex: ParsedWorkout['exercises'][number]) =>
@@ -262,7 +280,7 @@ export function useWorkoutSession(): UseWorkoutSessionReturn {
     // A name with no sets, unrecognized offline — ask the AI what exercise it is.
     if (local.exercises.length === 0 && !/\d/.test(trimmed)) {
       try {
-        const first = (await withTimeout(workoutTextParser.parseWorkoutText(trimmed), AI_PARSE_TIMEOUT_MS)).exercises[0];
+        const first = (await withTimeout(workoutTextParser.parseWorkoutText(trimmed, weightUnit), AI_PARSE_TIMEOUT_MS)).exercises[0];
         if (first) {
           const id = first.matchedExerciseId;
           const name = id ? getCatalogExercise(id)?.name ?? first.name : first.name;
@@ -278,7 +296,7 @@ export function useWorkoutSession(): UseWorkoutSessionReturn {
     // Only let AI parse when text carries digits: a bare fragment yields a 0×0 set.
     if (/\d/.test(trimmed)) {
       try {
-        const ai = await withTimeout(workoutTextParser.parseWorkoutText(trimmed), AI_PARSE_TIMEOUT_MS);
+        const ai = await withTimeout(workoutTextParser.parseWorkoutText(trimmed, weightUnit), AI_PARSE_TIMEOUT_MS);
         const real = ai.exercises.filter(ex => ex.sets.some(s => s.reps > 0));
         if (real.length > 0) {
           mergeInto(real);
@@ -298,9 +316,18 @@ export function useWorkoutSession(): UseWorkoutSessionReturn {
     return false;
   }, [showAlert, history, weightUnit, customExercises]);
 
+  // One commit at a time: a second tap during a slow AI fallback used to log the sets twice.
   const commitComposer = useCallback(async () => {
-    const ok = await commitText(composerText);
-    if (ok) setComposerText('');
+    if (committingRef.current) return;
+    committingRef.current = true;
+    const sent = composerText;
+    try {
+      const ok = await commitText(sent);
+      // Clear only what was sent — don't wipe anything typed while the parse was in flight.
+      if (ok) setComposerText(cur => (cur === sent ? '' : cur));
+    } finally {
+      committingRef.current = false;
+    }
   }, [commitText, composerText]);
 
   const calculateElapsedTime = useCallback(
