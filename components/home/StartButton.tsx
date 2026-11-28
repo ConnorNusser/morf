@@ -70,7 +70,7 @@ export default function StartButton({
         buttonAnim,
         outlined
           ? statusFrame(accent, "full")
-          : { backgroundColor: accent, borderRadius: statusRadius, shadowColor: accent, shadowOpacity: 0.55, shadowRadius: 14, shadowOffset: { width: 0, height: 0 } },
+          : { backgroundColor: accent, borderRadius: statusRadius, shadowColor: accent, shadowOpacity: 0.3, shadowRadius: 10, shadowOffset: { width: 0, height: 0 } },
         style,
       ]}
       onPress={handlePress}

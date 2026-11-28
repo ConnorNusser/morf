@@ -27,9 +27,16 @@ export const statusFrame = (color: string, strength: "full" | "soft" = "full") =
   borderColor: strength === "full" ? color : color + "66",
   backgroundColor: color + (strength === "full" ? "12" : "0A"),
   shadowColor: color,
-  shadowOpacity: strength === "full" ? 0.45 : 0.2,
-  shadowRadius: strength === "full" ? 12 : 8,
+  shadowOpacity: strength === "full" ? 0.22 : 0.08,
+  shadowRadius: strength === "full" ? 8 : 6,
   shadowOffset: { width: 0, height: 0 },
 });
 
 export const statusPad = { h: space.lg, top: space.xl, bottom: space.lg } as const;
+
+/** Glow strengths for filled accents (buttons, fills, glyphs). Kept low: the frame carries the look. */
+export const statusGlow = { fill: 0.3, glyph: 0.45, bar: 0.4 } as const;
+
+/** Vivid hue per level rank letter (E/D silver, C green, B blue, A violet, S gold). */
+const RANK_HUE: Record<string, string> = { E: "#C9CDD3", D: "#C9CDD3", C: "#5FD394", B: "#7C9CFF", A: "#D08BFF", S: "#FFE45C" };
+export const rankHue = (tierId: string): string => RANK_HUE[tierId] ?? RANK_HUE.E;

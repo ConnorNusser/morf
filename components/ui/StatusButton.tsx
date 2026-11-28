@@ -42,7 +42,7 @@ function StatusButton({ title, onPress, variant = "primary", size = "medium", ic
         styles.button,
         { paddingVertical: p.v, paddingHorizontal: p.h, minHeight: p.min, justifyContent: arrow ? "space-between" : "center" },
         primary
-          ? { backgroundColor: c, borderRadius: statusRadius, shadowColor: c, shadowOpacity: 0.55, shadowRadius: 14, shadowOffset: { width: 0, height: 0 } }
+          ? { backgroundColor: c, borderRadius: statusRadius, shadowColor: c, shadowOpacity: 0.3, shadowRadius: 10, shadowOffset: { width: 0, height: 0 } }
           : statusFrame(c, "full"),
         disabled && styles.disabled,
         style,

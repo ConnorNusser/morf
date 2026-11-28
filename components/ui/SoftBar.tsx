@@ -24,7 +24,7 @@ function SoftBar({ progress, color, ghost = 0, height = 6, style }: Props) {
   const fillW = `${p > 0 ? Math.max(3, p * 100) : 0}%` as const;
   const solid = typeof color === "string" ? color : color[1];
   const r = 1;
-  const glow = { shadowColor: solid, shadowOpacity: 0.7, shadowRadius: 6, shadowOffset: { width: 0, height: 0 } };
+  const glow = { shadowColor: solid, shadowOpacity: 0.4, shadowRadius: 5, shadowOffset: { width: 0, height: 0 } };
   return (
     <View style={[styles.track, { height, borderRadius: r, backgroundColor: solid.slice(0, 7) + "26" }, style]}>
       {typeof color === "string" ? (
