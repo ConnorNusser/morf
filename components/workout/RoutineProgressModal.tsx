@@ -1,6 +1,9 @@
 // Routine progress dashboard: insights, timeline, consistency stats.
 
-import Chip from '@/components/Chip';
+import StatusChip from '@/components/ui/StatusChip';
+import StatusPanel, { StatusFontContext } from '@/components/ui/StatusPanel';
+import StatusTag from '@/components/ui/StatusTag';
+import { statusAccent, statusFrame } from '@/lib/ui/status';
 import IconButton from '@/components/IconButton';
 import { Text, useInk } from '@/components/Themed';
 import EmptyState from '@/components/ui/EmptyState';
@@ -45,6 +48,8 @@ interface ExerciseProgress {
   weightHistory: WeightDataPoint[];
   repBonus: number;
   status: ExerciseStatus;
+  /** Bodyweight move: values are reps, not load. */
+  bodyweight?: boolean;
 }
 
 // Next-session guidance for a row, or null when there's nothing to show.
@@ -74,6 +79,7 @@ export default function RoutineProgressModal({
 }: RoutineProgressModalProps) {
   const { currentTheme } = useTheme();
   const ink = useInk();
+  const accent = statusAccent(currentTheme);
   const { userProfile } = useUser();
   const weightUnit = userProfile?.weightUnitPreference || 'lbs';
 
@@ -131,14 +137,18 @@ export default function RoutineProgressModal({
       for (const exercise of routine.exercises) {
         const weightHistory: WeightDataPoint[] = [];
         let sessionNum = 0;
+        let anyLoaded = false;
         for (const workout of routineWorkouts) {
           const ex = workout.exercises.find(e => e.id === exercise.exerciseId);
           if (!ex?.completedSets?.length) continue;
-          const completedSets = ex.completedSets.filter(s => s.completed && s.weight > 0);
-          if (completedSets.length === 0) continue;
+          const work = ex.completedSets.filter(s => s.completed && s.reps > 0 && s.isWarmup !== true);
+          if (work.length === 0) continue;
+          const loaded = work.filter(s => s.weight > 0);
+          if (loaded.length > 0) anyLoaded = true;
           sessionNum++;
           weightHistory.push({
-            weight: Math.max(...completedSets.map(s => s.weight)),
+            // Bodyweight moves chart their best reps (no load to plot).
+            weight: loaded.length > 0 ? Math.max(...loaded.map(s => s.weight)) : Math.max(...work.map(s => s.reps)),
             date: new Date(workout.createdAt),
             sessionNumber: sessionNum,
           });
@@ -169,6 +179,7 @@ export default function RoutineProgressModal({
           startWeight,
           weightHistory,
           repBonus: 0,
+          bodyweight: weightHistory.length > 0 && !anyLoaded,
           status,
         });
       }
@@ -450,7 +461,7 @@ export default function RoutineProgressModal({
         <TouchableOpacity
           style={[
             styles.exerciseRow,
-            index > 0 && { borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: colors.border },
+            index > 0 && { borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: accent + '26', borderStyle: 'dashed' },
           ]}
           onPress={() => exercise.weightHistory.length > 0 && toggleExercise(exercise.exerciseId)}
           activeOpacity={exercise.weightHistory.length > 0 ? 0.7 : 1}
@@ -477,7 +488,7 @@ export default function RoutineProgressModal({
             {exercise.status !== 'new' && (
               <View style={styles.exerciseDetail}>
                 <Text variant="meta" tone="muted">
-                  {exercise.currentWeight} {weightUnit}
+                  {exercise.currentWeight} {exercise.bodyweight ? 'reps' : weightUnit}
                   {weightGain > 0 && (
                     <Text variant="meta" style={{ color: trend.up }}> (+{weightGain})</Text>
                   )}
@@ -504,16 +515,16 @@ export default function RoutineProgressModal({
 
           {exercise.weightHistory.length > 0 && (
             <Ionicons
-              name={isExerciseExpanded ? 'chevron-up' : 'chevron-down'}
-              size={16}
-              color={ink.faint}
+              name={isExerciseExpanded ? 'caret-up' : 'caret-down'}
+              size={14}
+              color={accent}
             />
           )}
         </TouchableOpacity>
 
         {isExerciseExpanded && exercise.weightHistory.length > 0 && (
           <View style={[styles.chartWrapper, { borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: colors.border }]}>
-            <HistoryChart data={exercise.weightHistory} unit={weightUnit} />
+            <HistoryChart data={exercise.weightHistory} unit={exercise.bodyweight ? 'reps' : weightUnit} />
           </View>
         )}
       </View>
@@ -537,7 +548,7 @@ export default function RoutineProgressModal({
       axes.map((_, i) => { const p = at(i, frac); return `${p.x},${p.y}`; }).join(' ');
     const dataPoly = values.map((v, i) => { const p = at(i, max > 0 ? v / max : 0); return `${p.x},${p.y}`; }).join(' ');
     const grid = ink.ghost;
-    const green = trend.up;
+    const green = accent;
 
     return (
       <Svg width={size} height={size}>
@@ -584,10 +595,10 @@ export default function RoutineProgressModal({
     >
       <View style={[styles.container, { backgroundColor: colors.background }]}>
         <View style={styles.header}>
-          <View style={styles.headerSpacer} />
-          <Text variant="title" tone="primary" weight="semiBold">
-            Progress
-          </Text>
+          <View>
+            <Text variant="screenTitle" tone="primary" weight="bold">Progress</Text>
+            <Text variant="meta" tone="muted">Every routine, every lift</Text>
+          </View>
           <IconButton icon="close" onPress={onClose} />
         </View>
 
@@ -606,101 +617,59 @@ export default function RoutineProgressModal({
             contentContainerStyle={styles.scrollContent}
           >
             {muscleBalance.total > 0 && (
-              <View style={[styles.radarCard, { borderColor: ink.ghost }]}>
-                <Text variant="body" tone="primary" weight="semiBold">
-                  Muscle Balance
-                </Text>
-                <Text variant="meta" tone="muted" style={styles.radarCaption}>
-                  Working sets by muscle group · all time
-                </Text>
+              <StatusPanel title="Muscle balance" style={styles.radarPanel}>
+                <StatusFontContext.Provider value={false}>
+                  <Text variant="meta" tone="muted" style={styles.radarCaption}>
+                    Working sets by muscle group · all time
+                  </Text>
+                </StatusFontContext.Provider>
                 <View style={styles.radarWrap}>
                   <MuscleRadar axes={muscleBalance.axes} values={muscleBalance.values} max={muscleBalance.max} />
                 </View>
-              </View>
+              </StatusPanel>
             )}
 
             <View style={styles.summaryRow}>
-              <View style={[styles.summaryCard, { borderColor: ink.ghost }]}>
-                <Text variant="title" tone="primary" weight="semiBold">
-                  {overallStats.totalSessions}
-                </Text>
-                <Text variant="meta" tone="muted" style={styles.summaryLabel}>
-                  sessions
-                </Text>
-              </View>
-
-              <TouchableOpacity
-                style={[
-                  styles.summaryCard,
-                  {
-                    backgroundColor: statusFilter === 'improving' ? tint(trend.up) : 'transparent',
-                    borderColor: statusFilter === 'improving' ? trend.up : ink.ghost,
-                  },
-                ]}
-                onPress={() => toggleFilter('improving')}
-                activeOpacity={0.7}
-              >
-                <Text variant="title" weight="semiBold" style={{ color: trend.up }}>
-                  {overallStats.totalImproving}
-                </Text>
-                <Text variant="meta" tone="muted" style={styles.summaryLabel}>
-                  improving
-                </Text>
-              </TouchableOpacity>
-
-              <TouchableOpacity
-                style={[
-                  styles.summaryCard,
-                  {
-                    backgroundColor: statusFilter === 'stable' ? ink.hairline : 'transparent',
-                    borderColor: statusFilter === 'stable' ? ink.faint : ink.ghost,
-                  },
-                ]}
-                onPress={() => toggleFilter('stable')}
-                activeOpacity={0.7}
-              >
-                <Text variant="title" tone="muted" weight="semiBold">
-                  {overallStats.totalStable}
-                </Text>
-                <Text variant="meta" tone="muted" style={styles.summaryLabel}>
-                  stable
-                </Text>
-              </TouchableOpacity>
-
-              <TouchableOpacity
-                style={[
-                  styles.summaryCard,
-                  {
-                    backgroundColor: statusFilter === 'declining' ? tint(trend.down) : 'transparent',
-                    borderColor: statusFilter === 'declining' ? trend.down : ink.ghost,
-                  },
-                ]}
-                onPress={() => toggleFilter('declining')}
-                activeOpacity={0.7}
-              >
-                <Text variant="title" weight="semiBold" style={{ color: trend.down }}>
-                  {overallStats.totalDeclining}
-                </Text>
-                <Text variant="meta" tone="muted" style={styles.summaryLabel}>
-                  declining
-                </Text>
-              </TouchableOpacity>
+              {([
+                { key: null, value: overallStats.totalSessions, label: 'Sessions', color: accent },
+                { key: 'improving', value: overallStats.totalImproving, label: 'Improving', color: trend.up },
+                { key: 'stable', value: overallStats.totalStable, label: 'Stable', color: ink.secondary },
+                { key: 'declining', value: overallStats.totalDeclining, label: 'Declining', color: trend.down },
+              ] as const).map(t => {
+                const on = t.key != null && statusFilter === t.key;
+                const tile = (
+                  <View style={[styles.summaryCard, statusFrame(t.key == null ? accent : t.color.slice(0, 7), on ? 'full' : 'soft'), !on && styles.quietTile]}>
+                    <StatusFontContext.Provider value={true}>
+                      <Text variant="title" weight="bold" style={[styles.tabular, { color: t.color }]}>
+                        {t.value}
+                      </Text>
+                      <Text variant="meta" tone="muted" style={styles.summaryLabel} numberOfLines={1}>
+                        {t.label.toUpperCase()}
+                      </Text>
+                    </StatusFontContext.Provider>
+                  </View>
+                );
+                return t.key == null ? (
+                  <View key="sessions" style={styles.flex}>{tile}</View>
+                ) : (
+                  <TouchableOpacity key={t.key} style={styles.flex} onPress={() => toggleFilter(t.key as ExerciseStatus)} activeOpacity={0.7}>
+                    {tile}
+                  </TouchableOpacity>
+                );
+              })}
             </View>
 
             {statusFilter && (
               <>
               {/* Explicit way back to the full view; summary cards only deselect on exact re-tap. */}
               <View style={styles.filterBar}>
-                <Text variant="meta" tone="secondary" weight="medium" style={styles.filterBarLabel}>
-                  Showing {statusFilter}
-                </Text>
-                <Chip
-                  label="Show all"
-                  size="small"
-                  onPress={() => setStatusFilter(null)}
-                />
+                <View style={styles.flex}>
+                  <StatusTag tag="Filter">{statusFilter}</StatusTag>
+                </View>
+                <StatusChip label="Show all" onPress={() => setStatusFilter(null)} />
               </View>
-              <View style={[styles.exerciseList, styles.filteredList, { borderColor: ink.ghost }]}>
+              <StatusPanel strength="soft" style={styles.listPanel}>
+              <StatusFontContext.Provider value={false}>
                 {routineProgressList.flatMap(routine =>
                   routine.exercises
                     .filter(e => e.status === statusFilter)
@@ -710,7 +679,8 @@ export default function RoutineProgressModal({
                     showRoutineLabel: true,
                   })
                 )}
-              </View>
+              </StatusFontContext.Provider>
+              </StatusPanel>
               </>
             )}
 
@@ -718,37 +688,20 @@ export default function RoutineProgressModal({
               const isExpanded = expandedRoutineId === routine.id;
 
               return (
-                <View key={routine.id} style={styles.routineSection}>
+                <StatusPanel key={routine.id} title={routine.name} strength="soft" style={styles.routineSection}>
+                <StatusFontContext.Provider value={false}>
                   <TouchableOpacity
                     style={styles.routineHeader}
                     onPress={() => toggleRoutine(routine.id)}
                     activeOpacity={0.7}
                   >
                     <View style={styles.routineHeaderTop}>
-                      <Text variant="body" tone="primary" weight="semiBold" style={styles.routineName}>
-                        {routine.name}
-                      </Text>
                       <View style={styles.headerBadges}>
-                        {routine.improving > 0 && (
-                          <View style={[styles.miniBadge, { backgroundColor: tint(trend.up) }]}>
-                            <Text variant="meta" weight="medium" style={{ color: trend.up }}>
-                              {routine.improving} improving
-                            </Text>
-                          </View>
-                        )}
-                        {routine.declining > 0 && (
-                          <View style={[styles.miniBadge, { backgroundColor: tint(trend.down) }]}>
-                            <Text variant="meta" weight="medium" style={{ color: trend.down }}>
-                              {routine.declining} declining
-                            </Text>
-                          </View>
-                        )}
-                        <Ionicons
-                          name={isExpanded ? 'chevron-up' : 'chevron-down'}
-                          size={18}
-                          color={ink.faint}
-                        />
+                        {routine.improving > 0 && <StatusTag tag={`${routine.improving} improving`} color={trend.up} />}
+                        {routine.declining > 0 && <StatusTag tag={`${routine.declining} declining`} color={trend.down} />}
+                        {routine.improving === 0 && routine.declining === 0 && <StatusTag tag="Holding" color={ink.secondary} />}
                       </View>
+                      <Ionicons name={isExpanded ? 'caret-up' : 'caret-down'} size={16} color={accent} />
                     </View>
 
                     <View style={styles.routineMeta}>
@@ -765,14 +718,14 @@ export default function RoutineProgressModal({
                             : ex.status === 'declining' ? trend.down
                             : ex.status === 'stable' ? ink.faint
                             : ink.ghost;
-                          return <View key={`${ex.exerciseId}-${i}`} style={[styles.distSeg, { backgroundColor: c }]} />;
+                          return <View key={`${ex.exerciseId}-${i}`} style={[styles.distSeg, styles.cell, { backgroundColor: c }]} />;
                         })}
                       </View>
                     )}
                   </TouchableOpacity>
 
                   {isExpanded && (
-                    <View style={[styles.exerciseList, { borderWidth: 1, borderColor: ink.ghost }]}>
+                    <View style={[styles.exerciseList, styles.expandedList, { borderTopColor: accent + '33' }]}>
                       {routine.exercises.map((exercise, index) =>
                         renderExerciseRow(exercise, index, {
                           showNoData: true,
@@ -780,7 +733,8 @@ export default function RoutineProgressModal({
                       )}
                     </View>
                   )}
-                </View>
+                </StatusFontContext.Provider>
+                </StatusPanel>
               );
             })}
 
@@ -802,8 +756,15 @@ const styles = StyleSheet.create({
     justifyContent: 'space-between',
     paddingHorizontal: screenGutter,
     paddingTop: 60,
-    paddingBottom: space.md,
+    paddingBottom: space.sm,
   },
+  flex: { flex: 1 },
+  quietTile: { shadowOpacity: 0, backgroundColor: 'transparent' },
+  tabular: { fontVariant: ['tabular-nums'] },
+  radarPanel: { alignItems: 'stretch' },
+  listPanel: { paddingTop: space.xs, marginBottom: space.lg },
+  cell: { borderRadius: 1 },
+  expandedList: { borderTopWidth: StyleSheet.hairlineWidth, marginTop: space.sm },
   headerSpacer: {
     width: 40,
   },
@@ -821,15 +782,13 @@ const styles = StyleSheet.create({
 
   summaryRow: {
     flexDirection: 'row',
-    gap: space.md,
-    marginBottom: space.xl,
+    gap: space.sm,
+    marginTop: space.md,
+    marginBottom: space.sm,
   },
   summaryCard: {
-    flex: 1,
     paddingVertical: space.md,
-    paddingHorizontal: space.sm,
-    borderRadius: radius.card,
-    borderWidth: 1,
+    paddingHorizontal: space.xs,
     alignItems: 'center',
   },
   summaryLabel: {
@@ -904,11 +863,10 @@ const styles = StyleSheet.create({
   },
 
   routineSection: {
-    marginBottom: space.md,
+    marginBottom: space.xs,
   },
   routineHeader: {
-    padding: space.lg,
-    borderRadius: radius.card,
+    paddingVertical: space.xs,
   },
   routineHeaderTop: {
     flexDirection: 'row',

@@ -6,6 +6,9 @@ import { useTheme } from '@/contexts/ThemeContext';
 import { useVideoPlayerContext } from '@/contexts/VideoPlayerContext';
 import { formatRelativeTime } from '@/lib/ui/formatters';
 import playHapticFeedback from '@/lib/utils/haptic';
+import StatusActionChip from '@/components/ui/StatusActionChip';
+import StatusLikeButton from '@/components/ui/StatusLikeButton';
+import StatusPanel from '@/components/ui/StatusPanel';
 import { getTierColor } from '@/lib/data/strengthStandards';
 import { FeedPost } from '@/lib/services/feedService';
 import { UserStrengthSummary } from '@/lib/services/userSyncService';
@@ -22,7 +25,6 @@ import {
   Dimensions,
   View as RNView,
 } from 'react-native';
-import Animated, { useAnimatedStyle, useSharedValue, withSequence, withSpring, withTiming } from 'react-native-reanimated';
 import LevelChip from './LevelChip';
 import FullScreenImageViewer from './FullScreenImageViewer';
 import FullScreenVideoViewer from './FullScreenVideoViewer';
@@ -136,19 +138,7 @@ function FeedPostCard({
     }
   }, [isVisible, showFullScreenVideo, player, hasVideo, videoId, setActiveVideo, clearActiveIfMatches]);
 
-  const likeScale = useSharedValue(1);
-  const likeAnimatedStyle = useAnimatedStyle(() => ({
-    transform: [{ scale: likeScale.value }],
-  }));
-
-  const handleLike = () => {
-    playHapticFeedback('light', false);
-    likeScale.value = withSequence(
-      withTiming(1.25, { duration: 100 }),
-      withSpring(1, { damping: 12, stiffness: 200 })
-    );
-    onLike?.(post);
-  };
+  const handleLike = () => onLike?.(post);
 
   const feedData = post.feed_data;
   const likes = feedData?.likes || [];
@@ -161,9 +151,7 @@ function FeedPostCard({
 
   return (
     <>
-      <View
-        style={[styles.container, { borderBottomColor: currentTheme.colors.border }]}
-      >
+      <StatusPanel title="Post" strength="soft" style={styles.container}>
         <View style={styles.header}>
           <TouchableOpacity style={styles.userInfo} onPress={() => onUserPress?.(post)} activeOpacity={0.7}>
             <RankAvatar uri={post.profile_picture_url} username={post.username} size={44} level={authorLevel} animated={avatarAnimated} />
@@ -293,47 +281,16 @@ function FeedPostCard({
 
         <View style={styles.actionBar}>
           <View style={styles.actionLeft}>
-            <TouchableOpacity
-              style={[
-                styles.actionButton,
-                userHasLiked && { backgroundColor: currentTheme.colors.primary + '15' }
-              ]}
-              onPress={handleLike}
-              activeOpacity={0.6}
-            >
-              <Animated.View style={likeAnimatedStyle}>
-                <Ionicons
-                  name={userHasLiked ? 'heart' : 'heart-outline'}
-                  size={22}
-                  color={userHasLiked ? currentTheme.colors.primary : currentTheme.colors.text + '70'}
-                />
-              </Animated.View>
-              {likeCount > 0 && (
-                <Text style={[styles.actionCount, { color: userHasLiked ? currentTheme.colors.primary : currentTheme.colors.text + '70', fontWeight: '500' }]}>
-                  {likeCount}
-                </Text>
-              )}
-            </TouchableOpacity>
-
-            <TouchableOpacity
-              style={styles.actionButton}
+            <StatusLikeButton liked={userHasLiked} count={likeCount} onToggle={handleLike} />
+            <StatusActionChip
+              icon="chatbubble-outline"
+              count={commentCount}
               onPress={() => onComment?.(post)}
-              activeOpacity={0.6}
-            >
-              <Ionicons
-                name="chatbubble-outline"
-                size={20}
-                color={currentTheme.colors.text + '70'}
-              />
-              {commentCount > 0 && (
-                <Text style={[styles.actionCount, { color: currentTheme.colors.text + '70', fontWeight: '500' }]}>
-                  {commentCount}
-                </Text>
-              )}
-            </TouchableOpacity>
+              accessibilityLabel="Comments"
+            />
           </View>
         </View>
-      </View>
+      </StatusPanel>
 
       <FullScreenImageViewer
         visible={showFullScreen}
@@ -361,10 +318,8 @@ export default React.memo(FeedPostCard);
 
 const styles = StyleSheet.create({
   container: {
-    paddingVertical: 16,
-    paddingHorizontal: 16,
     gap: 12,
-    borderBottomWidth: StyleSheet.hairlineWidth,
+    marginTop: 20,
   },
   header: {
     flexDirection: 'row',

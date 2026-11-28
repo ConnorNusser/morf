@@ -5,7 +5,7 @@
 // cells are flat and ruled; marks are neutral ink (tier hue is for strength).
 import SoftBar from '@/components/ui/SoftBar';
 import { Text, useInk } from '@/components/Themed';
-import SectionLabel from '@/components/ui/SectionLabel';
+import StatusPanel from '@/components/ui/StatusPanel';
 import ExerciseHistoryModal from '@/components/history/ExerciseHistoryModal';
 import { useCustomExercises } from '@/contexts/CustomExercisesContext';
 import { useTheme } from '@/contexts/ThemeContext';
@@ -71,8 +71,7 @@ export default function Last14DaysGrid({ accent: accentProp }: Props) {
   const topPr = data.prs[0];
 
   return (
-    <View style={styles.section}>
-      <SectionLabel>Last 14 days</SectionLabel>
+    <StatusPanel title="Last 14 days" style={styles.section}>
       <View style={styles.grid}>
         <Tile label="Sessions" value={String(data.sessions.current)} accent={accent}>
           <DeltaLine d={data.sessions} accent={accent} />
@@ -131,7 +130,7 @@ export default function Last14DaysGrid({ accent: accentProp }: Props) {
       </View>
 
       <ExerciseHistoryModal exercise={historyExercise} weightUnit={unit} onClose={() => setHistoryExercise(null)} />
-    </View>
+    </StatusPanel>
   );
 }
 
@@ -231,7 +230,7 @@ function SplitBars({ split, accent }: { split: Record<PPLCategory, number>; acce
       {SPLIT_ORDER.map(k => (
         <View key={k} style={styles.splitRow}>
           <Text variant="meta" tone="secondary" style={styles.splitLabel}>{PPL_LABELS[k]}</Text>
-          <SoftBar progress={((split[k] / total) * 100) / 100} color={accent} />
+          <SoftBar progress={split[k] / total} color={accent} style={styles.splitBar} />
           <Text variant="meta" tone="muted" style={styles.splitCount}>{split[k]}</Text>
         </View>
       ))}
@@ -263,6 +262,7 @@ const styles = StyleSheet.create({
   split: { gap: space.xs, marginTop: space.xs },
   splitRow: { flexDirection: 'row', alignItems: 'center', gap: space.sm },
   splitLabel: { width: 40 },
+  splitBar: { flex: 1 },
   splitTrack: { flex: 1, height: 6, borderRadius: radius.pill, overflow: 'hidden' },
   splitFill: { height: '100%', borderRadius: radius.pill },
   splitCount: { minWidth: 20, textAlign: 'right' },

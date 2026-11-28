@@ -1,5 +1,5 @@
 import { Text, useInk } from "@/components/Themed";
-import SectionLabel from "@/components/ui/SectionLabel";
+import StatusPanel from "@/components/ui/StatusPanel";
 import WeeklyOverviewModal from "@/components/WeeklyOverviewModal";
 import { useTheme } from "@/contexts/ThemeContext";
 import { dominantPPL, PPL_COLORS } from "@/lib/data/pplCategories";
@@ -92,13 +92,13 @@ export default function WeeklyGoalCard() {
 
   return (
     <>
+      <StatusPanel title="This week">
       <TouchableOpacity
         style={styles.card}
         activeOpacity={0.7}
         onPress={() => setOverviewOpen(true)}
       >
         <View style={styles.header}>
-          <SectionLabel style={styles.title}>THIS WEEK</SectionLabel>
 
           <TouchableOpacity
             style={styles.goalButton}
@@ -174,6 +174,7 @@ export default function WeeklyGoalCard() {
           </View>
         )}
       </TouchableOpacity>
+      </StatusPanel>
 
       <WeeklyOverviewModal
         visible={overviewOpen}
@@ -271,9 +272,10 @@ const styles = StyleSheet.create({
   },
   header: {
     flexDirection: "row",
-    justifyContent: "space-between",
+    justifyContent: "flex-end",
     alignItems: "center",
-    marginBottom: space.md,
+    marginTop: -space.md,
+    marginBottom: space.xs,
   },
   title: {
     marginBottom: 0,

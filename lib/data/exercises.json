@@ -956,8 +956,6 @@
     "themeLevel": "beginner",
     "aliases": [
       "hamstring curl",
-      "lying leg curl",
-      "seated leg curl",
       "ham curl"
     ]
   },
@@ -977,7 +975,12 @@
     ],
     "description": "Machine-based chest press for controlled movement.",
     "isMainLift": false,
-    "themeLevel": "beginner"
+    "themeLevel": "beginner",
+    "aliases": [
+      "chest press",
+      "machine chest press",
+      "machine bench press"
+    ]
   },
   {
     "id": "seated-row-machine",
@@ -4505,6 +4508,969 @@
     "aliases": [
       "kettlebell snatch",
       "kb snatch"
+    ]
+  },
+  {
+    "id": "seated-leg-curl-machine",
+    "name": "Seated Leg Curl (Machine)",
+    "category": "isolation",
+    "primaryMuscles": [
+      "legs"
+    ],
+    "secondaryMuscles": [],
+    "equipment": [
+      "machine"
+    ],
+    "description": "Seated knee flexion with the thighs pinned under a pad; loads the hamstrings from a stretched, hip-flexed position.",
+    "isMainLift": false,
+    "themeLevel": "beginner",
+    "aliases": [
+      "seated leg curl",
+      "seated hamstring curl"
+    ]
+  },
+  {
+    "id": "lying-leg-curl-machine",
+    "name": "Lying Leg Curl (Machine)",
+    "category": "isolation",
+    "primaryMuscles": [
+      "legs"
+    ],
+    "secondaryMuscles": [],
+    "equipment": [
+      "machine"
+    ],
+    "description": "Face-down knee flexion against a pad at the ankles. A staple hamstring isolation movement.",
+    "isMainLift": false,
+    "themeLevel": "beginner",
+    "aliases": [
+      "lying leg curl",
+      "prone leg curl",
+      "lying hamstring curl"
+    ]
+  },
+  {
+    "id": "zercher-squat-barbell",
+    "name": "Zercher Squat (Barbell)",
+    "category": "compound",
+    "primaryMuscles": [
+      "legs",
+      "glutes"
+    ],
+    "secondaryMuscles": [
+      "core",
+      "back"
+    ],
+    "equipment": [
+      "barbell"
+    ],
+    "description": "Squat with the bar held in the crook of the elbows, keeping the torso upright and taxing the upper back and trunk.",
+    "isMainLift": false,
+    "themeLevel": "beginner",
+    "aliases": [
+      "zercher squat"
+    ]
+  },
+  {
+    "id": "safety-bar-squat-barbell",
+    "name": "Safety Bar Squat (Barbell)",
+    "category": "compound",
+    "primaryMuscles": [
+      "legs",
+      "glutes"
+    ],
+    "secondaryMuscles": [
+      "core",
+      "back"
+    ],
+    "equipment": [
+      "barbell"
+    ],
+    "description": "Back squat with a cambered, padded safety squat bar; easier on the shoulders and harder on the upper back.",
+    "isMainLift": false,
+    "themeLevel": "beginner",
+    "aliases": [
+      "safety bar squat",
+      "ssb squat",
+      "ssb"
+    ]
+  },
+  {
+    "id": "overhead-squat-barbell",
+    "name": "Overhead Squat (Barbell)",
+    "category": "compound",
+    "primaryMuscles": [
+      "legs",
+      "glutes"
+    ],
+    "secondaryMuscles": [
+      "shoulders",
+      "core",
+      "back"
+    ],
+    "equipment": [
+      "barbell"
+    ],
+    "description": "Full squat with a wide-grip barbell locked out overhead. Demands mobility and shoulder stability.",
+    "isMainLift": false,
+    "themeLevel": "beginner",
+    "aliases": [
+      "overhead squat",
+      "ohs"
+    ]
+  },
+  {
+    "id": "squat-dumbbells",
+    "name": "Squat (Dumbbells)",
+    "category": "compound",
+    "primaryMuscles": [
+      "legs",
+      "glutes"
+    ],
+    "secondaryMuscles": [
+      "core"
+    ],
+    "equipment": [
+      "dumbbell"
+    ],
+    "description": "Squat holding a dumbbell in each hand at the sides or on the shoulders.",
+    "isMainLift": false,
+    "themeLevel": "beginner"
+  },
+  {
+    "id": "deadlift-dumbbells",
+    "name": "Deadlift (Dumbbells)",
+    "category": "compound",
+    "primaryMuscles": [
+      "back",
+      "legs",
+      "glutes"
+    ],
+    "secondaryMuscles": [
+      "core",
+      "arms"
+    ],
+    "equipment": [
+      "dumbbell"
+    ],
+    "description": "Hip-hinge pull from the floor with a dumbbell in each hand; a beginner-friendly deadlift pattern.",
+    "isMainLift": false,
+    "themeLevel": "beginner"
+  },
+  {
+    "id": "deadlift-kettlebell",
+    "name": "Deadlift (Kettlebell)",
+    "category": "compound",
+    "primaryMuscles": [
+      "back",
+      "legs",
+      "glutes"
+    ],
+    "secondaryMuscles": [
+      "core",
+      "arms"
+    ],
+    "equipment": [
+      "kettlebell"
+    ],
+    "description": "Hinge to lift a kettlebell from between the feet; a common way to learn the deadlift.",
+    "isMainLift": false,
+    "themeLevel": "beginner"
+  },
+  {
+    "id": "single-leg-romanian-deadlift-dumbbells",
+    "name": "Single Leg Romanian Deadlift (Dumbbells)",
+    "category": "compound",
+    "primaryMuscles": [
+      "legs",
+      "glutes"
+    ],
+    "secondaryMuscles": [
+      "core",
+      "back"
+    ],
+    "equipment": [
+      "dumbbell"
+    ],
+    "description": "Hinge on one leg while the other extends behind; builds hamstrings, glutes and balance.",
+    "isMainLift": false,
+    "themeLevel": "beginner",
+    "aliases": [
+      "single leg rdl",
+      "sl rdl",
+      "single leg romanian deadlift",
+      "single leg deadlift"
+    ]
+  },
+  {
+    "id": "romanian-deadlift-smith-machine",
+    "name": "Romanian Deadlift (Smith Machine)",
+    "category": "compound",
+    "primaryMuscles": [
+      "glutes",
+      "back"
+    ],
+    "secondaryMuscles": [
+      "legs"
+    ],
+    "equipment": [
+      "smith-machine"
+    ],
+    "description": "Romanian deadlift on a fixed Smith bar path, focusing on the hamstring stretch.",
+    "isMainLift": false,
+    "themeLevel": "beginner",
+    "aliases": [
+      "smith rdl",
+      "smith romanian deadlift"
+    ]
+  },
+  {
+    "id": "sumo-squat-dumbbells",
+    "name": "Sumo Squat (Dumbbells)",
+    "category": "compound",
+    "primaryMuscles": [
+      "legs",
+      "glutes"
+    ],
+    "secondaryMuscles": [
+      "core"
+    ],
+    "equipment": [
+      "dumbbell"
+    ],
+    "description": "Wide-stance squat holding one dumbbell between the legs; adds inner-thigh emphasis.",
+    "isMainLift": false,
+    "themeLevel": "beginner",
+    "aliases": [
+      "sumo squat",
+      "plie squat"
+    ]
+  },
+  {
+    "id": "glute-ham-raise-bodyweight",
+    "name": "Glute Ham Raise (Bodyweight)",
+    "category": "compound",
+    "primaryMuscles": [
+      "legs",
+      "glutes"
+    ],
+    "secondaryMuscles": [
+      "back"
+    ],
+    "equipment": [
+      "bodyweight"
+    ],
+    "description": "On a GHD, lower and raise the torso by bending at the knees; a hard hamstring and glute builder.",
+    "isMainLift": false,
+    "themeLevel": "beginner",
+    "aliases": [
+      "glute ham raise",
+      "ghr",
+      "ghd raise"
+    ]
+  },
+  {
+    "id": "reverse-hyperextension-machine",
+    "name": "Reverse Hyperextension (Machine)",
+    "category": "compound",
+    "primaryMuscles": [
+      "glutes",
+      "back"
+    ],
+    "secondaryMuscles": [
+      "legs"
+    ],
+    "equipment": [
+      "machine"
+    ],
+    "description": "Lying face-down, swing the legs up behind you against resistance to train glutes and lower back.",
+    "isMainLift": false,
+    "themeLevel": "beginner",
+    "aliases": [
+      "reverse hyper",
+      "reverse hyperextension"
+    ]
+  },
+  {
+    "id": "hip-thrust-smith-machine",
+    "name": "Hip Thrust (Smith Machine)",
+    "category": "compound",
+    "primaryMuscles": [
+      "glutes"
+    ],
+    "secondaryMuscles": [
+      "legs"
+    ],
+    "equipment": [
+      "smith-machine"
+    ],
+    "description": "Hip thrust with the Smith bar across the hips, which removes the need to balance the load.",
+    "isMainLift": false,
+    "themeLevel": "beginner",
+    "aliases": [
+      "smith hip thrust"
+    ]
+  },
+  {
+    "id": "bulgarian-split-squat-smith-machine",
+    "name": "Bulgarian Split Squat (Smith Machine)",
+    "category": "compound",
+    "primaryMuscles": [
+      "legs",
+      "glutes"
+    ],
+    "secondaryMuscles": [
+      "core"
+    ],
+    "equipment": [
+      "smith-machine"
+    ],
+    "description": "Rear-foot-elevated split squat under a Smith bar for a stable, heavily loadable single-leg squat.",
+    "isMainLift": false,
+    "themeLevel": "beginner",
+    "aliases": [
+      "smith bulgarian split squat"
+    ]
+  },
+  {
+    "id": "snatch-grip-deadlift-barbell",
+    "name": "Snatch Grip Deadlift (Barbell)",
+    "category": "compound",
+    "primaryMuscles": [
+      "back",
+      "legs",
+      "glutes"
+    ],
+    "secondaryMuscles": [
+      "core",
+      "arms"
+    ],
+    "equipment": [
+      "barbell"
+    ],
+    "description": "Deadlift with a very wide grip, increasing range of motion and upper-back demand.",
+    "isMainLift": false,
+    "themeLevel": "beginner",
+    "aliases": [
+      "snatch grip deadlift",
+      "snatch deadlift"
+    ]
+  },
+  {
+    "id": "reverse-grip-lat-pulldown-cables",
+    "name": "Reverse Grip Lat Pulldown (Cables)",
+    "category": "compound",
+    "primaryMuscles": [
+      "back"
+    ],
+    "secondaryMuscles": [
+      "arms"
+    ],
+    "equipment": [
+      "cable"
+    ],
+    "description": "Lat pulldown with an underhand, shoulder-width grip that brings the biceps in more.",
+    "isMainLift": false,
+    "themeLevel": "beginner",
+    "aliases": [
+      "reverse grip pulldown",
+      "underhand pulldown",
+      "supinated pulldown",
+      "reverse grip lat pulldown"
+    ]
+  },
+  {
+    "id": "single-arm-lat-pulldown-cables",
+    "name": "Single Arm Lat Pulldown (Cables)",
+    "category": "compound",
+    "primaryMuscles": [
+      "back"
+    ],
+    "secondaryMuscles": [
+      "arms"
+    ],
+    "equipment": [
+      "cable"
+    ],
+    "description": "One-handed pulldown on a cable stack for a long lat stretch and side-to-side balance.",
+    "isMainLift": false,
+    "themeLevel": "beginner",
+    "aliases": [
+      "single arm pulldown",
+      "one arm lat pulldown",
+      "single arm lat pulldown"
+    ]
+  },
+  {
+    "id": "lat-pulldown-machine",
+    "name": "Lat Pulldown (Machine)",
+    "category": "compound",
+    "primaryMuscles": [
+      "back"
+    ],
+    "secondaryMuscles": [
+      "arms"
+    ],
+    "equipment": [
+      "machine"
+    ],
+    "description": "Plate-loaded or selectorized pulldown machine with fixed handles.",
+    "isMainLift": false,
+    "themeLevel": "beginner",
+    "aliases": [
+      "machine pulldown",
+      "machine lat pulldown"
+    ]
+  },
+  {
+    "id": "high-row-machine",
+    "name": "High Row (Machine)",
+    "category": "compound",
+    "primaryMuscles": [
+      "back"
+    ],
+    "secondaryMuscles": [
+      "arms",
+      "shoulders"
+    ],
+    "equipment": [
+      "machine"
+    ],
+    "description": "Pull handles down and back from above on a plate-loaded row machine; hits lats and upper back.",
+    "isMainLift": false,
+    "themeLevel": "beginner",
+    "aliases": [
+      "high row",
+      "iso lateral high row"
+    ]
+  },
+  {
+    "id": "row-smith-machine",
+    "name": "Row (Smith Machine)",
+    "category": "compound",
+    "primaryMuscles": [
+      "back"
+    ],
+    "secondaryMuscles": [
+      "arms"
+    ],
+    "equipment": [
+      "smith-machine"
+    ],
+    "description": "Bent-over row on a Smith machine for a fixed bar path.",
+    "isMainLift": false,
+    "themeLevel": "beginner",
+    "aliases": [
+      "smith row",
+      "smith machine row"
+    ]
+  },
+  {
+    "id": "muscle-up-bodyweight",
+    "name": "Muscle-up (Bodyweight)",
+    "category": "compound",
+    "primaryMuscles": [
+      "back",
+      "chest",
+      "arms"
+    ],
+    "secondaryMuscles": [
+      "shoulders",
+      "core"
+    ],
+    "equipment": [
+      "bodyweight"
+    ],
+    "description": "Explosive pull-up that transitions over the bar into a dip lockout.",
+    "isMainLift": false,
+    "themeLevel": "beginner",
+    "aliases": [
+      "muscle up",
+      "bar muscle up"
+    ]
+  },
+  {
+    "id": "incline-bench-press-smith-machine",
+    "name": "Incline Bench Press (Smith Machine)",
+    "category": "compound",
+    "primaryMuscles": [
+      "chest"
+    ],
+    "secondaryMuscles": [
+      "shoulders",
+      "arms"
+    ],
+    "equipment": [
+      "smith-machine"
+    ],
+    "description": "Incline press on a Smith machine, emphasizing the upper chest with a guided bar path.",
+    "isMainLift": false,
+    "themeLevel": "beginner",
+    "aliases": [
+      "smith incline",
+      "smith incline bench",
+      "incline smith press"
+    ]
+  },
+  {
+    "id": "overhead-press-smith-machine",
+    "name": "Overhead Press (Smith Machine)",
+    "category": "compound",
+    "primaryMuscles": [
+      "shoulders"
+    ],
+    "secondaryMuscles": [
+      "arms"
+    ],
+    "equipment": [
+      "smith-machine"
+    ],
+    "description": "Seated or standing overhead press on a Smith machine.",
+    "isMainLift": false,
+    "themeLevel": "beginner",
+    "aliases": [
+      "smith shoulder press",
+      "smith overhead press"
+    ]
+  },
+  {
+    "id": "behind-the-neck-press-barbell",
+    "name": "Behind the Neck Press (Barbell)",
+    "category": "compound",
+    "primaryMuscles": [
+      "shoulders"
+    ],
+    "secondaryMuscles": [
+      "arms",
+      "back"
+    ],
+    "equipment": [
+      "barbell"
+    ],
+    "description": "Overhead press lowered behind the head; needs good shoulder mobility.",
+    "isMainLift": false,
+    "themeLevel": "beginner",
+    "aliases": [
+      "behind the neck press",
+      "btn press"
+    ]
+  },
+  {
+    "id": "z-press-barbell",
+    "name": "Z Press (Barbell)",
+    "category": "compound",
+    "primaryMuscles": [
+      "shoulders"
+    ],
+    "secondaryMuscles": [
+      "arms",
+      "core"
+    ],
+    "equipment": [
+      "barbell"
+    ],
+    "description": "Strict overhead press seated on the floor with legs straight, removing any leg drive.",
+    "isMainLift": false,
+    "themeLevel": "beginner",
+    "aliases": [
+      "z press"
+    ]
+  },
+  {
+    "id": "overhead-press-kettlebell",
+    "name": "Overhead Press (Kettlebell)",
+    "category": "compound",
+    "primaryMuscles": [
+      "shoulders"
+    ],
+    "secondaryMuscles": [
+      "arms",
+      "core"
+    ],
+    "equipment": [
+      "kettlebell"
+    ],
+    "description": "Press a kettlebell from the rack position to overhead lockout, one or two at a time.",
+    "isMainLift": false,
+    "themeLevel": "beginner",
+    "aliases": [
+      "kettlebell press",
+      "kb press",
+      "kettlebell shoulder press"
+    ]
+  },
+  {
+    "id": "handstand-push-up-bodyweight",
+    "name": "Handstand Push-up (Bodyweight)",
+    "category": "compound",
+    "primaryMuscles": [
+      "shoulders"
+    ],
+    "secondaryMuscles": [
+      "arms",
+      "core"
+    ],
+    "equipment": [
+      "bodyweight"
+    ],
+    "description": "Press up from an inverted handstand, usually against a wall. An advanced vertical push.",
+    "isMainLift": false,
+    "themeLevel": "beginner",
+    "aliases": [
+      "handstand push up",
+      "hspu"
+    ]
+  },
+  {
+    "id": "pike-push-up-bodyweight",
+    "name": "Pike Push-up (Bodyweight)",
+    "category": "compound",
+    "primaryMuscles": [
+      "shoulders"
+    ],
+    "secondaryMuscles": [
+      "arms",
+      "chest"
+    ],
+    "equipment": [
+      "bodyweight"
+    ],
+    "description": "Push-up with hips high so the press travels overhead; a bodyweight shoulder press.",
+    "isMainLift": false,
+    "themeLevel": "beginner",
+    "aliases": [
+      "pike push up",
+      "pike pushup"
+    ]
+  },
+  {
+    "id": "external-rotation-cables",
+    "name": "External Rotation (Cables)",
+    "category": "isolation",
+    "primaryMuscles": [
+      "shoulders"
+    ],
+    "secondaryMuscles": [],
+    "equipment": [
+      "cable"
+    ],
+    "description": "Rotate the forearm outward against a cable with the elbow at your side to strengthen the rotator cuff.",
+    "isMainLift": false,
+    "themeLevel": "beginner",
+    "aliases": [
+      "external rotation",
+      "cable external rotation",
+      "rotator cuff"
+    ]
+  },
+  {
+    "id": "bayesian-curl-cables",
+    "name": "Bayesian Curl (Cables)",
+    "category": "isolation",
+    "primaryMuscles": [
+      "arms"
+    ],
+    "secondaryMuscles": [],
+    "equipment": [
+      "cable"
+    ],
+    "description": "Facing away from a low cable, curl with the arm drawn behind the body to train the biceps at full stretch.",
+    "isMainLift": false,
+    "themeLevel": "beginner",
+    "aliases": [
+      "bayesian curl"
+    ]
+  },
+  {
+    "id": "rope-hammer-curl-cables",
+    "name": "Rope Hammer Curl (Cables)",
+    "category": "isolation",
+    "primaryMuscles": [
+      "arms"
+    ],
+    "secondaryMuscles": [],
+    "equipment": [
+      "cable"
+    ],
+    "description": "Neutral-grip curl with a rope on a low cable for the brachialis and forearms.",
+    "isMainLift": false,
+    "themeLevel": "beginner",
+    "aliases": [
+      "rope hammer curl",
+      "hammer curl",
+      "rope curl"
+    ]
+  },
+  {
+    "id": "drag-curl-barbell",
+    "name": "Drag Curl (Barbell)",
+    "category": "isolation",
+    "primaryMuscles": [
+      "arms"
+    ],
+    "secondaryMuscles": [],
+    "equipment": [
+      "barbell"
+    ],
+    "description": "Curl the bar up the torso while pulling the elbows back, shifting the work to the biceps long head.",
+    "isMainLift": false,
+    "themeLevel": "beginner",
+    "aliases": [
+      "drag curl"
+    ]
+  },
+  {
+    "id": "zottman-curl-dumbbells",
+    "name": "Zottman Curl (Dumbbells)",
+    "category": "isolation",
+    "primaryMuscles": [
+      "arms"
+    ],
+    "secondaryMuscles": [],
+    "equipment": [
+      "dumbbell"
+    ],
+    "description": "Curl up with palms facing up, rotate at the top, and lower palms-down to train biceps and forearms.",
+    "isMainLift": false,
+    "themeLevel": "beginner",
+    "aliases": [
+      "zottman curl"
+    ]
+  },
+  {
+    "id": "machine-tricep-extension-machine",
+    "name": "Machine Tricep Extension (Machine)",
+    "category": "isolation",
+    "primaryMuscles": [
+      "arms"
+    ],
+    "secondaryMuscles": [],
+    "equipment": [
+      "machine"
+    ],
+    "description": "Seated triceps extension on a selectorized machine with the upper arms braced on a pad.",
+    "isMainLift": false,
+    "themeLevel": "beginner",
+    "aliases": [
+      "machine tricep extension",
+      "tricep extension machine",
+      "tricep extension"
+    ]
+  },
+  {
+    "id": "tate-press-dumbbells",
+    "name": "Tate Press (Dumbbells)",
+    "category": "isolation",
+    "primaryMuscles": [
+      "arms"
+    ],
+    "secondaryMuscles": [
+      "chest"
+    ],
+    "equipment": [
+      "dumbbell"
+    ],
+    "description": "Lying on a bench, lower the dumbbells to the chest by bending the elbows outward, then press back up.",
+    "isMainLift": false,
+    "themeLevel": "beginner",
+    "aliases": [
+      "tate press"
+    ]
+  },
+  {
+    "id": "reverse-wrist-curl-barbell",
+    "name": "Reverse Wrist Curl (Barbell)",
+    "category": "isolation",
+    "primaryMuscles": [
+      "arms"
+    ],
+    "secondaryMuscles": [],
+    "equipment": [
+      "barbell"
+    ],
+    "description": "Palms-down wrist extension with a barbell to train the forearm extensors.",
+    "isMainLift": false,
+    "themeLevel": "beginner",
+    "aliases": [
+      "reverse wrist curl",
+      "wrist extension"
+    ]
+  },
+  {
+    "id": "reverse-wrist-curl-dumbbells",
+    "name": "Reverse Wrist Curl (Dumbbells)",
+    "category": "isolation",
+    "primaryMuscles": [
+      "arms"
+    ],
+    "secondaryMuscles": [],
+    "equipment": [
+      "dumbbell"
+    ],
+    "description": "Palms-down wrist extension with dumbbells to train the forearm extensors.",
+    "isMainLift": false,
+    "themeLevel": "beginner",
+    "aliases": [
+      "reverse wrist curl",
+      "wrist extension"
+    ]
+  },
+  {
+    "id": "decline-sit-up-bodyweight",
+    "name": "Decline Sit-up (Bodyweight)",
+    "category": "isolation",
+    "primaryMuscles": [
+      "core"
+    ],
+    "secondaryMuscles": [],
+    "equipment": [
+      "bodyweight"
+    ],
+    "description": "Sit-up on a decline bench for a longer, harder range of motion; hold a plate to add load.",
+    "isMainLift": false,
+    "themeLevel": "beginner",
+    "aliases": [
+      "decline sit up",
+      "decline situp"
+    ]
+  },
+  {
+    "id": "l-sit-bodyweight",
+    "name": "L-Sit (Bodyweight)",
+    "category": "isolation",
+    "primaryMuscles": [
+      "core"
+    ],
+    "secondaryMuscles": [
+      "arms",
+      "legs"
+    ],
+    "equipment": [
+      "bodyweight"
+    ],
+    "description": "Support yourself on the hands with legs held straight out in front, forming an L. Logged as a hold.",
+    "isMainLift": false,
+    "themeLevel": "beginner",
+    "trackingType": "timed",
+    "aliases": [
+      "l sit",
+      "l-sit"
+    ]
+  },
+  {
+    "id": "side-bend-dumbbells",
+    "name": "Side Bend (Dumbbells)",
+    "category": "isolation",
+    "primaryMuscles": [
+      "core"
+    ],
+    "secondaryMuscles": [],
+    "equipment": [
+      "dumbbell"
+    ],
+    "description": "Standing lateral bend holding a dumbbell in one hand to train the obliques.",
+    "isMainLift": false,
+    "themeLevel": "beginner",
+    "aliases": [
+      "side bend",
+      "dumbbell side bend",
+      "oblique bend"
+    ]
+  },
+  {
+    "id": "suitcase-carry-dumbbells",
+    "name": "Suitcase Carry (Dumbbells)",
+    "category": "compound",
+    "primaryMuscles": [
+      "core"
+    ],
+    "secondaryMuscles": [
+      "arms",
+      "back"
+    ],
+    "equipment": [
+      "dumbbell"
+    ],
+    "description": "Walk while holding a heavy dumbbell in one hand, resisting the lean to the loaded side.",
+    "isMainLift": false,
+    "themeLevel": "beginner",
+    "trackingType": "timed",
+    "aliases": [
+      "suitcase carry",
+      "single arm carry"
+    ]
+  },
+  {
+    "id": "snatch-dumbbells",
+    "name": "Snatch (Dumbbells)",
+    "category": "compound",
+    "primaryMuscles": [
+      "full-body"
+    ],
+    "secondaryMuscles": [
+      "legs",
+      "shoulders",
+      "back"
+    ],
+    "equipment": [
+      "dumbbell"
+    ],
+    "description": "One-arm explosive pull of a dumbbell from the floor to overhead in a single motion.",
+    "isMainLift": false,
+    "themeLevel": "beginner",
+    "aliases": [
+      "dumbbell snatch",
+      "db snatch"
+    ]
+  },
+  {
+    "id": "air-bike",
+    "name": "Air Bike",
+    "category": "cardio",
+    "primaryMuscles": [
+      "legs"
+    ],
+    "secondaryMuscles": [
+      "arms",
+      "core"
+    ],
+    "equipment": [
+      "machine"
+    ],
+    "description": "Fan-resisted bike with moving handles; resistance rises the harder you push.",
+    "isMainLift": false,
+    "themeLevel": "beginner",
+    "trackingType": "cardio",
+    "aliases": [
+      "assault bike",
+      "echo bike",
+      "fan bike",
+      "airdyne"
+    ]
+  },
+  {
+    "id": "ski-erg",
+    "name": "Ski Erg",
+    "category": "cardio",
+    "primaryMuscles": [
+      "back",
+      "arms"
+    ],
+    "secondaryMuscles": [
+      "core",
+      "shoulders"
+    ],
+    "equipment": [
+      "machine"
+    ],
+    "description": "Standing cable ergometer that mimics a double-pole ski stroke.",
+    "isMainLift": false,
+    "themeLevel": "beginner",
+    "trackingType": "cardio",
+    "aliases": [
+      "skierg",
+      "ski erg",
+      "ski machine"
     ]
   }
 ]

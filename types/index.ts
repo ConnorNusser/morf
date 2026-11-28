@@ -210,6 +210,10 @@ export interface WorkoutSetCompletion {
   // Recorded set role (since roles were persisted): true = warmup, false = work.
   // Absent on legacy history — consumers fall back to inferring roles there.
   isWarmup?: boolean;
+  // What the routine prescribed for this set (routine sessions only). Lets
+  // progression judge the session against its own target instead of guessing.
+  targetWeight?: number;
+  targetReps?: number;
 }
 
 export interface WorkoutExerciseSession extends ExerciseSet {
@@ -328,6 +332,8 @@ export interface CalculatedRoutineExercise extends Omit<RoutineExercise, 'sets'>
   progression: 'increase' | 'maintain' | 'decrease';
   unit: WeightUnit;
   estimated1RM?: number;
+  /** True when targets come from this routine's own history (not a seed). */
+  anchored?: boolean;
 }
 
 // Full calculated routine ready for display

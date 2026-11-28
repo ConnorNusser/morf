@@ -27,7 +27,7 @@ import React, { useEffect, useState } from 'react';
 import { LayoutChangeEvent, StyleSheet, TouchableOpacity, View } from 'react-native';
 
 // Overall strength only (the History card); level lives in the header pill.
-const CARD_HEIGHT = 218;
+const CARD_HEIGHT = 228;
 
 // Dark theme → the bright tier tint reads best; light theme → the saturated hue.
 function useIsDarkTheme(): boolean {
@@ -91,7 +91,7 @@ function Front({ percentile, level, nextWorkoutXp }: Props) {
 }
 
 const styles = StyleSheet.create({
-  wrap: { marginBottom: space.md },
+  wrap: { marginBottom: 0 },
   back: { borderWidth: StyleSheet.hairlineWidth },
   card: { flex: 1, paddingHorizontal: space.lg, paddingVertical: space.md, overflow: 'hidden', borderWidth: StyleSheet.hairlineWidth },
   flex: { flex: 1 },

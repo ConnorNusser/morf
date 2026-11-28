@@ -14,6 +14,9 @@ import { RemoteUser, WeightUnit } from '@/types';
 import { Ionicons } from '@expo/vector-icons';
 import { useFocusEffect, useIsFocused } from '@react-navigation/native';
 import React, { useCallback, useEffect, useRef, useState } from 'react';
+import StatusTag from '@/components/ui/StatusTag';
+import { readableInkOn } from '@/lib/ui/contrast';
+import { statusAccent } from '@/lib/ui/status';
 import { ActivityIndicator, FlatList, RefreshControl, StyleSheet, TouchableOpacity, ViewToken } from 'react-native';
 import CreatePostModal from './CreatePostModal';
 import FeedCard, { FeedWorkout } from './FeedCard';
@@ -379,13 +382,11 @@ export default function FeedView({ onUserPress, refreshTrigger }: FeedViewProps)
 
   const renderEmpty = () => (
     <View style={styles.emptyFeed}>
-      <Ionicons name="barbell-outline" size={48} color={currentTheme.colors.text + '30'} />
-      <Text style={[styles.emptyFeedTitle, { color: currentTheme.colors.text, fontWeight: '600' }]}>
+      <Ionicons name="barbell-outline" size={48} color={statusAccent(currentTheme)} />
+      <Text variant="title" weight="bold" tone="primary" style={styles.emptyFeedTitle}>
         No posts yet
       </Text>
-      <Text style={[styles.emptyFeedText, { color: currentTheme.colors.text + '60', fontWeight: '400' }]}>
-        Be the first to share something!
-      </Text>
+      <StatusTag tag="Quest">Be the first to share something.</StatusTag>
     </View>
   );
 
@@ -424,11 +425,12 @@ export default function FeedView({ onUserPress, refreshTrigger }: FeedViewProps)
 
       <View style={styles.fabContainer}>
         <TouchableOpacity
-          style={[styles.fab, { backgroundColor: currentTheme.colors.primary }]}
+          style={[styles.fab, { backgroundColor: statusAccent(currentTheme), shadowColor: statusAccent(currentTheme) }]}
           onPress={handleCreatePost}
           activeOpacity={0.8}
+          accessibilityLabel="Create post"
         >
-          <Ionicons name="add" size={28} color="#fff" />
+          <Ionicons name="add" size={28} color={readableInkOn(statusAccent(currentTheme))} />
         </TouchableOpacity>
       </View>
 
@@ -474,7 +476,6 @@ const styles = StyleSheet.create({
     gap: 12,
   },
   emptyFeedTitle: {
-    fontSize: 18,
     marginTop: 8,
   },
   emptyFeedText: {
@@ -494,13 +495,12 @@ const styles = StyleSheet.create({
   fab: {
     width: 52,
     height: 52,
-    borderRadius: 12,
+    borderRadius: 6,
     justifyContent: 'center',
     alignItems: 'center',
-    shadowColor: '#000',
-    shadowOffset: { width: 0, height: 4 },
+    shadowOffset: { width: 0, height: 0 },
     shadowOpacity: 0.3,
-    shadowRadius: 8,
+    shadowRadius: 10,
     elevation: 8,
   },
 });

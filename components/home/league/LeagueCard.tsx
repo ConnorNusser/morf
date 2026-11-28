@@ -1,6 +1,6 @@
 import { Text, useInk } from '@/components/Themed';
 import UserAvatar from '@/components/ui/UserAvatar';
-import SectionLabel from '@/components/ui/SectionLabel';
+import StatusPanel from '@/components/ui/StatusPanel';
 import ProgressHairline from '@/components/ui/ProgressHairline';
 import { useTheme } from '@/contexts/ThemeContext';
 import {
@@ -80,9 +80,8 @@ export default function LeagueCard({ onOpen }: LeagueCardProps) {
   return (
     <PressableScale
       onPress={() => onOpen(onBoard ? me!.userId : undefined)}
-      style={[styles.card, { borderColor: ink.hairline }]}
     >
-      <SectionLabel>Weekly league</SectionLabel>
+      <StatusPanel title="Weekly league">
       <RNView style={styles.row}>
         <Text variant="header" weight="bold" tone={onBoard ? 'primary' : 'faint'} style={[styles.rank, styles.tabularNums]}>
           {onBoard ? `#${me!.rank}` : '—'}
@@ -121,6 +120,7 @@ export default function LeagueCard({ onOpen }: LeagueCardProps) {
           style={styles.bar}
         />
       ) : null}
+      </StatusPanel>
     </PressableScale>
   );
 }

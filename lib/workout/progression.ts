@@ -50,6 +50,18 @@ export function loadIncrement(exerciseId: string, unit: WeightUnit): number {
   return unit === 'kg' ? 2.5 : 5; // everything else
 }
 
+/** One load step at `weight`: proportional (≈2.5% upper body / isolation, ≈5%
+ *  big lower-body/back compounds, per ACSM/NSCA guidance of 2–10%), rounded to
+ *  the plate grid and never smaller than the grid's minimum increment. */
+export function loadStep(exerciseId: string, weight: number, unit: WeightUnit): number {
+  const min = loadIncrement(exerciseId, unit);
+  const exercise = getCatalogExercise(exerciseId);
+  const muscles = exercise?.primaryMuscles ?? [];
+  const bigLower = exercise?.category === 'compound' && (muscles.includes('legs') || muscles.includes('glutes') || muscles.includes('back'));
+  const pct = bigLower ? 0.05 : 0.025;
+  return Math.max(min, Math.round((weight * pct) / min) * min);
+}
+
 /** The core rule: last session's performance + target range → next prescription. Pure. */
 export function nextPrescription(
   last: LastPerformance,

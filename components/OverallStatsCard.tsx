@@ -1,21 +1,18 @@
-// Overall strength, "full-bleed hero" (canvas O6): a tier-colored wash that fades
-// into the screen, a giant faded tier letter behind a big percentile, and the
-// E–S ladder as segments (reached = solid, current = glowing partial fill).
+// Overall strength, status-window style (canvas A1): a StatusPanel framed in
+// the tier's color, a big glowing tier letter beside the strength rank, the
+// E–S ladder as squared segments, and a [QUEST] line for the next tier.
 // One component for History, Home, Profile and Career.
 import { Text, useInk } from "@/components/Themed";
+import StatusPanel from "@/components/ui/StatusPanel";
+import StatusTag from "@/components/ui/StatusTag";
 import useCountUp from "@/hooks/useCountUp";
-import {
-  getStrengthTier,
-  RADAR_TIER_THRESHOLDS,
-  StrengthTier,
-  StrengthTierBase,
-} from "@/lib/data/strengthStandards";
+import { getStrengthTier, RADAR_TIER_THRESHOLDS, StrengthTier, StrengthTierBase } from "@/lib/data/strengthStandards";
 import { getTierBandProgress } from "@/lib/gamification/tierTimeline";
 import { OverallStats } from "@/lib/storage/userProfile";
+import { STATUS_FONT, statusTrack } from "@/lib/ui/status";
 import { hexAlpha, tierFoil } from "@/lib/ui/tierFoil";
-import { radius, space, STRENGTH_ANIM_MS, track } from "@/lib/ui/tokens";
+import { space, STRENGTH_ANIM_MS } from "@/lib/ui/tokens";
 import { getPercentileSuffix } from "@/lib/utils/utils";
-import { LinearGradient } from "expo-linear-gradient";
 import React, { useState } from "react";
 import { StyleSheet, TouchableOpacity, View } from "react-native";
 
@@ -23,22 +20,22 @@ interface OverallStatsCardProps {
   stats: OverallStats;
   // Post-workout replay: bar/number animate from this pre-workout percentile to current.
   animateFrom?: number;
+  /** Extra style for the outer panel (e.g. to drop its margins inside a fixed-height host). */
+  style?: object;
 }
 
-// Display glyphs: beyond the type scale on purpose (the hero numeral + watermark).
-const HERO_SIZE = 96;
-const GHOST_SIZE = 210;
-const SEG_H = 10;
+// Display glyph for the tier letter: beyond the type scale on purpose.
+const LETTER_SIZE = 76;
+const SEG_H = 8;
 
 const pretty = (t: string) => t.replace("-", "−");
 
-// Segments sized by each base tier's percentile span (E 0–6, D 6–23, … S 85–100).
 const SEGMENTS = RADAR_TIER_THRESHOLDS.map((t, i) => {
   const end = RADAR_TIER_THRESHOLDS[i + 1]?.threshold ?? 100;
   return { base: t.label, start: t.threshold, end, span: end - t.threshold };
 });
 
-export default function OverallStatsCard({ stats, animateFrom }: OverallStatsCardProps) {
+export default function OverallStatsCard({ stats, animateFrom, style }: OverallStatsCardProps) {
   const ink = useInk();
   const percentile = Number.isNaN(stats.overallPercentile) ? 0 : stats.overallPercentile;
   const ranked = percentile > 0;
@@ -46,8 +43,6 @@ export default function OverallStatsCard({ stats, animateFrom }: OverallStatsCar
   const foil = tierFoil(percentile);
   const [isModalOpen, setIsModalOpen] = useState(false);
 
-  // Counts up on every arrival (from the pre-workout percentile on replay); the
-  // ladder fills along with the number.
   const shown = useCountUp(percentile, { from: animateFrom ?? 0, duration: STRENGTH_ANIM_MS });
   const shownBase = getStrengthTier(shown).charAt(0) as StrengthTierBase;
   const band = getTierBandProgress(percentile);
@@ -55,42 +50,23 @@ export default function OverallStatsCard({ stats, animateFrom }: OverallStatsCar
   return (
     <>
       <TouchableOpacity activeOpacity={0.85} onPress={() => setIsModalOpen(true)} accessibilityRole="button">
-        <View style={styles.container}>
-          <LinearGradient
-            colors={[hexAlpha(foil.color, 0.42), hexAlpha(foil.color, 0.14), hexAlpha(foil.color, 0)]}
-            locations={[0, 0.6, 1]}
-            style={StyleSheet.absoluteFill}
-          />
-          <Text
-            weight="bold"
-            style={[styles.ghost, { color: hexAlpha(foil.light, 0.08) }]}
-            numberOfLines={1}
-            accessible={false}
-          >
-            {pretty(tier)}
-          </Text>
-
-          <Text variant="meta" weight="bold" tone="secondary" style={styles.caps}>
-            Overall strength
-          </Text>
-
+        <StatusPanel title="Status" color={foil.light} style={style}>
           <View style={styles.heroRow}>
-            <Text weight="bold" tone="primary" style={styles.hero}>
-              {ranked ? shown : "—"}
-            </Text>
-            <View style={styles.heroSide}>
-              <Text variant="title" weight="bold" tone="primary">
-                {ranked ? `${getPercentileSuffix(shown)} percentile` : "Unranked"}
+            {/* Glow via a View shadow: follows the glyph alpha without the text-shadow box. */}
+            <View style={[styles.letterGlow, { shadowColor: foil.light }]}>
+              <Text style={[styles.letter, { color: foil.light }]} numberOfLines={1}>
+                {ranked ? pretty(tier) : "?"}
               </Text>
-              <Text variant="meta" tone="secondary">
-                {ranked ? "Tier " : "Log a main lift"}
-                {ranked ? (
-                  <Text variant="meta" weight="bold" style={{ color: foil.light }}>
-                    {pretty(tier)}
-                  </Text>
-                ) : null}
-                {ranked && band.nextTier ? ` · ${band.toNext} to ${pretty(band.nextTier)}` : ""}
-                {ranked && !band.nextTier ? " · max tier" : ""}
+            </View>
+            <View style={styles.rankCol}>
+              <Text variant="meta" tone="secondary" style={styles.caps}>
+                STRENGTH RANK
+              </Text>
+              <Text variant="statHero" weight="bold" tone="primary" style={styles.tabular}>
+                {ranked ? shown : "—"}
+                <Text variant="meta" weight="bold" tone="secondary">
+                  {ranked ? `${getPercentileSuffix(shown).toUpperCase()} PCT` : " UNRANKED"}
+                </Text>
               </Text>
             </View>
           </View>
@@ -106,30 +82,38 @@ export default function OverallStatsCard({ stats, animateFrom }: OverallStatsCar
                   <View
                     style={[
                       styles.segTrack,
-                      { backgroundColor: done ? segFoil.color : current ? hexAlpha(segFoil.light, 0.16) : ink.hairline },
+                      { backgroundColor: done ? segFoil.color : current ? hexAlpha(segFoil.light, 0.18) : ink.ghost },
                     ]}
                   >
                     {current && fill > 0 ? (
-                      <LinearGradient
-                        colors={[segFoil.color, segFoil.light]}
-                        start={{ x: 0, y: 0.5 }}
-                        end={{ x: 1, y: 0.5 }}
-                        style={[styles.segFill, { width: `${Math.max(8, fill * 100)}%`, shadowColor: segFoil.light }]}
+                      <View
+                        style={[
+                          styles.segFill,
+                          { width: `${Math.max(8, fill * 100)}%`, backgroundColor: segFoil.light, shadowColor: segFoil.light },
+                        ]}
                       />
                     ) : null}
                   </View>
-                  <Text
-                    variant="meta"
-                    weight="bold"
-                    style={[styles.segLabel, { color: current ? segFoil.light : ink.faint }]}
-                  >
+                  <Text variant="meta" weight="bold" style={{ color: current ? segFoil.light : ink.faint }}>
                     {s.base}
                   </Text>
                 </View>
               );
             })}
           </View>
-        </View>
+
+          <View style={styles.quest}>
+            {ranked && band.nextTier ? (
+              <StatusTag tag="Quest" color={foil.light}>
+                Raise STRENGTH to rank {pretty(band.nextTier)}. {band.toNext} percentile remaining.
+              </StatusTag>
+            ) : ranked ? (
+              <StatusTag tag="Clear" color={foil.light}>Max tier reached.</StatusTag>
+            ) : (
+              <StatusTag tag="Quest" color={foil.light}>Log a main lift to reveal your rank.</StatusTag>
+            )}
+          </View>
+        </StatusPanel>
       </TouchableOpacity>
       {isModalOpen &&
         // eslint-disable-next-line @typescript-eslint/no-require-imports -- Lazy import for circular dependency avoidance
@@ -142,45 +126,28 @@ export default function OverallStatsCard({ stats, animateFrom }: OverallStatsCar
 }
 
 const styles = StyleSheet.create({
-  container: {
-    borderRadius: radius.card,
-    overflow: "hidden",
-    paddingHorizontal: space.xl,
-    paddingTop: space.xl,
-    paddingBottom: space.lg,
-    gap: space.lg,
+  heroRow: { flexDirection: "row", alignItems: "center", gap: space.lg },
+  letter: {
+    fontFamily: STATUS_FONT.black,
+    fontSize: LETTER_SIZE,
+    lineHeight: LETTER_SIZE * 1.1,
   },
-  ghost: {
-    position: "absolute",
-    right: -space.section * 2,
-    top: -space.section,
-    fontSize: GHOST_SIZE,
-    lineHeight: GHOST_SIZE * 1.05,
-    letterSpacing: -GHOST_SIZE * 0.08,
-    fontWeight: "900",
-  },
-  caps: { letterSpacing: track.caps, textTransform: "uppercase" },
-  heroRow: { flexDirection: "row", alignItems: "flex-end", gap: space.md },
-  hero: {
-    fontSize: HERO_SIZE,
-    lineHeight: HERO_SIZE * 0.95,
-    letterSpacing: -HERO_SIZE * 0.05,
-    fontWeight: "900",
-    fontVariant: ["tabular-nums"],
-  },
-  heroSide: { paddingBottom: space.sm, flexShrink: 1 },
-  ladder: { flexDirection: "row", gap: 3, marginTop: space.sm },
+  letterGlow: { shadowOpacity: 0.45, shadowRadius: 10, shadowOffset: { width: 0, height: 0 } },
+  rankCol: { flex: 1, gap: 2 },
+  caps: { letterSpacing: statusTrack / 2 },
+  tabular: { fontVariant: ["tabular-nums"] },
+  ladder: { flexDirection: "row", gap: 3, marginTop: space.md },
   seg: { gap: 6 },
-  segTrack: { height: SEG_H, borderRadius: SEG_H },
+  segTrack: { height: SEG_H, borderRadius: 1 },
   segFill: {
     position: "absolute",
     left: 0,
     top: 0,
     bottom: 0,
-    borderRadius: SEG_H,
-    shadowOpacity: 0.8,
-    shadowRadius: 6,
+    borderRadius: 1,
+    shadowOpacity: 0.5,
+    shadowRadius: 5,
     shadowOffset: { width: 0, height: 0 },
   },
-  segLabel: {},
+  quest: { marginTop: space.md },
 });

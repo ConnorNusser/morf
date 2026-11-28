@@ -1,6 +1,6 @@
 import { useSharedValue, useAnimatedStyle, withSequence, withTiming, withSpring } from 'react-native-reanimated';
 
-// Like-button "pop" animation: returns the heart's animated style and pop().
+// Like-button "pop" animation (status-window punch; StatusLikeButton adds the ring + "+1"): returns the heart's animated style and pop().
 export function useLikePop() {
   const likeScale = useSharedValue(1);
   const likeAnimatedStyle = useAnimatedStyle(() => ({
@@ -8,8 +8,8 @@ export function useLikePop() {
   }));
   const pop = () => {
     likeScale.value = withSequence(
-      withTiming(1.3, { duration: 100 }),
-      withSpring(1, { damping: 12, stiffness: 200 })
+      withTiming(1.45, { duration: 110 }),
+      withSpring(1, { damping: 9, stiffness: 260 })
     );
   };
   return { likeAnimatedStyle, pop };

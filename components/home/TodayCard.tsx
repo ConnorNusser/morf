@@ -1,4 +1,5 @@
 import Card from "@/components/Card";
+import StatusButton from "@/components/ui/StatusButton";
 import StartButton from "@/components/home/StartButton";
 import TodayOverviewModal from "@/components/home/TodayOverviewModal";
 import IconButton from "@/components/IconButton";
@@ -213,18 +214,13 @@ export default function TodayCard() {
           />
           {!adviceDismissed && (
             <>
-              <TouchableOpacity
-                style={[
-                  styles.secondaryButton,
-                  { borderColor: currentTheme.colors.border },
-                ]}
+              <StatusButton
+                title="Build a routine"
+                variant="secondary"
+                size="large"
                 onPress={() => router.push("/routines")}
-                activeOpacity={0.85}
-              >
-                <Text variant="title" tone="primary" weight="semiBold">
-                  Build a routine
-                </Text>
-              </TouchableOpacity>
+                style={styles.secondaryButton}
+              />
               <TouchableOpacity
                 onPress={dismissAdvice}
                 // Single line of meta text; hitSlop keeps the target ≥44pt.
@@ -398,7 +394,7 @@ const styles = StyleSheet.create({
     flexDirection: "row",
     alignItems: "center",
     gap: space.sm,
-    marginBottom: space.lg,
+    marginBottom: space.md,
   },
   navRow: {
     flexDirection: "row",
@@ -451,11 +447,6 @@ const styles = StyleSheet.create({
     marginTop: space.section,
   },
   secondaryButton: {
-    alignItems: "center",
-    justifyContent: "center",
-    paddingVertical: space.md,
-    borderRadius: radius.pill,
-    borderWidth: 1,
     marginTop: space.md,
   },
 });

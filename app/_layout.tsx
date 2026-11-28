@@ -15,6 +15,7 @@ import {
 import { AppState, View } from "react-native";
 
 import { Karla_400Regular, Karla_700Bold } from "@expo-google-fonts/karla";
+import { Orbitron_500Medium, Orbitron_700Bold, Orbitron_900Black } from "@expo-google-fonts/orbitron";
 
 import {
   Arimo_400Regular,
@@ -73,6 +74,9 @@ export default function RootLayout() {
   const [loaded] = useFonts({
     SpaceMono: require("../assets/fonts/SpaceMono-Regular.ttf"),
     ...FontAwesome.font,
+    Orbitron_500Medium,
+    Orbitron_700Bold,
+    Orbitron_900Black,
     Raleway_400Regular,
     Raleway_500Medium,
     Raleway_600SemiBold,
