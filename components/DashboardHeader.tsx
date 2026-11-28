@@ -7,6 +7,8 @@ import { useTheme } from "@/contexts/ThemeContext";
 import { StrengthTier } from "@/lib/data/strengthStandards";
 import { LevelProgress } from "@/lib/gamification/levelCurve";
 import { radius, space, tint, track } from "@/lib/ui/tokens";
+import { StatusFontContext } from "@/components/ui/StatusPanel";
+import { statusAccent, statusFrame } from "@/lib/ui/status";
 import { Ionicons } from "@expo/vector-icons";
 import React, { useState } from "react";
 import { Image, StyleSheet, TouchableOpacity, View } from "react-native";
@@ -60,6 +62,7 @@ export default function DashboardHeader({
 }: DashboardHeaderProps) {
   const { currentTheme } = useTheme();
   const ink = useInk();
+  const accent = statusAccent(currentTheme);
   const [showDropdown, setShowDropdown] = useState(false);
 
   const handleViewSelect = (mode: ViewMode) => {
@@ -84,7 +87,7 @@ export default function DashboardHeader({
                 onPress={() => setShowDropdown(!showDropdown)}
                 activeOpacity={0.7}
               >
-                <TierGlass style={styles.viewSelector}>
+                <View style={styles.viewSelector}>
                 <Text
                   variant="screenTitle"
                   tone="primary"
@@ -94,11 +97,11 @@ export default function DashboardHeader({
                   {viewMode === "home" ? "Morf" : "Feed"}
                 </Text>
                 <Ionicons
-                  name={showDropdown ? "chevron-up" : "chevron-down"}
-                  size={20}
-                  color={currentTheme.colors.text}
+                  name={showDropdown ? "caret-up" : "caret-down"}
+                  size={16}
+                  color={accent}
                 />
-                </TierGlass>
+                </View>
               </TouchableOpacity>
             </View>
 
@@ -163,12 +166,11 @@ export default function DashboardHeader({
               <View
                 style={[
                   styles.dropdown,
-                  {
-                    backgroundColor: currentTheme.colors.surface,
-                    borderColor: currentTheme.colors.border,
-                  },
+                  statusFrame(accent, "full"),
+                  { backgroundColor: currentTheme.colors.background },
                 ]}
               >
+                <StatusFontContext.Provider value={true}>
                 <TouchableOpacity
                   style={[
                     styles.dropdownItem,
@@ -239,6 +241,7 @@ export default function DashboardHeader({
                     </Text>
                   </View>
                 </TouchableOpacity>
+                </StatusFontContext.Provider>
               </View>
             </>
           )}
@@ -308,8 +311,6 @@ const styles = StyleSheet.create({
     borderRadius: 17,
   },
   appName: {
-    // The Morf wordmark stays in the system face (not status-window Orbitron).
-    fontFamily: "System",
     letterSpacing: track.display,
   },
   viewSelector: {
@@ -318,9 +319,8 @@ const styles = StyleSheet.create({
     alignSelf: "flex-start",
     gap: space.xs,
     paddingVertical: space.sm,
-    paddingLeft: space.lg,
+    paddingLeft: space.xs,
     paddingRight: space.md,
-    borderRadius: radius.card,
   },
   backdrop: {
     position: "absolute",

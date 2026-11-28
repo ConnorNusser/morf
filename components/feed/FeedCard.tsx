@@ -4,11 +4,13 @@ import { Text, View } from '@/components/Themed';
 import TierBadge from '@/components/TierBadge';
 import Badge from '@/components/ui/Badge';
 import RankAvatar from '@/components/ui/RankAvatar';
+import StatusActionChip from '@/components/ui/StatusActionChip';
+import StatusLikeButton from '@/components/ui/StatusLikeButton';
+import { statusAccent } from '@/lib/ui/status';
 import { useTheme } from '@/contexts/ThemeContext';
 import { emblemFor } from '@/lib/gamification/achievementEmblems';
 import { achievementMeta } from '@/lib/gamification/achievementMeta';
 import { formatDurationWords, formatRelativeTime } from '@/lib/ui/formatters';
-import playHapticFeedback from '@/lib/utils/haptic';
 import { calculatePPLBreakdown, PPL_COLORS, PPL_LABELS } from '@/lib/data/pplCategories';
 import { getStrengthTier, getTierColor, StrengthTier } from '@/lib/data/strengthStandards';
 import { WorkoutSummary } from '@/lib/services/feedService';
@@ -20,7 +22,6 @@ import { Ionicons } from '@expo/vector-icons';
 import React, { useMemo, useState } from 'react';
 import { StyleSheet, TouchableOpacity, View as RNView } from 'react-native';
 import LevelChip from './LevelChip';
-import Animated, { useAnimatedStyle, useSharedValue, withSequence, withSpring, withTiming } from 'react-native-reanimated';
 
 export type FeedWorkout = WorkoutSummary & {
   username: string;
@@ -56,20 +57,7 @@ function FeedCard({ workout, onPress, onUserPress, onLike, onComment, currentUse
   );
   const [spotlight, setSpotlight] = useState<AchievementModalItem | null>(null);
 
-  const likeScale = useSharedValue(1);
-
-  const likeAnimatedStyle = useAnimatedStyle(() => ({
-    transform: [{ scale: likeScale.value }],
-  }));
-
-  const handleLike = () => {
-    playHapticFeedback('light', false);
-    likeScale.value = withSequence(
-      withTiming(1.25, { duration: 100 }),
-      withSpring(1, { damping: 12, stiffness: 200 })
-    );
-    onLike?.(workout.id);
-  };
+  const handleLike = () => onLike?.(workout.id);
 
   // Only show tier for workouts with tracked lifts (pr_count > 0).
   const strengthLevel = hasPRs ? (feedData?.strength_level as StrengthTier | undefined) : undefined;
@@ -87,11 +75,8 @@ function FeedCard({ workout, onPress, onUserPress, onLike, onComment, currentUse
   );
 
   return (
-    <TouchableOpacity
-      style={[styles.container, { borderBottomColor: currentTheme.colors.border }]}
-      onPress={() => onPress(workout)}
-      activeOpacity={0.9}
-    >
+    <TouchableOpacity onPress={() => onPress(workout)} activeOpacity={0.9}>
+    <View style={[styles.container, { borderBottomColor: statusAccent(currentTheme) + '33' }]}>
       <View style={styles.header}>
         <TouchableOpacity style={styles.userInfo} onPress={() => onUserPress?.(workout)} activeOpacity={0.7}>
           <RankAvatar uri={workout.profile_picture_url} username={workout.username} size={44} level={authorLevel} animated={avatarAnimated} />
@@ -213,48 +198,18 @@ function FeedCard({ workout, onPress, onUserPress, onLike, onComment, currentUse
 
       <View style={styles.actionBar}>
         <View style={styles.actionLeft}>
-          <TouchableOpacity
-            style={[
-              styles.actionButton,
-              userHasLiked && { backgroundColor: currentTheme.colors.primary + '15' }
-            ]}
-            onPress={handleLike}
-            activeOpacity={0.6}
-          >
-            <Animated.View style={likeAnimatedStyle}>
-              <Ionicons
-                name={userHasLiked ? 'heart' : 'heart-outline'}
-                size={22}
-                color={userHasLiked ? currentTheme.colors.primary : currentTheme.colors.text + '70'}
-              />
-            </Animated.View>
-            {likeCount > 0 && (
-              <Text style={[styles.actionCount, { color: userHasLiked ? currentTheme.colors.primary : currentTheme.colors.text + '70', fontWeight: '500' }]}>
-                {likeCount}
-              </Text>
-            )}
-          </TouchableOpacity>
-
-          <TouchableOpacity
-            style={styles.actionButton}
+          <StatusLikeButton liked={userHasLiked} count={likeCount} onToggle={handleLike} />
+          <StatusActionChip
+            icon="chatbubble-outline"
+            count={commentCount}
             onPress={() => onComment?.(workout)}
-            activeOpacity={0.6}
-          >
-            <Ionicons
-              name="chatbubble-outline"
-              size={20}
-              color={currentTheme.colors.text + '70'}
-            />
-            {commentCount > 0 && (
-              <Text style={[styles.actionCount, { color: currentTheme.colors.text + '70', fontWeight: '500' }]}>
-                {commentCount}
-              </Text>
-            )}
-          </TouchableOpacity>
+            accessibilityLabel="Comments"
+          />
         </View>
       </View>
 
       <AchievementModal item={spotlight} onClose={() => setSpotlight(null)} />
+    </View>
     </TouchableOpacity>
   );
 }
