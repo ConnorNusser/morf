@@ -166,8 +166,8 @@ export default function DashboardHeader({
               <View
                 style={[
                   styles.dropdown,
-                  statusFrame(accent, "full"),
-                  { backgroundColor: currentTheme.colors.background },
+                  statusFrame(accent, "soft"),
+                  { backgroundColor: currentTheme.colors.background, shadowOpacity: 0 },
                 ]}
               >
                 <StatusFontContext.Provider value={true}>

@@ -6,7 +6,7 @@ import Badge from '@/components/ui/Badge';
 import RankAvatar from '@/components/ui/RankAvatar';
 import StatusActionChip from '@/components/ui/StatusActionChip';
 import StatusLikeButton from '@/components/ui/StatusLikeButton';
-import { statusAccent } from '@/lib/ui/status';
+import StatusPanel from '@/components/ui/StatusPanel';
 import { useTheme } from '@/contexts/ThemeContext';
 import { emblemFor } from '@/lib/gamification/achievementEmblems';
 import { achievementMeta } from '@/lib/gamification/achievementMeta';
@@ -76,7 +76,7 @@ function FeedCard({ workout, onPress, onUserPress, onLike, onComment, currentUse
 
   return (
     <TouchableOpacity onPress={() => onPress(workout)} activeOpacity={0.9}>
-    <View style={[styles.container, { borderBottomColor: statusAccent(currentTheme) + '33' }]}>
+    <StatusPanel title="Session log" strength="soft" style={styles.container}>
       <View style={styles.header}>
         <TouchableOpacity style={styles.userInfo} onPress={() => onUserPress?.(workout)} activeOpacity={0.7}>
           <RankAvatar uri={workout.profile_picture_url} username={workout.username} size={44} level={authorLevel} animated={avatarAnimated} />
@@ -209,7 +209,7 @@ function FeedCard({ workout, onPress, onUserPress, onLike, onComment, currentUse
       </View>
 
       <AchievementModal item={spotlight} onClose={() => setSpotlight(null)} />
-    </View>
+    </StatusPanel>
     </TouchableOpacity>
   );
 }
@@ -218,10 +218,8 @@ export default React.memo(FeedCard);
 
 const styles = StyleSheet.create({
   container: {
-    paddingVertical: 24,
-    paddingHorizontal: 4,
     gap: 10,
-    borderBottomWidth: StyleSheet.hairlineWidth,
+    marginTop: space.xl,
   },
   header: {
     flexDirection: 'row',

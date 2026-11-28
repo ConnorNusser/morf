@@ -8,7 +8,7 @@ import { formatRelativeTime } from '@/lib/ui/formatters';
 import playHapticFeedback from '@/lib/utils/haptic';
 import StatusActionChip from '@/components/ui/StatusActionChip';
 import StatusLikeButton from '@/components/ui/StatusLikeButton';
-import { statusAccent } from '@/lib/ui/status';
+import StatusPanel from '@/components/ui/StatusPanel';
 import { getTierColor } from '@/lib/data/strengthStandards';
 import { FeedPost } from '@/lib/services/feedService';
 import { UserStrengthSummary } from '@/lib/services/userSyncService';
@@ -151,7 +151,7 @@ function FeedPostCard({
 
   return (
     <>
-      <View style={[styles.container, { borderBottomColor: statusAccent(currentTheme) + '33' }]}>
+      <StatusPanel title="Post" strength="soft" style={styles.container}>
         <View style={styles.header}>
           <TouchableOpacity style={styles.userInfo} onPress={() => onUserPress?.(post)} activeOpacity={0.7}>
             <RankAvatar uri={post.profile_picture_url} username={post.username} size={44} level={authorLevel} animated={avatarAnimated} />
@@ -290,7 +290,7 @@ function FeedPostCard({
             />
           </View>
         </View>
-      </View>
+      </StatusPanel>
 
       <FullScreenImageViewer
         visible={showFullScreen}
@@ -318,10 +318,8 @@ export default React.memo(FeedPostCard);
 
 const styles = StyleSheet.create({
   container: {
-    paddingVertical: 16,
-    paddingHorizontal: 16,
     gap: 12,
-    borderBottomWidth: StyleSheet.hairlineWidth,
+    marginTop: 20,
   },
   header: {
     flexDirection: 'row',
