@@ -12,13 +12,10 @@ import { getWeeklyLoad, getWeekProgress } from "@/lib/workout/weeklyGoal";
 import { LoggedWorkout, WeightUnit } from "@/types";
 import { Ionicons } from "@expo/vector-icons";
 import { useFocusEffect } from "@react-navigation/native";
-import { LinearGradient } from "expo-linear-gradient";
 import React, { useCallback, useMemo, useState } from "react";
 import { StyleSheet, TouchableOpacity, View } from "react-native";
 
 const DAY_LABELS = ["M", "T", "W", "T", "F", "S", "S"]; // Monday-start
-// Hex alpha of the split colors washed over the card.
-const WASH = "38";
 
 /** The days you trained this week, colored by push, pull or legs. Tap for the week (and your goal). */
 export default function WeeklyGoalCard() {
@@ -59,23 +56,13 @@ export default function WeeklyGoalCard() {
   const today = (new Date().getDay() + 6) % 7;
 
   const splits = workoutsByDay.map((day) => dominantPPL(day));
-  // The week's splits in the order you did them: the card's wash and its key.
+  // The week's splits in the order you did them: the color key.
   const done = splits.filter((s, i): s is PPLCategory => s !== null && splits.indexOf(s) === i);
-  const wash = done.map((s) => PPL_COLORS[s] + WASH);
 
   return (
     <>
       <TouchableOpacity activeOpacity={0.7} onPress={() => setOverviewOpen(true)} accessibilityRole="button">
         <Card style={styles.card}>
-          {wash.length > 0 ? (
-            <LinearGradient
-              pointerEvents="none"
-              colors={[wash[0], wash[1] ?? wash[0], ...wash.slice(2)]}
-              start={{ x: 0, y: 0 }}
-              end={{ x: 1, y: 0.6 }}
-              style={StyleSheet.absoluteFill}
-            />
-          ) : null}
           <View style={styles.header}>
             <View>
               <Text variant="meta" weight="semiBold" tone="secondary">This week</Text>
@@ -99,7 +86,7 @@ export default function WeeklyGoalCard() {
               const fill = split ? PPL_COLORS[split] : ink.primary;
               return (
                 <View key={i} style={styles.day}>
-                  <View style={[styles.dot, { backgroundColor: trained ? fill : surface.raised }]}>
+                  <View style={[styles.dot, trained ? [styles.trained, { backgroundColor: fill, shadowColor: fill }] : { backgroundColor: surface.raised }]}>
                     {trained && <Ionicons name="checkmark" size={16} color={readableInkOn(fill.slice(0, 7))} />}
                   </View>
                   <Text variant="meta" weight={i === today ? "bold" : "regular"} tone={i === today ? "primary" : "muted"}>
@@ -132,8 +119,10 @@ export default function WeeklyGoalCard() {
 }
 
 const styles = StyleSheet.create({
-  card: { gap: space.md, overflow: "hidden" },
+  card: { gap: space.md },
   header: { flexDirection: "row", justifyContent: "space-between", alignItems: "center" },
+  // A soft halo in the split's color.
+  trained: { shadowOpacity: 0.55, shadowRadius: 9, shadowOffset: { width: 0, height: 0 } },
   key: { flexDirection: "row", gap: space.md },
   keyItem: { flexDirection: "row", alignItems: "center", gap: space.xs },
   keyDot: { width: 8, height: 8, borderRadius: radius.pill },
