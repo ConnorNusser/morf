@@ -10,23 +10,23 @@ import Animated, {
   withTiming,
 } from 'react-native-reanimated';
 
-import { Text, useInk } from '@/components/Themed';
+import { useInk } from '@/components/Themed';
 import { HapticTab } from '@/components/HapticTab';
-import { HistoryIcon, HomeIcon, ProfileIcon, RoutinesIcon } from '@/components/icons/TabIcons';
+import TabIcon from '@/components/icons/TabIcons';
 import WorkoutTabIcon from '@/components/WorkoutTabIcon';
 import { OnboardingModal } from '@/components/OnboardingModal';
 import TabBarBackground from '@/components/ui/TabBarBackground';
 import { userService } from '@/lib/services/userService';
 import { space } from '@/lib/ui/tokens';
 
-// One monoline family (components/icons/TabIcons.tsx). The workout tab has no icon
-// here: WorkoutTabIcon swaps between the hex mark and a running clock.
+// Icons only; titles are still read by VoiceOver. The workout tab has no icon
+// here: WorkoutTabIcon swaps between a dumbbell and a running clock.
 const TABS = [
-  { name: 'index', title: 'Home', Icon: HomeIcon },
-  { name: 'history', title: 'History', Icon: HistoryIcon },
-  { name: 'workout', title: 'Workout', Icon: null },
-  { name: 'routines', title: 'Routines', Icon: RoutinesIcon },
-  { name: 'profile', title: 'Profile', Icon: ProfileIcon },
+  { name: 'index', title: 'Home', icon: 'home' },
+  { name: 'history', title: 'History', icon: 'history' },
+  { name: 'workout', title: 'Workout', icon: null },
+  { name: 'routines', title: 'Routines', icon: 'routines' },
+  { name: 'profile', title: 'Profile', icon: 'profile' },
 ] as const;
 
 // Tab bar with transparent background on scroll
@@ -86,11 +86,8 @@ function AnimatedTabBar(props: BottomTabBarProps) {
               style={styles.tabItem}
             >
               {route.name === 'workout'
-                ? <WorkoutTabIcon color={color} />
+                ? <WorkoutTabIcon focused={isFocused} color={color} />
                 : options.tabBarIcon?.({ focused: isFocused, color, size: 24 })}
-              <Text weight="medium" style={[styles.label, { color }]} numberOfLines={1} maxFontSizeMultiplier={1.2}>
-                {options.title}
-              </Text>
             </HapticTab>
           );
         })}
@@ -106,11 +103,11 @@ function TabsContent() {
       screenOptions={{
         headerShown: false,
       }}>
-      {TABS.map(({ name, title, Icon }) => (
+      {TABS.map(({ name, title, icon }) => (
         <Tabs.Screen
           key={name}
           name={name}
-          options={{ title, tabBarIcon: Icon ? (props) => <Icon {...props} /> : undefined }}
+          options={{ title, tabBarIcon: icon ? ({ focused, color }) => <TabIcon name={icon} focused={focused} color={color} /> : undefined }}
         />
       ))}
     </Tabs>
@@ -183,6 +180,5 @@ const styles = StyleSheet.create({
     paddingBottom: Platform.OS === 'ios' ? 24 : space.xs, // clears the home indicator
     paddingHorizontal: space.sm,
   },
-  tabItem: { flex: 1, minHeight: 52, alignItems: 'center', justifyContent: 'flex-end', gap: space.xs, paddingBottom: space.xs },
-  label: { fontSize: 12 },
+  tabItem: { flex: 1, minHeight: 52, alignItems: 'center', justifyContent: 'center' },
 });

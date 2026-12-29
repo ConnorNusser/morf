@@ -15,7 +15,7 @@ moments: a PR, a rank-up, workout complete.
 3. **Type.** System font everywhere. Orbitron (`STATUS_FONT`) is allowed in two
    places: the strength rank letter, and inside a `glow` panel or
    `StatusFontContext` on reward screens. Sizes come from `variant`, 14 minimum.
-   Two or three sizes per card. Tab bar labels and chart axes may be 12.
+   Two or three sizes per card. Chart axes may be 12.
 4. **Case.** Sentence case for headings, labels and buttons. No all caps, no
    letter-spaced micro-labels, no `[TAG]` brackets, no "01" section numbers.
 5. **Color.** Neutral text and surfaces. Theme primary = actions, selection and

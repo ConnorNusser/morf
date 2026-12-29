@@ -1,6 +1,6 @@
-// The Workout tab's icon: the hex mark when idle. While a workout runs it becomes
+// The Workout tab's icon: a dumbbell when idle. While a workout runs it becomes
 // a pill in the theme color with the clock, so it is one tap away from any tab.
-import { WorkoutIcon } from '@/components/icons/TabIcons';
+import TabIcon from '@/components/icons/TabIcons';
 import { Text } from '@/components/Themed';
 import { useTheme } from '@/contexts/ThemeContext';
 import { storageService } from '@/lib/storage/storage';
@@ -22,7 +22,7 @@ function clockLabel(seconds: number): string {
   return minutes < 60 ? `${minutes}:${pad(seconds % 60)}` : `${Math.floor(minutes / 60)}:${pad(minutes % 60)}h`;
 }
 
-export default function WorkoutTabIcon({ color }: { color: string }) {
+export default function WorkoutTabIcon({ focused, color }: { focused: boolean; color: string }) {
   const { currentTheme } = useTheme();
   const session = useSyncExternalStore(subscribeActiveSession, getActiveSession);
   const [, tick] = useReducer((n: number) => n + 1, 0);
@@ -41,7 +41,7 @@ export default function WorkoutTabIcon({ color }: { color: string }) {
     return () => clearInterval(timer);
   }, [running]);
 
-  if (!session) return <WorkoutIcon size={26} color={color} />;
+  if (!session) return <TabIcon name="workout" focused={focused} color={color} />;
 
   const fill = currentTheme.colors.primary;
   const fg = readableInkOn(fill);
