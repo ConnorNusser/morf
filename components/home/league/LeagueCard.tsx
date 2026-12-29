@@ -1,16 +1,23 @@
 import Card from '@/components/Card';
+import Podium from '@/components/home/league/Podium';
 import { Text, useInk } from '@/components/Themed';
 import Divider from '@/components/ui/Divider';
-import NavRow from '@/components/ui/NavRow';
-import { buildStandings, weekBounds } from '@/lib/leagues/scoring';
-import { LeagueStanding } from '@/lib/leagues/types';
+import UserAvatar from '@/components/ui/UserAvatar';
+import { useTheme } from '@/contexts/ThemeContext';
+import { daysLeftInWeek, buildStandings, LeagueStandings, weekBounds } from '@/lib/leagues/scoring';
 import { userSyncService } from '@/lib/services/userSyncService';
+import { formatOrdinal } from '@/lib/ui/profileHero';
+import { plural } from '@/lib/ui/plural';
 import { space } from '@/lib/ui/tokens';
 import { formatCompact } from '@/lib/utils/utils';
+import { RemoteUser } from '@/types';
 import { Ionicons } from '@expo/vector-icons';
 import { useFocusEffect } from '@react-navigation/native';
 import React, { useCallback, useState } from 'react';
-import { StyleSheet, TouchableOpacity, View } from 'react-native';
+import { Image, StyleSheet, TouchableOpacity, View } from 'react-native';
+
+const TROPHY = require('@/assets/achievements/ornatetrophy.png');
+const FACE = 28;
 
 interface LeagueCardProps {
   /** Open the league board, optionally deep-opening a member's recap. */
@@ -18,70 +25,119 @@ interface LeagueCardProps {
   onOpenLeaderboard: () => void;
 }
 
-/** Home entry point: your weekly league place, and the all-time leaderboards. */
-export default function LeagueCard({ onOpen, onOpenLeaderboard }: LeagueCardProps) {
-  const ink = useInk();
-  const [me, setMe] = useState<LeagueStanding | null>(null);
-  const [leader, setLeader] = useState<LeagueStanding | null>(null);
-  const [fieldSize, setFieldSize] = useState(0);
+export interface AllTime {
+  leaders: RemoteUser[]; // top three
+  myRank: number | null;
+}
+
+/** Home entry point: this week's podium, and the all-time leaderboards. */
+export default function LeagueCard(props: LeagueCardProps) {
+  const [week, setWeek] = useState<LeagueStandings | null | undefined>(undefined);
+  const [allTime, setAllTime] = useState<AllTime | null>(null);
 
   useFocusEffect(
     useCallback(() => {
-      const load = async () => {
+      const loadWeek = async () => {
         const { start, end } = weekBounds(new Date());
         const [user, rows] = await Promise.all([
           userSyncService.getCurrentUser(),
           userSyncService.getLeagueWeek(start, end),
         ]);
-        if (!user) return;
-        const standings = buildStandings(rows, [], user.id);
-        setMe(standings.me);
-        setLeader(standings.active[0] ?? null);
-        setFieldSize(standings.active.length);
+        setWeek(user ? buildStandings(rows, [], user.id) : null);
       };
-      load().catch(error => console.error('Error loading league card:', error));
+      const loadAllTime = async () => {
+        const [board, mine] = await Promise.all([
+          userSyncService.getOverallLeaderboard(),
+          userSyncService.getMyOverallStanding(),
+        ]);
+        setAllTime({ leaders: board.slice(0, 3).map(e => e.user), myRank: mine?.rank ?? null });
+      };
+      loadWeek().catch(error => console.error('Error loading league card:', error));
+      loadAllTime().catch(error => console.error('Error loading all-time standing:', error));
     }, []),
   );
 
-  // On the board as soon as you've trained this week, even alone.
-  const onBoard = me != null && me.rank != null;
-  const status = !onBoard
-    ? 'Log a session to join this week'
-    : me.rank === 1
-      ? fieldSize > 1 ? 'You lead this week' : 'First on the board'
-      : `${formatCompact((leader?.points ?? 0) - me.points)} points behind ${leader?.username}`;
+  return <LeagueSummary {...props} week={week} allTime={allTime} />;
+}
+
+/** What to say under the podium: your gap, or an invitation. */
+function weekStatus({ active, me }: LeagueStandings): string {
+  if (active.length === 0) return 'Nobody has trained yet. Log a session to take the lead.';
+  if (me?.rank == null) return 'Log a session to join this week.';
+  const ahead = me.gapToAhead ? [...active].reverse().find(s => s.points > me.points) : undefined;
+  if (ahead) {
+    const place = me.rank > 3 ? `You're ${formatOrdinal(me.rank)} of ${active.length}. ` : '';
+    return `${place}${formatCompact(ahead.points - me.points)} points to pass ${ahead.username}.`;
+  }
+  const behind = active.find(s => s.userId !== me.userId);
+  if (!behind) return "You're first on the board.";
+  return behind.points === me.points ? `Tied with ${behind.username}.` : `You lead by ${formatCompact(me.points - behind.points)} points.`;
+}
+
+export function LeagueSummary({ onOpen, onOpenLeaderboard, week, allTime }: LeagueCardProps & {
+  /** Undefined while loading, null before you have a league account (made on your first synced session). */
+  week: LeagueStandings | null | undefined;
+  allTime: AllTime | null;
+}) {
+  const ink = useInk();
+  const { currentTheme } = useTheme();
+  const me = week?.me ?? null;
 
   return (
-    <Card title="Weekly league">
+    <Card>
       <TouchableOpacity
-        style={styles.row}
-        onPress={() => onOpen(onBoard ? me.userId : undefined)}
+        onPress={() => onOpen(me?.rank != null ? me.userId : undefined)}
         activeOpacity={0.7}
         accessibilityRole="button"
+        accessibilityLabel="Weekly league"
       >
-        {onBoard && (
-          <Text variant="statHero" weight="bold" tone="primary" style={styles.tabular}>#{me.rank}</Text>
-        )}
-        <View style={styles.body}>
-          {onBoard && (
-            <Text variant="body" weight="semiBold" tone="primary" style={styles.tabular}>
-              {formatCompact(me.points)} points
-            </Text>
-          )}
-          <Text variant={onBoard ? 'meta' : 'body'} tone="secondary" numberOfLines={2}>{status}</Text>
+        <View style={styles.row}>
+          <Text variant="meta" weight="semiBold" tone="secondary" style={styles.flex}>Weekly league</Text>
+          <Text variant="meta" tone="secondary">{plural(daysLeftInWeek(), 'day')} left</Text>
         </View>
+        <Podium standings={week?.active ?? []} myUserId={me?.userId ?? null} />
+        <View style={[styles.floor, { backgroundColor: ink.ghost }]} />
+        <View style={styles.row}>
+          <Text variant="body" weight="medium" tone="primary" style={styles.flex}>
+            {week ? weekStatus(week) : week === null ? 'Log a session to join this week.' : ' '}
+          </Text>
+          <Ionicons name="chevron-forward" size={16} color={ink.muted} />
+        </View>
+      </TouchableOpacity>
+
+      <Divider spacing={space.md} />
+
+      <TouchableOpacity style={styles.row} onPress={onOpenLeaderboard} activeOpacity={0.7} accessibilityRole="button">
+        <Image source={TROPHY} style={styles.trophy} />
+        <View style={styles.flex}>
+          <Text variant="body" weight="semiBold" tone="primary" numberOfLines={1}>Leaderboards</Text>
+          <Text variant="meta" tone="secondary" numberOfLines={1}>
+            {allTime?.myRank != null
+              ? `You're ${formatOrdinal(allTime.myRank)} all time`
+              : 'All-time strength and lifts'}
+          </Text>
+        </View>
+        {allTime && allTime.leaders.length > 0 ? (
+          <View style={styles.faces}>
+            {allTime.leaders.map((u, i) => (
+              <View key={u.id} style={[styles.face, i > 0 && styles.overlap, { backgroundColor: currentTheme.colors.surface, zIndex: 3 - i }]}>
+                <UserAvatar uri={u.profile_picture_url} username={u.username} size={FACE} />
+              </View>
+            ))}
+          </View>
+        ) : null}
         <Ionicons name="chevron-forward" size={16} color={ink.muted} />
       </TouchableOpacity>
-      <Divider style={styles.divider} />
-      <NavRow label="All-time leaderboards" onPress={onOpenLeaderboard} style={styles.lastRow} />
     </Card>
   );
 }
 
 const styles = StyleSheet.create({
   row: { flexDirection: 'row', alignItems: 'center', gap: space.md },
-  body: { flex: 1, gap: 2 },
-  divider: { marginTop: space.md },
-  lastRow: { paddingBottom: 0 },
-  tabular: { fontVariant: ['tabular-nums'] },
+  flex: { flex: 1 },
+  floor: { height: 2, marginBottom: space.md },
+  trophy: { width: 36, height: 36 },
+  faces: { flexDirection: 'row' },
+  face: { borderRadius: FACE },
+  overlap: { marginLeft: -space.xs },
 });

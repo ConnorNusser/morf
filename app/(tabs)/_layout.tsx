@@ -20,7 +20,7 @@ import { userService } from '@/lib/services/userService';
 import { space } from '@/lib/ui/tokens';
 
 // Icons only; titles are still read by VoiceOver. The workout tab has no icon
-// here: WorkoutTabIcon swaps between a dumbbell and a running clock.
+// here: WorkoutTabIcon swaps between a plus and a running clock.
 const TABS = [
   { name: 'index', title: 'Home', icon: 'home' },
   { name: 'history', title: 'History', icon: 'history' },

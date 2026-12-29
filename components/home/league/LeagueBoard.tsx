@@ -19,6 +19,7 @@ import { recordClosedWeeks } from '@/lib/leagues/recordClosedWeeks';
 import { LeagueWeekResult } from '@/lib/leagues/results';
 import {
   buildStandings,
+  daysLeftInWeek,
   LeagueStandings,
   leagueWinner,
   prPoints,
@@ -29,7 +30,7 @@ import { userSyncService } from '@/lib/services/userSyncService';
 import { plural } from '@/lib/ui/plural';
 import { statusAccent } from '@/lib/ui/status';
 import { screenGutter, space } from '@/lib/ui/tokens';
-import { DAY_MS, formatCompact, formatVolume } from '@/lib/utils/utils';
+import { formatCompact, formatVolume } from '@/lib/utils/utils';
 import { getCatalogExercise } from '@/lib/workout/exerciseCatalog';
 import { RemoteUser } from '@/types';
 import { Ionicons } from '@expo/vector-icons';
@@ -110,10 +111,7 @@ export default function LeagueBoard({ visible, onClose, initialExpandedUserId }:
     if (visible) loadLeague();
   }, [visible, loadLeague]);
 
-  const daysLeft = useMemo(() => {
-    const { end } = weekBounds(new Date());
-    return Math.max(1, Math.ceil((end.getTime() - Date.now()) / DAY_MS));
-  }, []);
+  const daysLeft = daysLeftInWeek();
 
   const me = standings?.me ?? null;
   const active = standings?.active ?? [];

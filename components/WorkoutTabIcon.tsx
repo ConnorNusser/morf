@@ -1,4 +1,4 @@
-// The Workout tab's icon: a dumbbell when idle. While a workout runs it becomes
+// The Workout tab's icon: a plus when idle. While a workout runs it becomes
 // a pill in the theme color with the clock, so it is one tap away from any tab.
 import TabIcon from '@/components/icons/TabIcons';
 import { Text } from '@/components/Themed';
