@@ -24,7 +24,7 @@ import {
   summarizeAchievements,
   unlockedIds,
 } from '@/lib/gamification/achievements';
-import { MuscleRank } from '@/lib/gamification/bodyGraph';
+import { BodyGraphProfile } from '@/lib/gamification/bodyGraph';
 import { CareerData, loadCareerData } from '@/lib/gamification/careerData';
 import { CareerStats, formatCompact, volumeComparison } from '@/lib/gamification/careerStats';
 import { LevelProgress } from '@/lib/gamification/levelCurve';
@@ -39,7 +39,7 @@ import { captureAndShare } from '@/lib/ui/shareUtils';
 import { cardSurface, surface } from '@/lib/ui/status';
 import { screenGutter, space } from '@/lib/ui/tokens';
 import { getCatalogExercise } from '@/lib/workout/exerciseCatalog';
-import { WeightUnit } from '@/types';
+import { LoggedWorkout, WeightUnit } from '@/types';
 import { Ionicons } from '@expo/vector-icons';
 import { useRouter } from 'expo-router';
 import React, { useCallback, useEffect, useRef, useState } from 'react';
@@ -121,7 +121,7 @@ export default function CareerModal({ visible, onClose }: Props) {
             </View>
           </ViewShot>
           <PersonalRecords prs={data.prs} stats={data.stats} />
-          <BodySection muscles={data.muscles} unit={data.stats.unit} onLeave={onClose} />
+          <BodySection workouts={data.history} profile={data.bodyProfile} unit={data.stats.unit} onLeave={onClose} />
           <Progression timeline={data.timeline} stats={data.stats} />
           <ConsistencyView heatmap={data.heatmap} unit={data.stats.unit} />
           <Achievements achievements={data.achievements} unlockedAt={data.achievementUnlockedAt} newIds={newIds} />
@@ -326,11 +326,11 @@ function ConsistencyView({ heatmap, unit }: { heatmap: TrainingHeatmap; unit: st
 }
 
 // ---- Your body ----
-function BodySection({ muscles, unit, onLeave }: { muscles: MuscleRank[]; unit: WeightUnit; onLeave: () => void }) {
+function BodySection({ workouts, profile, unit, onLeave }: { workouts: LoggedWorkout[]; profile: BodyGraphProfile | null; unit: WeightUnit; onLeave: () => void }) {
   return (
     <View>
       <SectionLabel>Muscle ranks</SectionLabel>
-      <MuscleMap muscles={muscles} unit={unit} onLeave={onLeave} />
+      <MuscleMap workouts={workouts} profile={profile} unit={unit} onLeave={onLeave} />
     </View>
   );
 }

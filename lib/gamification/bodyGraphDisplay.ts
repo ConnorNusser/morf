@@ -7,7 +7,7 @@ import { prettyTier } from './strengthDisplay';
 import { RankMetric } from '@/lib/history/liftRank';
 import { convertWeight, WeightUnit } from '@/types';
 import { getExercise } from '@/lib/workout/exerciseCatalog';
-import { MuscleRank, RegionState, TrainingLevel } from './bodyGraph';
+import { MuscleRank, NextTierTarget, RegionState, TrainingLevel } from './bodyGraph';
 
 // ---- Fill state ----
 
@@ -35,11 +35,13 @@ export function regionFill(state: Pick<RegionState, 'tier' | 'training'> | undef
 
 // A gain bigger than this share of the current best isn't useful advice.
 const REALISTIC_GAIN = 0.25;
+export const isRealistic = (next: NextTierTarget): boolean =>
+  next.delta <= Math.max(1, (next.target - next.delta) * REALISTIC_GAIN);
 
 /** "5 lb more on Bench Press 1RM for B+", or the weak spot when no one lift gets there soon. */
 export function muscleHint(muscle: MuscleRank, unit: WeightUnit): string | null {
   const { next, regions } = muscle;
-  if (next && next.delta <= Math.max(1, (next.target - next.delta) * REALISTIC_GAIN)) {
+  if (next && isRealistic(next)) {
     const lift = (getExercise(next.exerciseId)?.name ?? next.exerciseId).replace(/\s*\([^)]*\)$/, '');
     const suffix = next.metric === 'reps' ? '' : ' 1RM';
     return `${formatGain(next.metric, next.delta, unit)} more on ${lift}${suffix} for ${prettyTier(next.tier)}`;
@@ -71,6 +73,9 @@ export function formatBest(metric: RankMetric, best: number, unit: WeightUnit): 
   if (metric === 'reps') return countReps(best);
   return `${formatE1rm(best, unit)} ${metric === 'total' ? '1RM with bodyweight' : '1RM'}`;
 }
+
+// Weekly sets per muscle that build it best.
+export const SETS_TARGET = { min: 10, max: 20 } as const;
 
 // 4.5 stays 4.5; 12.3 → 12; whole numbers drop the decimal.
 export function formatSetsPerWeek(sets: number): string {

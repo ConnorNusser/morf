@@ -34,13 +34,14 @@ const tierLight = (base: StrengthTierBase) => tierFoil(Math.max(1, tierFloorPerc
 
 interface Props {
   regions: RegionState[];
+  onRegionPress?: (region: BodyRegion) => void;
   /** Dims every other region (completion-screen mini view). */
   highlight?: BodyRegion[];
   /** Small; shows only the views that contain a highlighted region. */
   compact?: boolean;
 }
 
-export default function BodyGraph({ regions, highlight, compact = false }: Props) {
+export default function BodyGraph({ regions, onRegionPress, highlight, compact = false }: Props) {
   const ink = useInk();
   const { userProfile } = useUser();
   const sex = standardsSex(userProfile?.gender ?? 'male');
@@ -94,6 +95,7 @@ export default function BodyGraph({ regions, highlight, compact = false }: Props
                 <G
                   key={region}
                   opacity={dimmed ? DIMMED_OPACITY : 1}
+                  onPress={onRegionPress && state ? () => onRegionPress(region) : undefined}
                 >
                   {fill.kind === 'tier' ? (
                     <Shapes paths={paths} fill={`url(#${gradientId}${getBaseTier(fill.tier)})`} />

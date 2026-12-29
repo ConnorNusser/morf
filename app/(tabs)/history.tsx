@@ -19,7 +19,6 @@ import { useCustomExercises } from "@/contexts/CustomExercisesContext";
 import { useTheme } from "@/contexts/ThemeContext";
 import { useUser } from "@/contexts/UserContext";
 import { getStrengthTier } from "@/lib/data/strengthStandards";
-import { computeBodyGraph, muscleRanks, muscleRankUps } from "@/lib/gamification/bodyGraph";
 import { attributeAchievements } from "@/lib/history/achievementAttribution";
 import { buildExerciseStats } from "@/lib/history/exerciseStats";
 import { computeExerciseTrend } from "@/lib/history/exerciseTrend";
@@ -35,7 +34,7 @@ import {
   space,
 } from "@/lib/ui/tokens";
 import { type as typeScale } from "@/lib/ui/typography";
-import { calculateOverallPercentile, DAY_MS } from "@/lib/utils/utils";
+import { calculateOverallPercentile } from "@/lib/utils/utils";
 import {
   convertWeight,
   ExerciseWithMax,
@@ -252,22 +251,13 @@ export default function HistoryScreen() {
     [bodyweightLbs, gender, userProfile?.age],
   );
 
-  // Muscle ranks, and which went up in the last 30 days.
-  const [muscles, rankedUp] = useMemo(() => {
-    if (!grading) return [[], []];
-    const profile = {
-      bodyWeightLbs: grading.bodyweightLbs,
-      gender: grading.gender,
-      age: grading.age,
-    };
-    const monthAgo = new Date(Date.now() - 30 * DAY_MS);
-    const earlier = workouts.filter((w) => new Date(w.createdAt) < monthAgo);
-    const regions = computeBodyGraph(workouts, profile);
-    return [
-      muscleRanks(regions, profile),
-      muscleRankUps(computeBodyGraph(earlier, profile, monthAgo), regions, profile),
-    ];
-  }, [workouts, grading]);
+  const muscleProfile = useMemo(
+    () =>
+      grading
+        ? { bodyWeightLbs: grading.bodyweightLbs, gender: grading.gender, age: grading.age }
+        : null,
+    [grading],
+  );
 
   const liftsWithData = useMemo(() => {
     const query = exerciseSearch.trim().toLowerCase();
@@ -337,7 +327,7 @@ export default function HistoryScreen() {
               <React.Fragment key={replayKey}>
                 <OverallStatsCard stats={overallStats} animateFrom={replayFrom} />
                 <Card title="Muscle ranks">
-                  <MuscleMap muscles={muscles} rankedUp={rankedUp} unit={weightUnit} />
+                  <MuscleMap workouts={workouts} profile={muscleProfile} unit={weightUnit} />
                 </Card>
                 <TotalClubCard workouts={workouts} />
                 {userProgress.length > 0 && (
