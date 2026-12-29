@@ -43,6 +43,12 @@ const BADGES = [
 ];
 const STOPS = RANKS.map((r) => r.minLevel);
 
+/** The next badge up the trail, or null once you hold them all. */
+export function nextBadge(level: number) {
+  const i = STOPS.findIndex((min) => min > level);
+  return i < 0 ? null : { level: STOPS[i], image: BADGES[i] };
+}
+
 const GAP = 124;
 const BADGE = 68;
 const SWAY = 72;

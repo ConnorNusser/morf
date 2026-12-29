@@ -45,8 +45,8 @@ label or key. No borders, glow or gridlines unless a value needs them.
 ## Themes
 
 `lib/ui/theme.ts` holds five, one per strength tier: Ember (E), Grove (C), Tide
-(B), Nocturne (A), Champion (S). They share neutral text and differ in ground,
-`backdrop` (where the light falls), `emblem` and `reward` effect. Retired ids
+(B), Nocturne (A), Champion (S). They share neutral text; each has its own tinted
+ground, two-color `light` (`ThemeLight`), `emblem` and `reward` effect. Retired ids
 resolve to Ember through `resolveTheme`.
 
 ## Shared pieces

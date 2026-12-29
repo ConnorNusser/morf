@@ -1,7 +1,9 @@
+import LevelRing from "@/components/gamification/LevelRing";
 import { Text, useInk } from "@/components/Themed";
-import StatusLevelChip from "@/components/ui/StatusLevelChip";
 import UserAvatar from "@/components/ui/UserAvatar";
 import { useTheme } from "@/contexts/ThemeContext";
+import { LevelProgress } from "@/lib/gamification/levelCurve";
+import { statusAccent } from "@/lib/ui/status";
 import { radius, space, tint, track } from "@/lib/ui/tokens";
 import { Ionicons } from "@expo/vector-icons";
 import React, { useState } from "react";
@@ -23,8 +25,8 @@ interface DashboardHeaderProps {
   onProfilePress?: () => void;
   profileImageUrl?: string;
   profileUsername?: string;
-  /** Account level chip, left of the avatar. */
-  level?: number;
+  /** Account level badge on the right: your level inside its progress ring. */
+  level?: LevelProgress | null;
   onLevelPress?: () => void;
 }
 
@@ -73,8 +75,8 @@ export default function DashboardHeader({
         <View style={styles.flex} />
 
         {level ? (
-          <TouchableOpacity onPress={onLevelPress} disabled={!onLevelPress} activeOpacity={0.7} hitSlop={8} accessibilityRole="button">
-            <StatusLevelChip level={level} size="md" />
+          <TouchableOpacity onPress={onLevelPress} disabled={!onLevelPress} activeOpacity={0.7} hitSlop={8} accessibilityRole="button" accessibilityLabel={`Level ${level.level}`}>
+            <LevelRing level={level.level} progress={level.progress} size={40} stroke={4} color={statusAccent(currentTheme)} />
           </TouchableOpacity>
         ) : null}
         {onProfilePress && (

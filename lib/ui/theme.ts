@@ -12,20 +12,14 @@ export interface ThemeFonts {
   bold: string;
 }
 
-/** Where the theme's light falls (components/ui/ScreenBackground). */
-export type Backdrop = "flat" | "horizon" | "overhead" | "corner" | "crossed";
-type Point = { x: number; y: number };
-/** Gradient directions per backdrop. Shape, not just hue, sets themes apart. */
-export const BACKDROP_LIGHT: Record<Backdrop, { start: Point; end: Point }[]> = {
-  flat: [],
-  horizon: [{ start: { x: 0.5, y: 1 }, end: { x: 0.5, y: 0.35 } }],
-  overhead: [{ start: { x: 0.5, y: 0 }, end: { x: 0.5, y: 0.6 } }],
-  corner: [{ start: { x: 1, y: 0 }, end: { x: 0.2, y: 0.55 } }],
-  crossed: [
-    { start: { x: 0, y: 0 }, end: { x: 0.7, y: 0.45 } },
-    { start: { x: 1, y: 1 }, end: { x: 0.3, y: 0.55 } },
-  ],
-};
+/** One soft light on the theme's ground. x and y are shares of the screen, r a share of its width. */
+export interface Glow {
+  color: string;
+  x: number;
+  y: number;
+  r: number;
+  opacity: number;
+}
 
 /** Particle motion on the workout-complete screen. */
 export type RewardEffect = "embers" | "leaves" | "rain" | "stars" | "confetti";
@@ -43,7 +37,8 @@ export interface Theme {
   };
   fonts: ThemeFonts;
   borderRadius: number;
-  backdrop: Backdrop;
+  /** Two hues lighting the ground (components/ui/ThemeLight). Placement, not just hue, sets themes apart. */
+  light: Glow[];
   /** Ionicons glyph that stands for the theme. */
   emblem: "flame" | "leaf" | "water" | "moon" | "trophy";
   reward: RewardEffect;
@@ -56,96 +51,112 @@ const fonts: ThemeFonts = {
   bold: "Raleway_700Bold",
 };
 
-// One theme per strength tier you can reach. Grounds and text stay neutral; the
-// primary is for actions. Backdrop, emblem and reward effect set themes apart.
+// One theme per strength tier you can reach. Text stays neutral and the primary is
+// for actions; each theme owns a tinted ground, a pair of lights, an emblem and a
+// reward effect.
 export const themes: Record<ActiveTheme, Theme> = {
-  // Ember: everyone starts here.
+  // Ember: everyone starts here. Coals below, smoke-red above.
   beginner: {
     name: "beginner",
     colors: {
-      background: "#0F0F11",
+      background: "#160D0C",
       text: "#F4F4F5",
       primary: "#FF8A5C",
-      secondary: "#1C1C1F",
+      secondary: "#261917",
       accent: "#FFC56B",
-      surface: "#1C1C1F",
-      border: "#2C2C31",
+      surface: "#261917",
+      border: "#3D2824",
     },
     fonts,
     borderRadius: 16,
-    backdrop: "flat",
+    light: [
+      { color: "#FF5A2B", x: 0.5, y: 1.02, r: 1.25, opacity: 0.42 },
+      { color: "#B3204D", x: 0.05, y: 0.02, r: 0.95, opacity: 0.34 },
+    ],
     emblem: "flame",
     reward: "embers",
   },
-  // Grove: C tier. Light rises from the bottom.
+  // Grove: C tier. Sun through the canopy, moss at the edge.
   intermediate: {
     name: "intermediate",
     colors: {
-      background: "#0C100E",
+      background: "#07130F",
       text: "#F4F4F5",
       primary: "#5FD394",
-      secondary: "#191D1B",
+      secondary: "#12231C",
       accent: "#2E8B57",
-      surface: "#191D1B",
-      border: "#29302C",
+      surface: "#12231C",
+      border: "#20392F",
     },
     fonts,
     borderRadius: 16,
-    backdrop: "horizon",
+    light: [
+      { color: "#1FB08A", x: 0.95, y: 0.02, r: 1.15, opacity: 0.36 },
+      { color: "#6E9B2E", x: 0, y: 0.8, r: 1, opacity: 0.28 },
+    ],
     emblem: "leaf",
     reward: "leaves",
   },
-  // Tide: B tier. Light falls from above.
+  // Tide: B tier. Surface light above, a teal current below.
   advanced: {
     name: "advanced",
     colors: {
-      background: "#0B0E14",
+      background: "#070F20",
       text: "#F4F4F5",
       primary: "#7C9CFF",
-      secondary: "#181B22",
+      secondary: "#121D36",
       accent: "#3558C0",
-      surface: "#181B22",
-      border: "#282D38",
+      surface: "#121D36",
+      border: "#223155",
     },
     fonts,
     borderRadius: 16,
-    backdrop: "overhead",
+    light: [
+      { color: "#2F6BFF", x: 0.5, y: -0.04, r: 1.3, opacity: 0.46 },
+      { color: "#12B5C9", x: 1, y: 0.88, r: 1, opacity: 0.28 },
+    ],
     emblem: "water",
     reward: "rain",
   },
-  // Nocturne: A tier. Moonlight from the corner.
+  // Nocturne: A tier. Violet night, pink on the horizon.
   elite: {
     name: "elite",
     colors: {
-      background: "#100D14",
+      background: "#110A1F",
       text: "#F4F4F5",
       primary: "#D08BFF",
-      secondary: "#1D1A22",
+      secondary: "#1F1533",
       accent: "#9932CC",
-      surface: "#1D1A22",
-      border: "#302A38",
+      surface: "#1F1533",
+      border: "#35264F",
     },
     fonts,
     borderRadius: 16,
-    backdrop: "corner",
+    light: [
+      { color: "#7A3CF0", x: 0, y: 0.05, r: 1.25, opacity: 0.46 },
+      { color: "#E0459B", x: 1, y: 0.72, r: 1.05, opacity: 0.28 },
+    ],
     emblem: "moon",
     reward: "stars",
   },
-  // Champion: S tier. True black, two spotlights.
+  // Champion: S tier. Gold spotlight on black, bronze floor.
   god: {
     name: "god",
     colors: {
-      background: "#000000",
+      background: "#0B0803",
       text: "#F4F4F5",
       primary: "#FFD54A",
-      secondary: "#141414",
+      secondary: "#1D170B",
       accent: "#FFE45C",
-      surface: "#141414",
-      border: "#2A2A2A",
+      surface: "#1D170B",
+      border: "#3A2E15",
     },
     fonts,
     borderRadius: 16,
-    backdrop: "crossed",
+    light: [
+      { color: "#FFC21A", x: 0.5, y: -0.1, r: 1.15, opacity: 0.4 },
+      { color: "#B4571B", x: 0.5, y: 1.08, r: 1.1, opacity: 0.36 },
+    ],
     emblem: "trophy",
     reward: "confetti",
   },

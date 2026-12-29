@@ -2,6 +2,7 @@ import DashboardHeader from "@/components/DashboardHeader";
 import { FeedView } from "@/components/feed";
 import CareerModal from "@/components/gamification/CareerModal";
 import LevelIntroModal from "@/components/gamification/LevelIntroModal";
+import LevelSheet from "@/components/gamification/LevelSheet";
 import Last14DaysGrid from "@/components/home/Last14DaysGrid";
 import LeagueBoard from "@/components/home/league/LeagueBoard";
 import LeagueCard from "@/components/home/league/LeagueCard";
@@ -45,6 +46,7 @@ export default function HomeScreen() {
   const [leagueExpandTarget, setLeagueExpandTarget] = useState<string | null>(null);
   const [showLeaderboard, setShowLeaderboard] = useState(false);
   const [showCareer, setShowCareer] = useState(false);
+  const [showLevel, setShowLevel] = useState(false);
   const [selectedUser, setSelectedUser] = useState<RemoteUser | null>(null);
   const [overallPercentile, setOverallPercentile] = useState(0);
   // The viewer's own backend user, for the feed header's profile button.
@@ -146,8 +148,8 @@ export default function HomeScreen() {
                 }
                 profileImageUrl={currentUser?.profile_picture_url}
                 profileUsername={currentUser?.username}
-                level={level?.level}
-                onLevelPress={() => setShowCareer(true)}
+                level={level}
+                onLevelPress={() => setShowLevel(true)}
               />
             </View>
             <FeedView onUserPress={setSelectedUser} refreshTrigger={0} />
@@ -164,6 +166,8 @@ export default function HomeScreen() {
             <DashboardHeader
               viewMode={viewMode}
               onViewModeChange={handleViewModeChange}
+              level={level}
+              onLevelPress={() => setShowLevel(true)}
             />
             <TodayCard />
             <WeeklyGoalCard />
@@ -193,6 +197,8 @@ export default function HomeScreen() {
         visible={showLeaderboard}
         onClose={() => setShowLeaderboard(false)}
       />
+
+      <LevelSheet visible={showLevel} onClose={() => setShowLevel(false)} level={level} />
 
       <CareerModal
         visible={showCareer}

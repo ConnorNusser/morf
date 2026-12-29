@@ -117,3 +117,47 @@ function median(xs: number[]): number {
   const m = Math.floor(s.length / 2);
   return s.length % 2 ? s[m] : (s[m - 1] + s[m]) / 2;
 }
+
+// ---- Where XP comes from ----
+export interface XpLine {
+  label: string;
+  xp: number;
+}
+
+export interface XpTip {
+  label: string;
+  reward: string;
+}
+
+const pluralize = (n: number, word: string) => `${n} ${word}${n === 1 ? '' : 's'}`;
+
+/** One session's XP, line by line. The lines always add up to `w.total`. */
+export function xpLines(w: WorkoutXp): XpLine[] {
+  const raw = w.base + w.sets + w.prs;
+  return [
+    { label: 'Finished a workout', xp: w.base },
+    { label: pluralize(w.sets / XP_RULES.perSet, 'set'), xp: w.sets },
+    { label: pluralize(w.prCount, 'personal record'), xp: w.prs },
+    { label: 'Weekly streak boost', xp: Math.round(raw * w.multiplier) - raw },
+    { label: 'Hit your weekly goal', xp: w.weeklyGoal },
+    { label: 'Strength rank up', xp: w.tierUp },
+    { label: 'Surprise bonus', xp: w.bonus },
+  ].filter(line => line.xp > 0);
+}
+
+/** The ways to earn that this session didn't use, best first. */
+export function xpTips(w: WorkoutXp | undefined): XpTip[] {
+  const tips = [
+    { used: w?.tierUp, label: 'Move up a strength rank', reward: `+${XP_RULES.tierUp}` },
+    { used: w?.weeklyGoal, label: 'Hit your weekly goal', reward: `+${XP_RULES.weeklyGoal}` },
+    { used: w?.base, label: 'Finish a workout', reward: `+${XP_RULES.workout}` },
+    { used: w?.prs, label: 'Beat a personal record', reward: `+${XP_RULES.pr}` },
+    { used: w?.sets, label: 'Log a set', reward: `+${XP_RULES.perSet}` },
+    {
+      used: w && w.multiplier > 1 ? 1 : 0,
+      label: 'Train every week',
+      reward: `up to +${Math.round((XP_RULES.streakCap - 1) * 100)}%`,
+    },
+  ];
+  return tips.filter(t => !t.used).map(({ label, reward }) => ({ label, reward }));
+}

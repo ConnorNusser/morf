@@ -3,18 +3,20 @@
 import { SettingsGroup, SettingsRow } from '@/components/profile/SettingsList';
 import { Text } from '@/components/Themed';
 import SectionLabel from '@/components/ui/SectionLabel';
+import ThemeLight from '@/components/ui/ThemeLight';
 import { useTheme } from '@/contexts/ThemeContext';
 import { useSound } from '@/hooks/useSound';
 import { getThemeDisplayName, getThemeRequirement, isThemeUnlocked } from '@/lib/storage/userProfile';
-import { ActiveTheme, BACKDROP_LIGHT, Theme, themes } from '@/lib/ui/theme';
-import { inkColor, radius, screenGutter, space, withAlpha } from '@/lib/ui/tokens';
+import { ActiveTheme, Theme, themes } from '@/lib/ui/theme';
+import { inkColor, radius, screenGutter, space } from '@/lib/ui/tokens';
 import playHapticFeedback from '@/lib/utils/haptic';
 import { Ionicons } from '@expo/vector-icons';
-import { LinearGradient } from 'expo-linear-gradient';
 import React from 'react';
 import { ScrollView, StyleSheet, Switch, TouchableOpacity, View } from 'react-native';
 
 const THEME_LIST = Object.values(themes);
+const CARD_WIDTH = 148;
+const CARD_HEIGHT = 176;
 
 interface ThemeCardProps {
   theme: Theme;
@@ -40,17 +42,7 @@ function ThemeCard({ theme, current, unlocked, lightOn, onPress }: ThemeCardProp
       // The outline is the card's own theme: it separates grounds this dark, and marks the selection.
       style={[styles.card, { backgroundColor: background, borderColor: current ? primary : border }]}
     >
-      {lightOn && theme.backdrop !== 'flat'
-        ? BACKDROP_LIGHT[theme.backdrop].map((light, i) => (
-            <LinearGradient
-              key={i}
-              pointerEvents="none"
-              colors={[withAlpha(primary, 'ghost'), primary + '00']}
-              {...light}
-              style={StyleSheet.absoluteFill}
-            />
-          ))
-        : null}
+      {lightOn ? <ThemeLight theme={theme} width={CARD_WIDTH} height={CARD_HEIGHT} /> : null}
       <View style={styles.cardTop}>
         <Ionicons name={theme.emblem} size={32} color={primary} />
         {current ? <Ionicons name="checkmark-circle" size={20} color={primary} /> : null}
@@ -113,8 +105,8 @@ const styles = StyleSheet.create({
   strip: { marginHorizontal: -screenGutter, marginBottom: space.md },
   stripContent: { paddingHorizontal: screenGutter, gap: space.md },
   card: {
-    width: 148,
-    height: 176,
+    width: CARD_WIDTH,
+    height: CARD_HEIGHT,
     padding: space.md,
     justifyContent: 'space-between',
     borderRadius: radius.card,
