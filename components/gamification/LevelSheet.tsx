@@ -57,7 +57,7 @@ export default function LevelSheet({ visible, onClose, level }: Props) {
   const lines = last ? xpLines(last) : [];
 
   return (
-    <BottomSheet visible={visible} onClose={onClose}>
+    <BottomSheet visible={visible} onClose={onClose} maxHeightRatio={0.9}>
       <ScrollView contentContainerStyle={styles.content} showsVerticalScrollIndicator={false} bounces={false}>
         <Animated.View entering={reduced ? undefined : ZoomIn.duration(320)} style={styles.hero}>
           <Svg width={GLOW} height={GLOW} style={styles.glow} pointerEvents="none">
@@ -116,9 +116,8 @@ export default function LevelSheet({ visible, onClose, level }: Props) {
             </Animated.View>
           ))}
         </View>
-
-        <StatusButton title="See your level journey" onPress={() => setJourneyOpen(true)} />
       </ScrollView>
+      <StatusButton title="See your level journey" onPress={() => setJourneyOpen(true)} style={styles.button} />
 
       {/* Inside the sheet: iOS can't present a second modal beside an open one. */}
       <LevelJourneySheet visible={journeyOpen} onClose={() => setJourneyOpen(false)} level={level} />
@@ -128,6 +127,7 @@ export default function LevelSheet({ visible, onClose, level }: Props) {
 
 const styles = StyleSheet.create({
   content: { paddingHorizontal: screenGutter, paddingTop: (GLOW - RING) / 2, gap: space.xl },
+  button: { marginHorizontal: screenGutter, marginTop: space.lg },
   hero: { alignItems: "center", gap: space.lg },
   // Centered on the ring; the sheet's top padding leaves it room.
   glow: { position: "absolute", top: (RING - GLOW) / 2, alignSelf: "center" },
