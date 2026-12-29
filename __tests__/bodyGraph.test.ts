@@ -2,8 +2,10 @@ import { ALL_BODY_REGIONS, BODY_REGIONS, regionsForExercise } from '@/lib/data/b
 import { EXERCISE_REGIONS } from '@/lib/data/exerciseRegions';
 import { calculateStrengthPercentile, getStrengthTier, MALE_STANDARDS } from '@/lib/data/strengthStandards';
 import {
+  closestRankUps,
   computeBodyGraph,
   findLaggingRegion,
+  rankUpsSince,
   regionPercentile,
   RegionState,
   trainingLevel,
@@ -182,5 +184,22 @@ describe('trainingLevel + findLaggingRegion', () => {
   it('returns null when nothing trails enough or the user is unranked', () => {
     expect(findLaggingRegion([region('biceps', 56)], 65)).toBeNull();
     expect(findLaggingRegion([region('hamstrings', 10)], 0)).toBeNull();
+  });
+});
+
+describe('rank movement', () => {
+  const graph = (weight: number) =>
+    computeBodyGraph([workout('a', 1, [{ id: 'bench-press-barbell', weight, reps: 5 }, { id: 'romanian-deadlift-barbell', weight: 225, reps: 5 }])], profile, NOW);
+
+  it('lists muscles that moved up, not unchanged or first-time ones', () => {
+    expect(rankUpsSince(graph(135), graph(225)).map(u => u.region)).toEqual(['chest']);
+    expect(rankUpsSince(graph(225), graph(135))).toEqual([]);
+    expect(rankUpsSince(computeBodyGraph([], profile, NOW), graph(225))).toEqual([]);
+  });
+
+  it('suggests each lift once', () => {
+    const lifts = closestRankUps(graph(185), 3).map(r => r.next.exerciseId);
+    expect(lifts.length).toBeGreaterThan(1);
+    expect(new Set(lifts).size).toBe(lifts.length);
   });
 });

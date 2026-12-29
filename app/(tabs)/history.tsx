@@ -35,7 +35,7 @@ import {
   space,
 } from "@/lib/ui/tokens";
 import { type as typeScale } from "@/lib/ui/typography";
-import { calculateOverallPercentile } from "@/lib/utils/utils";
+import { calculateOverallPercentile, DAY_MS } from "@/lib/utils/utils";
 import {
   convertWeight,
   ExerciseWithMax,
@@ -252,17 +252,18 @@ export default function HistoryScreen() {
     [bodyweightLbs, gender, userProfile?.age],
   );
 
-  const regions = useMemo(
-    () =>
-      grading
-        ? computeBodyGraph(workouts, {
-            bodyWeightLbs: grading.bodyweightLbs,
-            gender: grading.gender,
-            age: grading.age,
-          })
-        : [],
-    [workouts, grading],
-  );
+  // Muscle ranks now, and as they stood 30 days ago.
+  const [regions, previousRegions] = useMemo(() => {
+    if (!grading) return [[], []];
+    const profile = {
+      bodyWeightLbs: grading.bodyweightLbs,
+      gender: grading.gender,
+      age: grading.age,
+    };
+    const monthAgo = new Date(Date.now() - 30 * DAY_MS);
+    const earlier = workouts.filter((w) => new Date(w.createdAt) < monthAgo);
+    return [computeBodyGraph(workouts, profile), computeBodyGraph(earlier, profile, monthAgo)];
+  }, [workouts, grading]);
 
   const liftsWithData = useMemo(() => {
     const query = exerciseSearch.trim().toLowerCase();
@@ -332,7 +333,7 @@ export default function HistoryScreen() {
               <React.Fragment key={replayKey}>
                 <OverallStatsCard stats={overallStats} animateFrom={replayFrom} />
                 <Card title="Muscle ranks">
-                  <MuscleMap regions={regions} unit={weightUnit} />
+                  <MuscleMap regions={regions} previous={previousRegions} unit={weightUnit} />
                 </Card>
                 <TotalClubCard workouts={workouts} />
                 {userProgress.length > 0 && (

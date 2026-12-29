@@ -2,13 +2,14 @@
 // are trained but unranked get a neutral wash by volume; the rest stay dim.
 // Artwork lives in bodyGraphPaths.ts, fill rules in lib/gamification/bodyGraphDisplay.ts.
 import { Text, useInk } from '@/components/Themed';
+import { useTheme } from '@/contexts/ThemeContext';
 import { useUser } from '@/contexts/UserContext';
 import { BodyRegion, regionMeta } from '@/lib/data/bodyRegions';
 import { getBaseTier, RADAR_TIER_THRESHOLDS, StrengthTierBase, standardsSex, TIER_COLORS, tierFloorPercentile } from '@/lib/data/strengthStandards';
 import { RegionState } from '@/lib/gamification/bodyGraph';
-import { regionFill } from '@/lib/gamification/bodyGraphDisplay';
+import { regionFill, SETS_TARGET } from '@/lib/gamification/bodyGraphDisplay';
 import { tierFoil } from '@/lib/ui/tierFoil';
-import { mixHex, radius, space } from '@/lib/ui/tokens';
+import { mixHex, space } from '@/lib/ui/tokens';
 import React, { useEffect, useId, useMemo } from 'react';
 import { StyleSheet, View } from 'react-native';
 import Animated, {
@@ -39,10 +40,13 @@ interface Props {
   highlight?: BodyRegion[];
   /** Small and non-interactive; shows only the views that contain a highlighted region. */
   compact?: boolean;
+  /** 'rank' colors by strength tier; 'training' fills with weekly sets toward the target. */
+  mode?: 'rank' | 'training';
 }
 
-export default function BodyGraph({ regions, onRegionPress, highlight, compact = false }: Props) {
+export default function BodyGraph({ regions, onRegionPress, highlight, compact = false, mode = 'rank' }: Props) {
   const ink = useInk();
+  const { currentTheme } = useTheme();
   const { userProfile } = useUser();
   const sex = standardsSex(userProfile?.gender ?? 'male');
   const gradientId = `tier${useId().replace(/[^a-zA-Z0-9]/g, '')}`;
@@ -99,7 +103,16 @@ export default function BodyGraph({ regions, onRegionPress, highlight, compact =
                   opacity={dimmed ? DIMMED_OPACITY : 1}
                   onPress={interactive && state ? () => onRegionPress?.(state) : undefined}
                 >
-                  {fill.kind === 'tier' ? (
+                  {mode === 'training' ? (
+                    <>
+                      <Shapes paths={paths} fill={ink.ghost} />
+                      {state && state.setsPerWeek > 0 ? (
+                        <G opacity={0.25 + 0.75 * Math.min(1, state.setsPerWeek / SETS_TARGET.min)}>
+                          <Shapes paths={paths} fill={currentTheme.colors.primary} />
+                        </G>
+                      ) : null}
+                    </>
+                  ) : fill.kind === 'tier' ? (
                     <Shapes paths={paths} fill={`url(#${gradientId}${getBaseTier(fill.tier)})`} />
                   ) : (
                     <>
@@ -129,20 +142,6 @@ export default function BodyGraph({ regions, onRegionPress, highlight, compact =
   return (
     <View>
       <View style={styles.figures}>{views.map(renderFigure)}</View>
-      {!compact && (
-        <View style={styles.legend}>
-          {BASES.map(base => (
-            <View key={base} style={styles.legendItem}>
-              <View style={[styles.swatch, { backgroundColor: tierLight(base) }]} />
-              <Text variant="meta" tone="secondary">{base}</Text>
-            </View>
-          ))}
-          <View style={styles.legendItem}>
-            <View style={[styles.swatch, { backgroundColor: ink.ghost }]} />
-            <Text variant="meta" tone="secondary">Unranked</Text>
-          </View>
-        </View>
-      )}
     </View>
   );
 }
@@ -165,14 +164,9 @@ function FreshPulse({ paths, pulse, color }: { paths: string[]; pulse: SharedVal
   );
 }
 
-const SWATCH = 10;
-
 const styles = StyleSheet.create({
   figures: { flexDirection: 'row', justifyContent: 'center', gap: space.sm },
   figure: { flex: 1 },
   fill: { flex: 1 },
   viewLabel: { marginTop: space.xs, textAlign: 'center' },
-  legend: { flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'space-between', rowGap: space.sm, marginTop: space.md },
-  legendItem: { flexDirection: 'row', alignItems: 'center', gap: space.xs },
-  swatch: { width: SWATCH, height: SWATCH, borderRadius: radius.pill },
 });

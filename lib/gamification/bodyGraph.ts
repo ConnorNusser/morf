@@ -203,6 +203,31 @@ function tierRank(tier: StrengthTier): number {
   return TIER_THRESHOLDS.findIndex(t => t.label === tier);
 }
 
+export interface RankUp {
+  region: BodyRegion;
+  from: StrengthTier;
+}
+
+/** Muscles that rank higher now than in `before`. First-time ranks don't count. */
+export function rankUpsSince(before: RegionState[], now: RegionState[]): RankUp[] {
+  const old = new Map(before.map(r => [r.region, r.tier]));
+  return now.flatMap(r => {
+    const from = old.get(r.region);
+    return from && r.tier && tierRank(r.tier) > tierRank(from) ? [{ region: r.region, from }] : [];
+  });
+}
+
+/** The muscles nearest their next rank, one per lift so the advice doesn't repeat. */
+export function closestRankUps(regions: RegionState[], count: number): (RegionState & { next: NextTierTarget })[] {
+  const gap = (r: RegionState) => (TIER_THRESHOLDS.find(t => t.label === r.next?.tier)?.threshold ?? 0) - (r.percentile ?? 0);
+  const seen = new Set<string>();
+  return regions
+    .filter((r): r is RegionState & { next: NextTierTarget } => r.next !== null)
+    .sort((a, b) => gap(a) - gap(b))
+    .filter(r => !seen.has(r.next.exerciseId) && seen.add(r.next.exerciseId))
+    .slice(0, count);
+}
+
 // Sub-tier ranks a region must trail the overall tier by to count as lagging.
 export const LAGGING_GAP = 2;
 
