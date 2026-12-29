@@ -3,7 +3,7 @@
 // node jest environment covers it.
 import { Friend } from '@/types';
 import { gapToAhead, rankByValue } from '@/lib/gamification/leaderboardInsights';
-import { weekStart } from '@/lib/utils/utils';
+import { DAY_MS, weekStart } from '@/lib/utils/utils';
 import {
   LeagueMemberAggregates,
   LeagueStanding,
@@ -18,6 +18,11 @@ export function weekBounds(now: Date = new Date()): { start: Date; end: Date } {
   const end = new Date(start);
   end.setDate(end.getDate() + 7);
   return { start, end };
+}
+
+/** Whole days until the league resets, counting today. */
+export function daysLeftInWeek(now: Date = new Date()): number {
+  return Math.max(1, Math.ceil((weekBounds(now).end.getTime() - now.getTime()) / DAY_MS));
 }
 
 /** What a single PR pays: the PR'd lift's week-best e1RM × the multiplier. */

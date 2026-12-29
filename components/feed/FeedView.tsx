@@ -1,25 +1,23 @@
 import SkeletonCard from '@/components/SkeletonCard';
-import { Text, View } from '@/components/Themed';
+import EmptyState from '@/components/ui/EmptyState';
 import { useTabBar } from '@/contexts/TabBarContext';
 import { useTheme } from '@/contexts/ThemeContext';
 import { useVideoControl } from '@/contexts/VideoPlayerContext';
 import playHapticFeedback from '@/lib/utils/haptic';
-import { feedService, FeedPost, toggleLikeFor } from '@/lib/services/feedService';
+import { feedService, FeedPost, FeedWorkout, toggleLikeFor } from '@/lib/services/feedService';
 import { notificationService } from '@/lib/services/notificationService';
 import { userService } from '@/lib/services/userService';
-import { userSyncService, UserStrengthSummary } from '@/lib/services/userSyncService';
-import { SyncedLevel } from '@/lib/gamification/levelSocial';
-import { loadLocalLevel } from '@/lib/gamification/localLevel';
+import { userSyncService } from '@/lib/services/userSyncService';
 import { RemoteUser, WeightUnit } from '@/types';
 import { Ionicons } from '@expo/vector-icons';
-import { useFocusEffect, useIsFocused } from '@react-navigation/native';
+import { useFocusEffect } from '@react-navigation/native';
 import React, { useCallback, useEffect, useRef, useState } from 'react';
-import StatusTag from '@/components/ui/StatusTag';
 import { readableInkOn } from '@/lib/ui/contrast';
 import { statusAccent } from '@/lib/ui/status';
-import { ActivityIndicator, FlatList, RefreshControl, StyleSheet, TouchableOpacity, ViewToken } from 'react-native';
+import { radius, screenGutter, scrollBottom, space } from '@/lib/ui/tokens';
+import { ActivityIndicator, FlatList, RefreshControl, StyleSheet, TouchableOpacity, View, ViewToken } from 'react-native';
 import CreatePostModal from './CreatePostModal';
-import FeedCard, { FeedWorkout } from './FeedCard';
+import FeedCard from './FeedCard';
 import FeedPostCard from './FeedPostCard';
 import CommentsModal from './CommentsModal';
 import WorkoutThreadModal from './WorkoutThreadModal';
@@ -55,48 +53,13 @@ export default function FeedView({ onUserPress, refreshTrigger }: FeedViewProps)
   const [visibleItems, setVisibleItems] = useState<Set<string>>(new Set());
   const [weightUnit, setWeightUnit] = useState<WeightUnit>('lbs');
   const [currentUsername, setCurrentUsername] = useState<string>('');
-  const [tierByUser, setTierByUser] = useState<Record<string, UserStrengthSummary>>({});
-  const [levelByUser, setLevelByUser] = useState<Record<string, SyncedLevel>>({});
-  // Your own posts use the local level (fresher than the last sync).
-  const [ownLevel, setOwnLevel] = useState<number | null>(null);
-  // Rows with any pixel on screen: only these animate their rank avatar ring
-  // (rendered-but-offscreen rows in the FlatList window hold a static ring).
-  const [onScreenItems, setOnScreenItems] = useState<Set<string>>(new Set());
-  const isFocused = useIsFocused();
 
-  // Overall tiers live in Supabase (user_percentiles), not the feed payload —
-  // batch-fetch them per author BEFORE the cards render (awaited inside
-  // loadFeed/loadMore, behind the skeleton), so usernames appear already
-  // tier-colored instead of flashing the plain text color first.
-  const fetchTiersFor = useCallback(async (items: FeedItem[]) => {
-    const ids = Array.from(new Set(items.map(item => item.data.user_id).filter(Boolean)));
-    if (ids.length === 0) return;
-    // Levels ride the same batch (users.user_data, same session cache shape).
-    const [tiers, levels] = await Promise.all([
-      userSyncService.getUserStrengthLevels(ids),
-      userSyncService.getUserLevels(ids),
-    ]);
-    if (Object.keys(tiers).length > 0) {
-      setTierByUser(prev => ({ ...prev, ...tiers }));
-    }
-    if (Object.keys(levels).length > 0) {
-      setLevelByUser(prev => ({ ...prev, ...levels }));
-    }
-  }, []);
-
-  // Two viewability passes: 80% visible drives video autoplay; any pixel
-  // visible drives avatar-ring animation. Must be referentially stable.
+  // 80% visible drives video autoplay. Must be referentially stable.
   const viewabilityConfigCallbackPairs = useRef([
     {
       viewabilityConfig: { itemVisiblePercentThreshold: 80 },
       onViewableItemsChanged: ({ viewableItems }: { viewableItems: ViewToken[] }) => {
         setVisibleItems(new Set(viewableItems.map(item => `${item.item.type}-${item.item.data.id}`)));
-      },
-    },
-    {
-      viewabilityConfig: { itemVisiblePercentThreshold: 0 },
-      onViewableItemsChanged: ({ viewableItems }: { viewableItems: ViewToken[] }) => {
-        setOnScreenItems(new Set(viewableItems.map(item => `${item.item.type}-${item.item.data.id}`)));
       },
     },
   ]).current;
@@ -112,7 +75,6 @@ export default function FeedView({ onUserPress, refreshTrigger }: FeedViewProps)
     }, [setTabBarBackgroundVisible, pauseVideos])
   );
 
-
   const loadFeed = useCallback(async (refresh = false) => {
     if (refresh) {
       setIsRefreshing(true);
@@ -121,12 +83,11 @@ export default function FeedView({ onUserPress, refreshTrigger }: FeedViewProps)
     }
 
     try {
-      const [workouts, posts, user, profile, local] = await Promise.all([
+      const [workouts, posts, user, profile] = await Promise.all([
         feedService.getGlobalWorkoutFeed(PAGE_SIZE, 0),
         feedService.getPosts(PAGE_SIZE, 0),
         userSyncService.getCurrentUser(),
         userService.getUserProfileOrDefault(),
-        loadLocalLevel().catch(() => null),
       ]);
 
       const combined: FeedItem[] = [
@@ -134,13 +95,8 @@ export default function FeedView({ onUserPress, refreshTrigger }: FeedViewProps)
         ...posts.map(p => ({ type: 'post' as const, data: p })),
       ].sort(byNewest);
 
-      // Resolve tier colors while the skeleton is still up (cached per session,
-      // so refreshes only hit the network for unseen authors).
-      await fetchTiersFor(combined);
-
       setFeedItems(combined);
       setCurrentUserId(user?.id || null);
-      setOwnLevel(local?.level ?? null);
       setCurrentUsername(user?.username || '');
       setWeightUnit(profile.weightUnitPreference || 'lbs');
       setHasMore(workouts.length >= PAGE_SIZE || posts.length >= PAGE_SIZE);
@@ -150,7 +106,7 @@ export default function FeedView({ onUserPress, refreshTrigger }: FeedViewProps)
       setIsLoading(false);
       setIsRefreshing(false);
     }
-  }, [fetchTiersFor]);
+  }, []);
 
   const loadMore = useCallback(async () => {
     if (isLoadingMore || !hasMore) return;
@@ -175,10 +131,6 @@ export default function FeedView({ onUserPress, refreshTrigger }: FeedViewProps)
           ...morePosts.map(p => ({ type: 'post' as const, data: p })),
         ].sort(byNewest);
 
-        // Same as loadFeed: tiers first (behind the footer spinner) so newly
-        // appended cards don't flicker into their colors.
-        await fetchTiersFor(newItems);
-
         setFeedItems(prev => [...prev, ...newItems]);
       }
     } catch (error) {
@@ -186,7 +138,7 @@ export default function FeedView({ onUserPress, refreshTrigger }: FeedViewProps)
     } finally {
       setIsLoadingMore(false);
     }
-  }, [feedItems, hasMore, isLoadingMore, fetchTiersFor]);
+  }, [feedItems, hasMore, isLoadingMore]);
 
   useEffect(() => {
     loadFeed();
@@ -327,15 +279,9 @@ export default function FeedView({ onUserPress, refreshTrigger }: FeedViewProps)
 
   const keyExtractor = useCallback((item: FeedItem) => `${item.type}-${item.data.id}`, []);
 
-  const levelFor = useCallback(
-    (userId: string) => (userId === currentUserId && ownLevel != null ? ownLevel : levelByUser[userId]?.level),
-    [currentUserId, ownLevel, levelByUser],
-  );
-
   const renderItem = useCallback(({ item }: { item: FeedItem }) => {
     const itemKey = `${item.type}-${item.data.id}`;
     const isVisible = visibleItems.has(itemKey);
-    const avatarAnimated = isFocused && onScreenItems.has(itemKey);
 
     if (item.type === 'workout') {
       const workout = item.data;
@@ -348,9 +294,6 @@ export default function FeedView({ onUserPress, refreshTrigger }: FeedViewProps)
           onComment={onWorkoutPress}
           currentUserId={currentUserId}
           weightUnit={weightUnit}
-          overallStrength={tierByUser[workout.user_id]}
-          authorLevel={levelFor(workout.user_id)}
-          avatarAnimated={avatarAnimated}
         />
       );
     } else {
@@ -363,13 +306,10 @@ export default function FeedView({ onUserPress, refreshTrigger }: FeedViewProps)
           onComment={onPostComment}
           currentUserId={currentUserId}
           isVisible={isVisible}
-          overallStrength={tierByUser[post.user_id]}
-          authorLevel={levelFor(post.user_id)}
-          avatarAnimated={avatarAnimated}
         />
       );
     }
-  }, [visibleItems, onScreenItems, isFocused, currentUserId, weightUnit, tierByUser, levelFor, onWorkoutPress, onWorkoutUserPress, onWorkoutLike, onPostUserPress, onPostLikePress, onPostComment]);
+  }, [visibleItems, currentUserId, weightUnit, onWorkoutPress, onWorkoutUserPress, onWorkoutLike, onPostUserPress, onPostLikePress, onPostComment]);
 
   const renderFooter = () => {
     if (!isLoadingMore) return null;
@@ -380,19 +320,9 @@ export default function FeedView({ onUserPress, refreshTrigger }: FeedViewProps)
     );
   };
 
-  const renderEmpty = () => (
-    <View style={styles.emptyFeed}>
-      <Ionicons name="barbell-outline" size={48} color={statusAccent(currentTheme)} />
-      <Text variant="title" weight="bold" tone="primary" style={styles.emptyFeedTitle}>
-        No posts yet
-      </Text>
-      <StatusTag tag="Quest">Be the first to share something.</StatusTag>
-    </View>
-  );
-
   if (isLoading) {
     return (
-      <View style={{ paddingHorizontal: 20 }}>
+      <View style={styles.skeletons}>
         <SkeletonCard variant="feed" />
         <SkeletonCard variant="feed" />
         <SkeletonCard variant="feed" />
@@ -408,7 +338,7 @@ export default function FeedView({ onUserPress, refreshTrigger }: FeedViewProps)
         keyExtractor={keyExtractor}
         extraData={visibleItems}
         contentContainerStyle={styles.listContent}
-        ListEmptyComponent={renderEmpty}
+        ListEmptyComponent={<EmptyState icon="barbell-outline" title="No posts yet" />}
         ListFooterComponent={renderFooter}
         onEndReached={loadMore}
         onEndReachedThreshold={0.3}
@@ -423,16 +353,15 @@ export default function FeedView({ onUserPress, refreshTrigger }: FeedViewProps)
         showsVerticalScrollIndicator={false}
       />
 
-      <View style={styles.fabContainer}>
-        <TouchableOpacity
-          style={[styles.fab, { backgroundColor: statusAccent(currentTheme), shadowColor: statusAccent(currentTheme) }]}
-          onPress={handleCreatePost}
-          activeOpacity={0.8}
-          accessibilityLabel="Create post"
-        >
-          <Ionicons name="add" size={28} color={readableInkOn(statusAccent(currentTheme))} />
-        </TouchableOpacity>
-      </View>
+      <TouchableOpacity
+        style={[styles.fab, { backgroundColor: statusAccent(currentTheme) }]}
+        onPress={handleCreatePost}
+        activeOpacity={0.8}
+        accessibilityRole="button"
+        accessibilityLabel="Create post"
+      >
+        <Ionicons name="add" size={28} color={readableInkOn(statusAccent(currentTheme))} />
+      </TouchableOpacity>
 
       <WorkoutThreadModal
         visible={selectedWorkout !== null}
@@ -465,42 +394,17 @@ export default function FeedView({ onUserPress, refreshTrigger }: FeedViewProps)
 }
 
 const styles = StyleSheet.create({
-  listContent: {
-    flexGrow: 1,
-    paddingHorizontal: 20,
-    paddingBottom: 100,
-  },
-  emptyFeed: {
-    alignItems: 'center',
-    paddingVertical: 60,
-    gap: 12,
-  },
-  emptyFeedTitle: {
-    marginTop: 8,
-  },
-  emptyFeedText: {
-    fontSize: 14,
-    textAlign: 'center',
-    paddingHorizontal: 40,
-  },
-  loadingMore: {
-    paddingVertical: 20,
-    alignItems: 'center',
-  },
-  fabContainer: {
-    position: 'absolute',
-    right: 20,
-    bottom: 100,
-  },
+  skeletons: { paddingHorizontal: screenGutter },
+  listContent: { flexGrow: 1, paddingHorizontal: screenGutter, paddingBottom: scrollBottom },
+  loadingMore: { paddingVertical: space.xl, alignItems: 'center' },
   fab: {
-    width: 52,
-    height: 52,
-    borderRadius: 6,
+    position: 'absolute',
+    right: screenGutter,
+    bottom: 100,
+    width: 56,
+    height: 56,
+    borderRadius: radius.pill,
     justifyContent: 'center',
     alignItems: 'center',
-    shadowOffset: { width: 0, height: 0 },
-    shadowOpacity: 0.3,
-    shadowRadius: 10,
-    elevation: 8,
   },
 });

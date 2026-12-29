@@ -1,34 +1,28 @@
-import Button from '@/components/Button';
+// Your profile picture, username, friends and social links.
 import { useAlert } from '@/components/CustomAlert';
 import IconButton from '@/components/IconButton';
+import TextField from '@/components/profile/TextField';
 import SkeletonCard from '@/components/SkeletonCard';
-import { Text, View, useInk } from '@/components/Themed';
+import { Text, useInk } from '@/components/Themed';
+import ScreenModal from '@/components/ui/ScreenModal';
+import SectionLabel from '@/components/ui/SectionLabel';
+import StatusButton from '@/components/ui/StatusButton';
 import UserAvatar from '@/components/ui/UserAvatar';
-import { useTheme } from '@/contexts/ThemeContext';
 import { analyticsService } from '@/lib/services/analytics';
-import { layout } from '@/lib/ui/styles';
-import { danger, radius, screenGutter, space, tint } from '@/lib/ui/tokens';
 import { supabase } from '@/lib/services/supabase';
 import { userSyncService } from '@/lib/services/userSyncService';
+import { surface } from '@/lib/ui/status';
+import { layout } from '@/lib/ui/styles';
+import { danger, radius, screenGutter, space, trend } from '@/lib/ui/tokens';
 import { Friend, RemoteUser } from '@/types';
 import { Ionicons } from '@expo/vector-icons';
 import { File } from 'expo-file-system/next';
 import * as ImagePicker from 'expo-image-picker';
 import React, { useCallback, useEffect, useState } from 'react';
-import {
-  ActivityIndicator,
-  FlatList,
-  Image,
-  KeyboardAvoidingView,
-  Linking,
-  Modal,
-  Platform,
-  SafeAreaView,
-  StyleSheet,
-  TextInput,
-  TouchableOpacity,
-} from 'react-native';
+import { ActivityIndicator, KeyboardAvoidingView, Platform, ScrollView, StyleSheet, TouchableOpacity, View } from 'react-native';
 import UserProfileModal from './UserProfileModal';
+
+const AVATAR = 96;
 
 interface SocialModalProps {
   visible: boolean;
@@ -36,7 +30,6 @@ interface SocialModalProps {
 }
 
 export default function SocialModal({ visible, onClose }: SocialModalProps) {
-  const { currentTheme } = useTheme();
   const { showAlert } = useAlert();
   const ink = useInk();
 
@@ -114,7 +107,7 @@ export default function SocialModal({ visible, onClose }: SocialModalProps) {
       const { status } = await ImagePicker.requestMediaLibraryPermissionsAsync();
       if (status !== 'granted') {
         showAlert({
-          title: 'Permission Required',
+          title: 'Photo access needed',
           message: 'Please allow access to your photo library to upload a profile picture.',
           type: 'warning',
         });
@@ -137,7 +130,7 @@ export default function SocialModal({ visible, onClose }: SocialModalProps) {
 
       const user = await userSyncService.getCurrentUser();
       if (!user || !supabase) {
-        showAlert({ title: 'Error', message: 'Could not get user information', type: 'error' });
+        showAlert({ title: 'Could not load your profile', message: 'Please try again.', type: 'error' });
         setIsUploadingPicture(false);
         return;
       }
@@ -163,7 +156,7 @@ export default function SocialModal({ visible, onClose }: SocialModalProps) {
 
       if (uploadError) {
         console.error('Upload error:', uploadError);
-        showAlert({ title: 'Upload Failed', message: 'Could not upload profile picture. Please try again.', type: 'error' });
+        showAlert({ title: 'Could not upload picture', message: 'Please try again.', type: 'error' });
         setIsUploadingPicture(false);
         return;
       }
@@ -180,10 +173,10 @@ export default function SocialModal({ visible, onClose }: SocialModalProps) {
         .eq('id', user.id);
 
       setProfilePictureUrl(publicUrl);
-      showAlert({ title: 'Success', message: 'Profile picture updated!', type: 'success' });
+      showAlert({ title: 'Picture updated', type: 'success' });
     } catch (error) {
       console.error('Error uploading profile picture:', error);
-      showAlert({ title: 'Error', message: 'Failed to upload profile picture', type: 'error' });
+      showAlert({ title: 'Could not upload picture', message: 'Please try again.', type: 'error' });
     } finally {
       setIsUploadingPicture(false);
     }
@@ -264,7 +257,7 @@ export default function SocialModal({ visible, onClose }: SocialModalProps) {
     }
     const validationError = await userSyncService.validateUsername(trimmedUsername);
     if (validationError) {
-      showAlert({ title: 'Invalid Username', message: validationError, type: 'warning' });
+      showAlert({ title: 'Choose another username', message: validationError, type: 'warning' });
       return;
     }
     setIsSavingUsername(true);
@@ -276,11 +269,11 @@ export default function SocialModal({ visible, onClose }: SocialModalProps) {
         setIsEditingUsername(false);
         setUsernameError(null);
       } else {
-        showAlert({ title: 'Error', message: 'Failed to sync username.', type: 'error' });
+        showAlert({ title: 'Could not save username', message: 'Please try again.', type: 'error' });
       }
     } catch (error) {
       console.error('Error saving username:', error);
-      showAlert({ title: 'Error', message: 'Failed to save username.', type: 'error' });
+      showAlert({ title: 'Could not save username', message: 'Please try again.', type: 'error' });
     } finally {
       setIsSavingUsername(false);
     }
@@ -291,7 +284,7 @@ export default function SocialModal({ visible, onClose }: SocialModalProps) {
     try {
       const user = await userSyncService.getCurrentUser();
       if (!user || !supabase) {
-        showAlert({ title: 'Error', message: 'Could not save social links', type: 'error' });
+        showAlert({ title: 'Could not save links', message: 'Please try again.', type: 'error' });
         return;
       }
 
@@ -315,10 +308,10 @@ export default function SocialModal({ visible, onClose }: SocialModalProps) {
         .update({ user_data: updatedData })
         .eq('id', user.id);
 
-      showAlert({ title: 'Success', message: 'Social links updated!', type: 'success' });
+      showAlert({ title: 'Links saved', type: 'success' });
     } catch (error) {
       console.error('Error saving social links:', error);
-      showAlert({ title: 'Error', message: 'Failed to save social links', type: 'error' });
+      showAlert({ title: 'Could not save links', message: 'Please try again.', type: 'error' });
     } finally {
       setIsSavingSocials(false);
     }
@@ -337,11 +330,11 @@ export default function SocialModal({ visible, onClose }: SocialModalProps) {
         setSearchResults(prev => prev.filter(u => u.id !== user.id));
         setSearchQuery('');
       } else {
-        showAlert({ title: 'Error', message: 'Failed to add friend.', type: 'error' });
+        showAlert({ title: 'Could not add friend', message: 'Please try again.', type: 'error' });
       }
     } catch (error) {
       console.error('Error adding friend:', error);
-      showAlert({ title: 'Error', message: 'Failed to add friend.', type: 'error' });
+      showAlert({ title: 'Could not add friend', message: 'Please try again.', type: 'error' });
     } finally {
       setAddingFriendId(null);
     }
@@ -354,8 +347,8 @@ export default function SocialModal({ visible, onClose }: SocialModalProps) {
 
   const handleRemoveFriend = (friend: Friend) => {
     showAlert({
-      title: 'Remove Friend',
-      message: `Remove @${friend.user.username} from your friends?`,
+      title: 'Remove friend?',
+      message: `@${friend.user.username} will be removed from your friends.`,
       type: 'confirm',
       buttons: [
         { text: 'Cancel', style: 'cancel' },
@@ -380,595 +373,195 @@ export default function SocialModal({ visible, onClose }: SocialModalProps) {
     });
   };
 
-  const renderSearchResult = ({ item }: { item: RemoteUser }) => (
-    <View style={[styles.userRow]}>
-      <View style={styles.userInfo}>
-        <UserAvatar uri={item.profile_picture_url} username={item.username} size={36} />
-        <Text variant="body" weight="medium" tone="primary" style={styles.username}>
-          @{item.username}
-        </Text>
-      </View>
-      <TouchableOpacity
-        style={[styles.addButton, { backgroundColor: currentTheme.colors.primary }]}
-        onPress={() => handleAddFriend(item)}
-        disabled={addingFriendId === item.id}
-      >
-        {addingFriendId === item.id ? (
-          <ActivityIndicator size="small" color="#FFFFFF" />
-        ) : (
-          <Ionicons name="add" size={20} color="#FFFFFF" />
-        )}
-      </TouchableOpacity>
-    </View>
-  );
+  const cancelUsernameEdit = () => {
+    setIsEditingUsername(false);
+    setEditedUsername(username);
+    setUsernameError(null);
+    setUsernameAvailable(null);
+  };
 
-  const renderFriend = ({ item }: { item: Friend }) => (
-    <View style={[styles.userRow]}>
-      <TouchableOpacity
-        style={styles.userInfo}
-        onPress={() => handleViewUserProfile(item.user)}
-        activeOpacity={0.7}
-      >
-        <UserAvatar uri={item.user.profile_picture_url} username={item.user.username} size={36} />
-        <Text variant="body" weight="medium" tone="primary" style={styles.username}>
-          @{item.user.username}
-        </Text>
-        <Ionicons name="chevron-forward" size={16} color={ink.faint} />
+  const usernameStatus = isCheckingUsername ? (
+    <ActivityIndicator size="small" color={ink.muted} />
+  ) : usernameAvailable !== null && editedUsername.length > 0 ? (
+    <Ionicons
+      name={usernameAvailable ? 'checkmark-circle' : 'close-circle'}
+      size={20}
+      color={usernameAvailable ? trend.up : danger}
+    />
+  ) : null;
+
+  const links = [
+    { icon: 'logo-instagram', placeholder: 'Instagram username', value: instagramUsername, onChange: setInstagramUsername },
+    { icon: 'logo-tiktok', placeholder: 'TikTok username', value: tiktokUsername, onChange: setTiktokUsername },
+    { icon: 'logo-discord', placeholder: 'Discord username', value: discordUsername, onChange: setDiscordUsername },
+  ] as const;
+
+  const renderPerson = (user: RemoteUser, action: React.ReactNode) => (
+    <View key={user.id} style={[styles.person, { borderBottomColor: ink.hairline }]}>
+      <TouchableOpacity style={styles.personInfo} onPress={() => handleViewUserProfile(user)} activeOpacity={0.7}>
+        <UserAvatar uri={user.profile_picture_url} username={user.username} size={36} />
+        <Text variant="body" weight="medium" tone="primary" numberOfLines={1} style={layout.flex1}>@{user.username}</Text>
       </TouchableOpacity>
-      <TouchableOpacity
-        style={[styles.removeButton, { backgroundColor: tint(danger) }]}
-        onPress={() => handleRemoveFriend(item)}
-        disabled={removingFriendId === item.user.id}
-      >
-        {removingFriendId === item.user.id ? (
-          <ActivityIndicator size="small" color={danger} />
-        ) : (
-          <Ionicons name="close" size={18} color={danger} />
-        )}
-      </TouchableOpacity>
+      {action}
     </View>
   );
 
   return (
-    <Modal visible={visible} animationType="slide" presentationStyle="fullScreen">
-      <SafeAreaView style={[layout.flex1, { backgroundColor: currentTheme.colors.background }]}>
-        <KeyboardAvoidingView
-          style={layout.flex1}
-          behavior={Platform.OS === 'ios' ? 'padding' : undefined}
-        >
-          <View style={[styles.header, { borderBottomColor: currentTheme.colors.border }]}>
-            <View style={styles.headerSpacer} />
-            <Text variant="emphasis" weight="semiBold" tone="primary" style={styles.headerTitle}>
-              Social
-            </Text>
-            <IconButton icon="close" onPress={onClose} />
-          </View>
-
-          <FlatList
-            data={[]}
-            renderItem={null}
-            ListHeaderComponent={
-              <View style={styles.content}>
-                <View style={styles.section}>
-                  <Text variant="body" weight="semiBold" tone="primary" style={styles.sectionTitle}>
-                    Profile Picture
-                  </Text>
-                  <View style={styles.profilePictureContainer}>
-                    <TouchableOpacity
-                      style={[styles.profilePictureButton, { backgroundColor: currentTheme.colors.surface }]}
-                      onPress={handlePickProfilePicture}
-                      disabled={isUploadingPicture}
-                      activeOpacity={0.7}
-                    >
-                      {isUploadingPicture ? (
-                        <ActivityIndicator size="small" color={currentTheme.colors.primary} />
-                      ) : profilePictureUrl ? (
-                        <Image
-                          source={{ uri: profilePictureUrl }}
-                          style={styles.profilePictureImage}
-                        />
-                      ) : (
-                        <UserAvatar uri={null} username={username} size={100} />
-                      )}
-                      <View style={[styles.profilePictureEditBadge, { backgroundColor: currentTheme.colors.primary }]}>
-                        <Ionicons name="camera" size={14} color="#FFFFFF" />
-                      </View>
-                    </TouchableOpacity>
-                    <View style={styles.profilePictureTextContainer}>
-                      <Text variant="meta" tone="secondary" style={styles.profilePictureHint}>
-                        Tap to upload a profile picture
-                      </Text>
-                    </View>
-                  </View>
+    <ScreenModal visible={visible} onClose={onClose} title="Profile and friends">
+      <KeyboardAvoidingView style={layout.flex1} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
+        <ScrollView contentContainerStyle={styles.content} keyboardShouldPersistTaps="handled">
+          <View style={styles.identity}>
+            <TouchableOpacity
+              onPress={handlePickProfilePicture}
+              disabled={isUploadingPicture}
+              activeOpacity={0.7}
+              accessibilityRole="button"
+              accessibilityLabel="Change profile picture"
+              style={styles.picture}
+            >
+              {isUploadingPicture ? (
+                <View style={styles.uploading}>
+                  <ActivityIndicator color={ink.primary} />
                 </View>
+              ) : (
+                <UserAvatar uri={profilePictureUrl} username={username} size={AVATAR} />
+              )}
+              <Text variant="meta" tone="secondary">Change picture</Text>
+            </TouchableOpacity>
 
-                <View style={styles.section}>
-                  <Text variant="body" weight="semiBold" tone="primary" style={styles.sectionTitle}>
-                    Your Username
-                  </Text>
-
-                  {isEditingUsername ? (
-                    <View style={styles.section}>
-                      <View style={[styles.usernameInputContainer, { backgroundColor: currentTheme.colors.surface }]}>
-                        <Text variant="emphasis" weight="semiBold" style={styles.atSymbol}>@</Text>
-                        <TextInput
-                          style={[styles.usernameInput, { color: currentTheme.colors.text, fontWeight: '500' }]}
-                          value={editedUsername}
-                          onChangeText={setEditedUsername}
-                          placeholder="Enter username"
-                          placeholderTextColor={ink.muted}
-                          autoCapitalize="none"
-                          autoCorrect={false}
-                          autoFocus
-                        />
-                        {isCheckingUsername && (
-                          <ActivityIndicator size="small" color={currentTheme.colors.primary} />
-                        )}
-                        {!isCheckingUsername && usernameAvailable !== null && editedUsername.length >= 1 && (
-                          <Ionicons
-                            name={usernameAvailable ? 'checkmark-circle' : 'close-circle'}
-                            size={20}
-                            color={usernameAvailable ? '#22C55E' : danger}
-                          />
-                        )}
-                      </View>
-                      {usernameError && editedUsername !== username && (
-                        <Text variant="meta" style={styles.errorText}>
-                          {usernameError}
-                        </Text>
-                      )}
-                      <View style={styles.usernameButtons}>
-                        <TouchableOpacity
-                          style={[styles.cancelButton, { borderColor: currentTheme.colors.border }]}
-                          onPress={() => {
-                            setIsEditingUsername(false);
-                            setEditedUsername(username);
-                            setUsernameError(null);
-                            setUsernameAvailable(null);
-                          }}
-                        >
-                          <Text variant="body" weight="medium" tone="primary" style={styles.cancelButtonText}>
-                            Cancel
-                          </Text>
-                        </TouchableOpacity>
-                        <Button
-                          title={isSavingUsername ? 'Saving...' : 'Save'}
-                          onPress={handleSaveUsername}
-                          variant="primary"
-                          size="medium"
-                          disabled={isSavingUsername || (usernameAvailable === false && editedUsername !== username)}
-                          style={layout.flex1}
-                        />
-                      </View>
-                    </View>
-                  ) : (
-                    <TouchableOpacity
-                      style={[styles.usernameDisplay, { backgroundColor: currentTheme.colors.surface }]}
-                      onPress={() => setIsEditingUsername(true)}
-                    >
-                      <Text variant="body" weight="medium" tone="primary" style={styles.usernameDisplayText}>
-                        @{username}
-                      </Text>
-                      <Ionicons name="pencil" size={18} color={ink.muted} />
-                    </TouchableOpacity>
-                  )}
-                  <Text variant="meta" tone="secondary" style={styles.helperText}>
-                    Your username is how friends can find you.
-                  </Text>
-                </View>
-
-                <View style={styles.section}>
-                  <Text variant="body" weight="semiBold" tone="primary" style={styles.sectionTitle}>
-                    Social Links
-                  </Text>
-                  <Text variant="meta" tone="secondary" style={[styles.helperText, { marginBottom: space.md }]}>
-                    Add your social media so friends can connect with you.
-                  </Text>
-
-                  <View style={[styles.socialInputContainer, { backgroundColor: currentTheme.colors.surface }]}>
-                    <View style={[styles.socialIconContainer, { backgroundColor: '#E1306C20' }]}>
-                      <Ionicons name="logo-instagram" size={20} color="#E1306C" />
-                    </View>
-                    <TextInput
-                      style={[styles.socialInput, { color: currentTheme.colors.text, fontWeight: '500' }]}
-                      value={instagramUsername}
-                      onChangeText={setInstagramUsername}
-                      placeholder="Instagram username"
-                      placeholderTextColor={ink.faint}
-                      autoCapitalize="none"
-                      autoCorrect={false}
-                    />
-                  </View>
-
-                  <View style={[styles.socialInputContainer, { backgroundColor: currentTheme.colors.surface, marginTop: space.sm }]}>
-                    <View style={[styles.socialIconContainer, { backgroundColor: '#00000015' }]}>
-                      <Ionicons name="logo-tiktok" size={20} color={currentTheme.colors.text} />
-                    </View>
-                    <TextInput
-                      style={[styles.socialInput, { color: currentTheme.colors.text, fontWeight: '500' }]}
-                      value={tiktokUsername}
-                      onChangeText={setTiktokUsername}
-                      placeholder="TikTok username"
-                      placeholderTextColor={ink.faint}
-                      autoCapitalize="none"
-                      autoCorrect={false}
-                    />
-                  </View>
-
-                  <View style={[styles.socialInputContainer, { backgroundColor: currentTheme.colors.surface, marginTop: space.sm }]}>
-                    <View style={[styles.socialIconContainer, { backgroundColor: '#5865F220' }]}>
-                      <Ionicons name="logo-discord" size={20} color="#5865F2" />
-                    </View>
-                    <TextInput
-                      style={[styles.socialInput, { color: currentTheme.colors.text, fontWeight: '500' }]}
-                      value={discordUsername}
-                      onChangeText={setDiscordUsername}
-                      placeholder="Discord username"
-                      placeholderTextColor={ink.faint}
-                      autoCapitalize="none"
-                      autoCorrect={false}
-                    />
-                  </View>
-
-                  <Button
-                    title={isSavingSocials ? 'Saving...' : 'Save Social Links'}
-                    onPress={handleSaveSocialLinks}
-                    variant="primary"
-                    size="medium"
-                    disabled={isSavingSocials}
-                    style={{ marginTop: space.md }}
+            {isEditingUsername ? (
+              <View style={styles.editor}>
+                <TextField
+                  prefix="@"
+                  value={editedUsername}
+                  onChangeText={setEditedUsername}
+                  placeholder="Username"
+                  autoFocus
+                  right={usernameStatus}
+                />
+                {usernameError && editedUsername !== username ? (
+                  <Text variant="meta" style={styles.error}>{usernameError}</Text>
+                ) : null}
+                <View style={styles.editorActions}>
+                  <StatusButton title="Cancel" variant="secondary" onPress={cancelUsernameEdit} style={layout.flex1} />
+                  <StatusButton
+                    title={isSavingUsername ? 'Saving...' : 'Save'}
+                    onPress={handleSaveUsername}
+                    disabled={isSavingUsername || (usernameAvailable === false && editedUsername !== username)}
+                    style={layout.flex1}
                   />
-
-                  {(instagramUsername.trim() || tiktokUsername.trim() || discordUsername.trim()) && (
-                    <View style={styles.socialPreview}>
-                      <Text variant="meta" tone="muted" style={styles.socialPreviewLabel}>
-                        Your links (tap to test):
-                      </Text>
-                      <View style={styles.socialPreviewButtons}>
-                        {instagramUsername.trim() && (
-                          <TouchableOpacity
-                            style={[styles.socialPreviewButton, { backgroundColor: '#E1306C20' }]}
-                            onPress={() => Linking.openURL(`https://instagram.com/${instagramUsername.trim()}`)}
-                            activeOpacity={0.7}
-                          >
-                            <Ionicons name="logo-instagram" size={20} color="#E1306C" />
-                            <Text variant="meta" weight="medium" style={[styles.socialPreviewText, { color: '#E1306C' }]}>
-                              @{instagramUsername.trim()}
-                            </Text>
-                          </TouchableOpacity>
-                        )}
-                        {tiktokUsername.trim() && (
-                          <TouchableOpacity
-                            style={[styles.socialPreviewButton, { backgroundColor: ink.hairline }]}
-                            onPress={() => Linking.openURL(`https://tiktok.com/@${tiktokUsername.trim()}`)}
-                            activeOpacity={0.7}
-                          >
-                            <Ionicons name="logo-tiktok" size={20} color={currentTheme.colors.text} />
-                            <Text variant="meta" weight="medium" tone="primary" style={styles.socialPreviewText}>
-                              @{tiktokUsername.trim()}
-                            </Text>
-                          </TouchableOpacity>
-                        )}
-                        {discordUsername.trim() && (
-                          <View
-                            style={[styles.socialPreviewButton, { backgroundColor: '#5865F220' }]}
-                          >
-                            <Ionicons name="logo-discord" size={20} color="#5865F2" />
-                            <Text variant="meta" weight="medium" style={[styles.socialPreviewText, { color: '#5865F2' }]}>
-                              {discordUsername.trim()}
-                            </Text>
-                          </View>
-                        )}
-                      </View>
-                    </View>
-                  )}
-                </View>
-
-                <View style={styles.section}>
-                  <Text variant="body" weight="semiBold" tone="primary" style={styles.sectionTitle}>
-                    Add Friends
-                  </Text>
-                  <View style={[styles.searchContainer, { backgroundColor: currentTheme.colors.surface }]}>
-                    <Ionicons name="search" size={18} color={ink.muted} />
-                    <TextInput
-                      style={[styles.searchInput, { color: currentTheme.colors.text, fontWeight: '500' }]}
-                      value={searchQuery}
-                      onChangeText={setSearchQuery}
-                      placeholder="Search by username..."
-                      placeholderTextColor={ink.muted}
-                      autoCapitalize="none"
-                      autoCorrect={false}
-                    />
-                    {isSearching && (
-                      <ActivityIndicator size="small" color={currentTheme.colors.primary} />
-                    )}
-                  </View>
-
-                  {searchResults.length > 0 && (
-                    <View style={styles.list}>
-                      {searchResults.map(user => (
-                        <View key={user.id}>
-                          {renderSearchResult({ item: user })}
-                        </View>
-                      ))}
-                    </View>
-                  )}
-
-                  {searchQuery.length >= 2 && !isSearching && searchResults.length === 0 && (
-                    <Text variant="meta" tone="muted" style={styles.noResults}>
-                      No users found
-                    </Text>
-                  )}
-                </View>
-
-                <View style={styles.section}>
-                  <View style={styles.sectionHeader}>
-                    <Text variant="body" weight="semiBold" tone="primary" style={styles.sectionTitle}>
-                      Your Friends
-                    </Text>
-                    {friends.length > 0 && (
-                      <View style={[styles.badge, { backgroundColor: currentTheme.colors.primary }]}>
-                        <Text variant="meta" weight="semiBold" style={styles.badgeText}>
-                          {friends.length}
-                        </Text>
-                      </View>
-                    )}
-                  </View>
-
-                  {isLoadingFriends ? (
-                    <View style={{ marginTop: space.lg, gap: space.xs }}>
-                      {[1, 2, 3].map((i) => (
-                        <SkeletonCard key={i} variant="leaderboard-row" />
-                      ))}
-                    </View>
-                  ) : friends.length === 0 ? (
-                    <View style={[styles.emptyState]}>
-                      <Ionicons name="people-outline" size={32} color={ink.faint} />
-                      <Text variant="meta" tone="muted" style={styles.emptyText}>
-                        No friends yet. Search above to add friends!
-                      </Text>
-                    </View>
-                  ) : (
-                    <View style={styles.list}>
-                      {friends.map(friend => (
-                        <View key={friend.id}>
-                          {renderFriend({ item: friend })}
-                        </View>
-                      ))}
-                    </View>
-                  )}
                 </View>
               </View>
-            }
-            keyExtractor={() => 'header'}
-          />
-        </KeyboardAvoidingView>
+            ) : (
+              <TouchableOpacity
+                style={styles.username}
+                onPress={() => setIsEditingUsername(true)}
+                activeOpacity={0.7}
+                accessibilityRole="button"
+                accessibilityLabel="Edit username"
+              >
+                <Text variant="title" weight="semiBold" tone="primary" numberOfLines={1}>@{username}</Text>
+                <Ionicons name="pencil" size={16} color={ink.muted} />
+              </TouchableOpacity>
+            )}
+          </View>
 
-        <UserProfileModal
-          visible={showUserProfile}
-          onClose={() => setShowUserProfile(false)}
-          user={selectedUser}
-        />
-      </SafeAreaView>
-    </Modal>
+          <View>
+            <SectionLabel>Friends</SectionLabel>
+            <TextField
+              icon="search"
+              value={searchQuery}
+              onChangeText={setSearchQuery}
+              placeholder="Add by username"
+              clearable
+              right={isSearching ? <ActivityIndicator size="small" color={ink.muted} /> : null}
+            />
+            {searchResults.map(user =>
+              renderPerson(
+                user,
+                <StatusButton
+                  title={addingFriendId === user.id ? 'Adding...' : 'Add'}
+                  variant="secondary"
+                  size="small"
+                  onPress={() => handleAddFriend(user)}
+                  disabled={addingFriendId === user.id}
+                />,
+              ),
+            )}
+            {searchQuery.length >= 2 && !isSearching && searchResults.length === 0 ? (
+              <Text variant="meta" tone="muted" style={styles.note}>No one found with that username.</Text>
+            ) : null}
+
+            {isLoadingFriends ? (
+              [1, 2, 3].map(i => <SkeletonCard key={i} variant="leaderboard-row" />)
+            ) : friends.length === 0 ? (
+              <Text variant="meta" tone="muted" style={styles.note}>No friends yet.</Text>
+            ) : (
+              friends.map(friend =>
+                renderPerson(
+                  friend.user,
+                  <IconButton
+                    icon="person-remove-outline"
+                    onPress={() => handleRemoveFriend(friend)}
+                    disabled={removingFriendId === friend.user.id}
+                  />,
+                ),
+              )
+            )}
+          </View>
+
+          <View style={styles.links}>
+            <SectionLabel style={styles.linksTitle}>Social links</SectionLabel>
+            <Text variant="meta" tone="muted">Shown on your public profile.</Text>
+            {links.map(link => (
+              <TextField
+                key={link.icon}
+                icon={link.icon}
+                value={link.value}
+                onChangeText={link.onChange}
+                placeholder={link.placeholder}
+              />
+            ))}
+            <StatusButton
+              title={isSavingSocials ? 'Saving...' : 'Save links'}
+              variant="secondary"
+              onPress={handleSaveSocialLinks}
+              disabled={isSavingSocials}
+            />
+          </View>
+        </ScrollView>
+      </KeyboardAvoidingView>
+
+      <UserProfileModal visible={showUserProfile} onClose={() => setShowUserProfile(false)} user={selectedUser} />
+    </ScreenModal>
   );
 }
 
 const styles = StyleSheet.create({
-  header: {
+  content: { paddingHorizontal: screenGutter, paddingVertical: space.section, gap: space.section },
+  identity: { alignItems: 'center', gap: space.lg },
+  picture: { alignItems: 'center', gap: space.sm },
+  uploading: {
+    width: AVATAR,
+    height: AVATAR,
+    borderRadius: radius.pill,
+    backgroundColor: surface.raised,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  username: { flexDirection: 'row', alignItems: 'center', gap: space.sm, minHeight: 44 },
+  editor: { alignSelf: 'stretch', gap: space.md },
+  editorActions: { flexDirection: 'row', gap: space.md },
+  error: { color: danger },
+  person: {
     flexDirection: 'row',
     alignItems: 'center',
-    justifyContent: 'space-between',
-    paddingHorizontal: screenGutter,
+    gap: space.md,
     paddingVertical: space.md,
     borderBottomWidth: StyleSheet.hairlineWidth,
   },
-  headerTitle: {},
-  headerSpacer: {
-    width: 40,
-  },
-  content: {
-    paddingHorizontal: screenGutter,
-    paddingVertical: space.lg,
-    gap: space.section,
-  },
-  section: {
-    gap: space.md,
-  },
-  list: {
-    gap: space.sm,
-  },
-  sectionHeader: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: space.sm,
-  },
-  sectionTitle: {},
-  badge: {
-    paddingHorizontal: space.sm,
-    paddingVertical: space.xs,
-    borderRadius: radius.badge,
-  },
-  badgeText: {
-    color: '#FFFFFF',
-  },
-  usernameInputContainer: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    borderRadius: radius.control,
-    paddingHorizontal: space.lg,
-    paddingVertical: space.md,
-    gap: space.xs,
-  },
-  atSymbol: {},
-  usernameInput: {
-    flex: 1,
-    fontSize: 16,
-    paddingVertical: 0,
-  },
-  usernameButtons: {
-    flexDirection: 'row',
-    gap: space.md,
-  },
-  cancelButton: {
-    flex: 1,
-    paddingVertical: space.md,
-    borderRadius: radius.control,
-    borderWidth: 1,
-    alignItems: 'center',
-  },
-  cancelButtonText: {},
-  usernameDisplay: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-    borderRadius: radius.card,
-    paddingHorizontal: space.lg,
-    paddingVertical: space.lg,
-  },
-  usernameDisplayText: {},
-  helperText: {
-    lineHeight: 18,
-  },
-  errorText: {
-    color: danger,
-  },
-  searchContainer: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    borderRadius: radius.control,
-    paddingHorizontal: space.md,
-    paddingVertical: space.md,
-    gap: space.sm,
-  },
-  searchInput: {
-    flex: 1,
-    fontSize: 15,
-    paddingVertical: 0,
-  },
-  noResults: {
-    textAlign: 'center',
-    paddingVertical: space.md,
-  },
-  userRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-    paddingVertical: space.md,
-    borderBottomWidth: StyleSheet.hairlineWidth
-  },
-  userInfo: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: space.md,
-  },
-  avatar: {
-    width: 36,
-    height: 36,
-    borderRadius: 18,
-    justifyContent: 'center',
-    alignItems: 'center',
-  },
-  avatarText: {},
-  username: {},
-  addButton: {
-    width: 32,
-    height: 32,
-    borderRadius: 16,
-    justifyContent: 'center',
-    alignItems: 'center',
-  },
-  removeButton: {
-    width: 32,
-    height: 32,
-    borderRadius: 16,
-    justifyContent: 'center',
-    alignItems: 'center',
-  },
-  emptyState: {
-    paddingVertical: space.section,
-    alignItems: 'center',
-    gap: space.sm,
-    borderBottomWidth: StyleSheet.hairlineWidth
-  },
-  emptyText: {
-    textAlign: 'center',
-  },
-  profilePictureContainer: {
-    alignItems: 'center',
-    gap: space.md,
-  },
-  profilePictureButton: {
-    width: 100,
-    height: 100,
-    borderRadius: 50,
-    justifyContent: 'center',
-    alignItems: 'center',
-    position: 'relative',
-  },
-  profilePictureImage: {
-    width: 100,
-    height: 100,
-    borderRadius: 50,
-  },
-  profilePicturePlaceholder: {
-    width: 100,
-    height: 100,
-    borderRadius: 50,
-    justifyContent: 'center',
-    alignItems: 'center',
-  },
-  profilePicturePlaceholderText: {},
-  profilePictureEditBadge: {
-    position: 'absolute',
-    bottom: 0,
-    right: 0,
-    width: 32,
-    height: 32,
-    borderRadius: 16,
-    justifyContent: 'center',
-    alignItems: 'center',
-  },
-  profilePictureTextContainer: {
-    alignItems: 'center',
-  },
-  profilePictureHint: {},
-  socialInputContainer: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    borderRadius: radius.control,
-    paddingRight: space.lg,
-    gap: space.md,
-  },
-  socialIconContainer: {
-    width: 48,
-    height: 48,
-    borderRadius: radius.control,
-    justifyContent: 'center',
-    alignItems: 'center',
-  },
-  socialInput: {
-    flex: 1,
-    fontSize: 15,
-    paddingVertical: space.lg,
-  },
-  socialPreview: {
-    marginTop: space.lg,
-    gap: space.sm,
-  },
-  socialPreviewLabel: {},
-  socialPreviewButtons: {
-    flexDirection: 'row',
-    flexWrap: 'wrap',
-    gap: space.sm,
-  },
-  socialPreviewButton: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: space.sm,
-    paddingHorizontal: space.md,
-    paddingVertical: space.md,
-    borderRadius: radius.control,
-  },
-  socialPreviewText: {},
+  personInfo: { flex: 1, flexDirection: 'row', alignItems: 'center', gap: space.md },
+  note: { paddingVertical: space.md },
+  links: { gap: space.sm },
+  linksTitle: { marginBottom: 0 },
 });

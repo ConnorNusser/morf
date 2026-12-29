@@ -85,7 +85,6 @@ export default function FullScreenVideoViewer({
     setIsPlaying(!isPlaying);
   };
 
-
   const handleClose = () => {
     player.pause();
     onClose();
@@ -129,8 +128,8 @@ export default function FullScreenVideoViewer({
                 />
               </View>
               <View style={styles.timeContainer}>
-                <Text style={styles.timeText}>{formatTime(progress)}</Text>
-                <Text style={styles.timeText}>{formatTime(duration)}</Text>
+                <Text variant="meta" style={styles.timeText}>{formatTime(progress)}</Text>
+                <Text variant="meta" style={styles.timeText}>{formatTime(duration)}</Text>
               </View>
             </View>
 
@@ -160,7 +159,7 @@ export default function FullScreenVideoViewer({
                       color={userHasLiked ? '#ff4757' : '#fff'}
                     />
                     {likeCount > 0 && (
-                      <Text style={[styles.likeCount, userHasLiked && styles.likeCountActive]}>
+                      <Text variant="meta" style={[styles.likeCount, userHasLiked && styles.likeCountActive]}>
                         {likeCount}
                       </Text>
                     )}
@@ -220,7 +219,6 @@ const styles = StyleSheet.create({
   },
   timeText: {
     color: 'rgba(255,255,255,0.7)',
-    fontSize: 12,
   },
   bottomControls: {
     flexDirection: 'row',
@@ -242,7 +240,6 @@ const styles = StyleSheet.create({
   },
   likeCount: {
     color: '#fff',
-    fontSize: 14,
   },
   likeCountActive: {
     color: '#ff4757',

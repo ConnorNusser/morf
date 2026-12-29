@@ -1,5 +1,6 @@
 import { useTheme } from "@/contexts/ThemeContext";
-import { statusAccent, statusFrame } from "@/lib/ui/status";
+import { surface } from "@/lib/ui/status";
+import { radius } from "@/lib/ui/tokens";
 import { Ionicons } from "@expo/vector-icons";
 import React from "react";
 import { StyleSheet, TouchableOpacity, ViewStyle } from "react-native";
@@ -12,7 +13,25 @@ interface IconButtonProps {
   disabled?: boolean;
   style?: ViewStyle;
   iconColor?: string;
+  /** Spoken label; falls back to a name derived from the icon. */
+  accessibilityLabel?: string;
 }
+
+const SPOKEN: Partial<Record<IoniconsName, string>> = {
+  close: "Close",
+  add: "Add",
+  mic: "Dictate",
+  pencil: "Edit",
+  "trash-outline": "Delete",
+  "share-outline": "Share",
+  "arrow-up": "Send",
+  "chevron-back": "Previous",
+  "chevron-forward": "Next",
+  "chevron-up": "Move up",
+  "chevron-down": "Move down",
+  "ellipsis-horizontal": "More actions",
+  "sparkles-outline": "Generate",
+};
 
 /** Icon-only button: 40pt surface square, hitSlop keeps the tap target ≥44pt. */
 function IconButton({
@@ -21,6 +40,7 @@ function IconButton({
   disabled = false,
   style,
   iconColor,
+  accessibilityLabel,
 }: IconButtonProps) {
   const { currentTheme } = useTheme();
 
@@ -30,9 +50,10 @@ function IconButton({
       disabled={disabled}
       activeOpacity={0.7}
       hitSlop={8}
+      accessibilityRole="button"
+      accessibilityLabel={accessibilityLabel ?? SPOKEN[icon] ?? icon.replace(/^logo-|-outline$/g, "").replace(/-/g, " ")}
       style={[
         styles.button,
-        statusFrame(statusAccent(currentTheme), "soft"),
         disabled && styles.disabled,
         style,
       ]}
@@ -52,6 +73,8 @@ const styles = StyleSheet.create({
   button: {
     width: 40,
     height: 40,
+    borderRadius: radius.pill,
+    backgroundColor: surface.raised,
     alignItems: "center",
     justifyContent: "center",
   },

@@ -1,53 +1,50 @@
+// Another lifter's public profile: who they are, their strength, how you
+// compare, then lifts, achievements and recent workouts.
 import AchievementBadge from '@/components/gamification/AchievementBadge';
 import AchievementModal, { AchievementModalItem } from '@/components/gamification/AchievementModal';
-import { emblemFor } from '@/lib/gamification/achievementEmblems';
-import { achievementMeta, AchievementMeta } from '@/lib/gamification/achievementMeta';
-import { RARITY_META, rarityRank } from '@/lib/gamification/rarity';
-import PercentileSparkline from '@/components/profile/PercentileSparkline';
 import IconButton from '@/components/IconButton';
 import InteractiveProgressChart from '@/components/InteractiveProgressChart';
-import { formatRelativeTime, formatDurationWords } from '@/lib/ui/formatters';
+import PercentileSparkline from '@/components/profile/PercentileSparkline';
 import SkeletonCard from '@/components/SkeletonCard';
 import StrengthRadarCard from '@/components/StrengthRadarCard';
-import { Text, View, useInk } from '@/components/Themed';
-import TierBadge from '@/components/TierBadge';
+import { Text, useInk } from '@/components/Themed';
+import Badge from '@/components/ui/Badge';
 import EmptyState from '@/components/ui/EmptyState';
-import RankAvatar from '@/components/ui/RankAvatar';
-import { loadLocalLevel } from '@/lib/gamification/localLevel';
+import ScreenModal from '@/components/ui/ScreenModal';
+import SectionLabel from '@/components/ui/SectionLabel';
+import SoftBar from '@/components/ui/SoftBar';
+import StatRow from '@/components/ui/StatRow';
 import StatStrip from '@/components/ui/StatStrip';
-import { useTheme } from '@/contexts/ThemeContext';
-import { getCountryName } from '@/lib/services/geoService';
-import { layout } from '@/lib/ui/styles';
-import { space, radius, screenGutter, tint, trend } from '@/lib/ui/tokens';
-import { supabase } from '@/lib/services/supabase';
-import { userSyncService } from '@/lib/services/userSyncService';
-import { WorkoutFeedData, WorkoutSummary } from '@/lib/services/feedService';
-import { getCatalogExercise } from '@/lib/workout/exerciseCatalog';
-import { calculateStrengthPercentile, getStrengthTier, getTierColor, StrengthTier } from '@/lib/data/strengthStandards';
-import { userService } from '@/lib/services/userService';
-import { convertWeightToLbs, formatVolume} from '@/lib/utils/utils';
-import { RemoteUser, RemoteUserData, MAIN_LIFTS, UserPercentileData, UserProgress, formatHeight, isFeaturedLift } from '@/types';
+import StatusButton from '@/components/ui/StatusButton';
+import StatusSegmented from '@/components/ui/StatusSegmented';
+import UserAvatar from '@/components/ui/UserAvatar';
 import { usePauseVideosWhileOpen } from '@/contexts/VideoPlayerContext';
+import { calculateStrengthPercentile, getStrengthTier, getTierColor, StrengthTier } from '@/lib/data/strengthStandards';
+import { emblemFor } from '@/lib/gamification/achievementEmblems';
+import { achievementMeta, AchievementMeta } from '@/lib/gamification/achievementMeta';
+import { loadLocalLevel } from '@/lib/gamification/localLevel';
+import { rarityRank } from '@/lib/gamification/rarity';
+import { WorkoutFeedData, WorkoutSummary } from '@/lib/services/feedService';
+import { getCountryName } from '@/lib/services/geoService';
+import { supabase } from '@/lib/services/supabase';
+import { userService } from '@/lib/services/userService';
+import { userSyncService } from '@/lib/services/userSyncService';
+import { formatDurationWords, formatRelativeTime } from '@/lib/ui/formatters';
+import { formatOrdinal } from '@/lib/ui/profileHero';
+import { surface } from '@/lib/ui/status';
+import { radius, screenGutter, space, trend } from '@/lib/ui/tokens';
+import { convertWeightToLbs, formatVolume } from '@/lib/utils/utils';
+import { getCatalogExercise } from '@/lib/workout/exerciseCatalog';
+import { formatHeight, isFeaturedLift, MAIN_LIFTS, RemoteUser, RemoteUserData, UserPercentileData, UserProgress } from '@/types';
 import { Ionicons } from '@expo/vector-icons';
-import { LinearGradient } from 'expo-linear-gradient';
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
-import {
-  ActivityIndicator,
-  Image,
-  Linking,
-  Modal,
-  SafeAreaView,
-  ScrollView,
-  StyleSheet,
-  TouchableOpacity,
-} from 'react-native';
+import { ActivityIndicator, Image, Linking, Modal, ScrollView, StyleSheet, TouchableOpacity, View } from 'react-native';
 
 interface UserLiftData {
   exercise_id: string;
   estimated_1rm: number;
   recorded_at: string;
 }
-
 
 interface UserProfileModalProps {
   visible: boolean;
@@ -62,14 +59,20 @@ interface AchievementShowcase {
   rarest: AchievementMeta[];
 }
 
-const BIG_3 = [MAIN_LIFTS.BENCH_PRESS, MAIN_LIFTS.SQUAT, MAIN_LIFTS.DEADLIFT];
+type ComparisonMode = 'weight' | 'percentile';
 
-// Ambient gradient alpha: the 12% tint() token reads too faint across a full
-// sheet, so the top wash gets its own slightly deeper stop.
-const wash = (color: string): string => color + '2E';
+const BIG_3: string[] = [MAIN_LIFTS.BENCH_PRESS, MAIN_LIFTS.SQUAT, MAIN_LIFTS.DEADLIFT];
+
+const CLUB_LBS = 1000;
+const COMPARISON_PREVIEW = 4;
+const MODES: { key: ComparisonMode; label: string }[] = [
+  { key: 'weight', label: 'By weight' },
+  { key: 'percentile', label: 'By percentile' },
+];
+
+const getExerciseName = (id: string) => getCatalogExercise(id)?.name || id;
 
 export default function UserProfileModal({ visible, onClose, user }: UserProfileModalProps) {
-  const { currentTheme } = useTheme();
   const ink = useInk();
   usePauseVideosWhileOpen(visible);
   const [lifts, setLifts] = useState<UserLiftData[]>([]);
@@ -83,7 +86,7 @@ export default function UserProfileModal({ visible, onClose, user }: UserProfile
   const [myUserData, setMyUserData] = useState<RemoteUserData | null>(null);
   const [currentUserId, setCurrentUserId] = useState<string | null>(null);
   const [memberSince, setMemberSince] = useState<Date | null>(null);
-  const [comparisonMode, setComparisonMode] = useState<'weight' | 'percentile'>('weight');
+  const [comparisonMode, setComparisonMode] = useState<ComparisonMode>('weight');
   const [showAllComparisons, setShowAllComparisons] = useState(false);
   const [isLoading, setIsLoading] = useState(false);
   const [isFriend, setIsFriend] = useState(false);
@@ -93,8 +96,8 @@ export default function UserProfileModal({ visible, onClose, user }: UserProfile
   const [liftHistory, setLiftHistory] = useState<UserProgress[]>([]);
   const [isLoadingHistory, setIsLoadingHistory] = useState(false);
   const [expandedWorkoutId, setExpandedWorkoutId] = useState<string | null>(null);
-  // Rank ring level: synced for others, local for yourself; null = plain avatar.
-  const [avatarLevel, setAvatarLevel] = useState<number | null>(null);
+  // Synced for others, local for yourself.
+  const [level, setLevel] = useState<number | null>(null);
 
   const checkFriendStatus = useCallback(async () => {
     if (!user) return;
@@ -156,7 +159,7 @@ export default function UserProfileModal({ visible, onClose, user }: UserProfile
     if (!user || !supabase) return;
 
     setIsLoading(true);
-    setAvatarLevel(null);
+    setLevel(null);
     try {
       const currentUser = await userSyncService.getCurrentUser();
       setCurrentUserId(currentUser?.id || null);
@@ -234,7 +237,7 @@ export default function UserProfileModal({ visible, onClose, user }: UserProfile
       const lvl = isSelf
         ? await loadLocalLevel().then(l => l.level).catch(() => null)
         : (await userSyncService.getUserLevels([user.id]))[user.id]?.level ?? null;
-      setAvatarLevel(lvl);
+      setLevel(lvl);
 
       // Current user's lifts and profile, for the comparison
       if (currentUser && currentUser.id !== user.id) {
@@ -355,43 +358,25 @@ export default function UserProfileModal({ visible, onClose, user }: UserProfile
     const myWins = comparisons.filter(c => c.iWin && !c.isTie).length;
     const theirWins = comparisons.filter(c => !c.iWin && !c.isTie).length;
 
-    return {
-      comparisons,
-      myWins,
-      theirWins,
-      ties: comparisons.length - myWins - theirWins,
-    };
+    return { comparisons, myWins, theirWins };
   }, [currentUserId, user?.id, myLifts, lifts, comparisonMode, myUserData, userData]);
 
-  // Derived lift stats, memoized so they don't recompute on unrelated state changes.
-  const { benchMax, squatMax, deadliftMax, big3Total, thousandPoundProgress, totalVolume, otherLifts } = useMemo(() => {
-    const getBig3Lift = (exerciseId: string) => {
-      const lift = lifts.find(l => l.exercise_id === exerciseId);
-      return lift ? Math.round(lift.estimated_1rm) : 0;
-    };
-
-    const benchMax = getBig3Lift(MAIN_LIFTS.BENCH_PRESS);
-    const squatMax = getBig3Lift(MAIN_LIFTS.SQUAT);
-    const deadliftMax = getBig3Lift(MAIN_LIFTS.DEADLIFT);
-    const big3Total = benchMax + squatMax + deadliftMax;
-    const thousandPoundProgress = Math.min(100, Math.round((big3Total / 1000) * 100));
-
-    // Sum of all 1RMs, a rough proxy for volume
-    const totalVolume = lifts.reduce((sum, lift) => sum + lift.estimated_1rm, 0);
-
-    const otherLifts = lifts
-      .filter(l => !BIG_3.includes(l.exercise_id as typeof MAIN_LIFTS.BENCH_PRESS))
-      .filter(l => getCatalogExercise(l.exercise_id) !== null)
-      .sort((a, b) => b.estimated_1rm - a.estimated_1rm)
+  // Squat, bench and deadlift first, then their next strongest lifts.
+  const { big3Total, shownLifts } = useMemo(() => {
+    const big3 = BIG_3.flatMap(id => lifts.filter(l => l.exercise_id === id));
+    const others = lifts
+      .filter(l => !BIG_3.includes(l.exercise_id) && getCatalogExercise(l.exercise_id) !== null)
+      .sort((x, y) => y.estimated_1rm - x.estimated_1rm)
       .slice(0, 5);
-
-    return { benchMax, squatMax, deadliftMax, big3Total, thousandPoundProgress, totalVolume, otherLifts };
+    return {
+      big3Total: big3.reduce((sum, l) => sum + Math.round(l.estimated_1rm), 0),
+      shownLifts: [...big3, ...others],
+    };
   }, [lifts]);
 
   if (!user) return null;
 
   const overallPercentile = percentileData?.overall_percentile ?? null;
-  // Overall tier drives the identity color, same as feed usernames.
   const overallTier = (percentileData?.strength_level as StrengthTier | undefined)
     ?? (overallPercentile !== null ? getStrengthTier(overallPercentile) : undefined);
   const tierColor = overallTier ? getTierColor(overallTier) : undefined;
@@ -404,675 +389,312 @@ export default function UserProfileModal({ visible, onClose, user }: UserProfile
     ? new Date(sparkHistory[0].date).toLocaleDateString('en-US', { month: 'short' })
     : '';
 
-  const getExerciseName = (id: string) => {
-    const workout = getCatalogExercise(id);
-    return workout?.name || id;
-  };
+  const isSelf = currentUserId === user.id;
+  const about = [
+    user.country_code ? getCountryName(user.country_code) : null,
+    userData?.height ? formatHeight(userData.height) : null,
+    userData?.weight ? `${Math.round(userData.weight.value)} ${userData.weight.unit}` : null,
+  ].filter(Boolean).join(' · ');
+  const activity = [
+    recentWorkouts.length > 0 ? `Last workout ${formatRelativeTime(recentWorkouts[0].created_at)}` : null,
+    memberSince ? `Joined ${memberSince.toLocaleDateString('en-US', { month: 'short', year: 'numeric' })}` : null,
+  ].filter(Boolean).join(' · ');
+  const featured = userData?.featured_achievement_id ? achievementMeta(userData.featured_achievement_id) : undefined;
+  const instagram = userData?.instagram_username;
+  const tiktok = userData?.tiktok_username;
+  const discord = userData?.discord_username;
+  const showAchievement = (m: AchievementMeta) => setSpotlight({ ...m, earnedLabel: `@${user.username}` });
 
-  // Progression chart for the selected lift, shared by the Big-3 and Other-Lifts sections.
-  const renderLiftChart = (liftId: string, description: string) => (
-    <View style={[styles.chartContainer, { borderTopColor: ink.hairline }]}>
-      {isLoadingHistory ? (
-        <View style={styles.chartLoading}>
-          <ActivityIndicator size="small" color={currentTheme.colors.primary} />
-        </View>
-      ) : liftHistory.length >= 2 ? (
-        <InteractiveProgressChart
-          data={liftHistory}
-          selectedMetric="oneRM"
-          weightUnit="lbs"
-          title={`${getExerciseName(liftId)} Progression`}
-          description={description}
-        />
-      ) : (
-        <View style={styles.noHistoryContainer}>
-          <Ionicons name="trending-up-outline" size={24} color={ink.faint} />
-          <Text variant="meta" weight="regular" tone="muted" style={styles.noHistoryText}>
-            Not enough data for progression chart
-          </Text>
-        </View>
-      )}
+  const totals = [
+    { value: workoutCount, label: workoutCount === 1 ? 'Workout' : 'Workouts' },
+    { value: showcase?.totalPRs ?? 0, label: 'PRs' },
+    { value: lifts.length, label: lifts.length === 1 ? 'Exercise' : 'Exercises' },
+  ].filter(t => t.value > 0);
+
+  const renderIdentity = () => (
+    <View style={styles.identity}>
+      <TouchableOpacity
+        onPress={() => setShowFullScreenPicture(true)}
+        disabled={!user.profile_picture_url}
+        activeOpacity={0.8}
+        accessibilityLabel={`${user.username}'s profile picture`}
+      >
+        <UserAvatar uri={user.profile_picture_url} username={user.username} size={72} />
+      </TouchableOpacity>
+      <View style={styles.identityText}>
+        <Text variant="title" weight="semiBold" tone="primary" numberOfLines={1}>@{user.username}</Text>
+        {level != null ? <Text variant="meta" tone="secondary">Level {level}</Text> : null}
+        {about ? <Text variant="meta" tone="muted">{about}</Text> : null}
+        {activity ? <Text variant="meta" tone="muted">{activity}</Text> : null}
+      </View>
     </View>
   );
 
-  return (
-    <Modal visible={visible} animationType="slide" presentationStyle="fullScreen">
-      <SafeAreaView style={[layout.flex1, { backgroundColor: currentTheme.colors.background }]}>
-        {/* Fixed tier-color ambience behind the whole sheet — doesn't scroll away. */}
-        {tierColor && !isLoading && (
-          <View pointerEvents="none" style={StyleSheet.absoluteFill}>
-            <LinearGradient colors={[wash(tierColor), 'transparent']} style={styles.ambientTop} />
-            <LinearGradient colors={['transparent', tint(tierColor)]} style={styles.ambientBottom} />
+  const renderLinks = () =>
+    instagram || tiktok || discord ? (
+      <View style={styles.links}>
+        {instagram ? <IconButton icon="logo-instagram" onPress={() => Linking.openURL(`https://instagram.com/${instagram}`)} /> : null}
+        {tiktok ? <IconButton icon="logo-tiktok" onPress={() => Linking.openURL(`https://tiktok.com/@${tiktok}`)} /> : null}
+        {discord ? (
+          <View style={styles.discord}>
+            <Ionicons name="logo-discord" size={20} color={ink.primary} />
+            <Text variant="meta" tone="secondary">{discord}</Text>
           </View>
-        )}
-        <View style={[styles.header, { borderBottomColor: currentTheme.colors.border }]}>
-          <IconButton icon="chevron-back" onPress={onClose} />
-          <Text variant="emphasis" weight="semiBold" tone="primary">
-            Profile
+        ) : null}
+      </View>
+    ) : null;
+
+  const renderLiftChart = (liftId: string) =>
+    isLoadingHistory ? (
+      <ActivityIndicator size="small" color={ink.muted} style={styles.chartLoading} />
+    ) : liftHistory.length >= 2 ? (
+      <InteractiveProgressChart
+        data={liftHistory}
+        selectedMetric="oneRM"
+        weightUnit="lbs"
+        title={`${getExerciseName(liftId)} progress`}
+        description="Tap a point to see its value"
+      />
+    ) : (
+      <Text variant="meta" tone="muted" style={styles.note}>Not enough history for a chart yet.</Text>
+    );
+
+  const renderComparison = () => {
+    if (!liftComparison) return null;
+    const { comparisons, myWins, theirWins } = liftComparison;
+    const shown = showAllComparisons ? comparisons : comparisons.slice(0, COMPARISON_PREVIEW);
+    const format = (v: number) => (comparisonMode === 'percentile' ? formatOrdinal(v) : `${v}`);
+    return (
+      <View>
+        <View style={styles.sectionHeader}>
+          <SectionLabel style={styles.sectionTitle}>You and @{user.username}</SectionLabel>
+          <Text variant="meta" tone="muted">
+            {myWins === theirWins ? 'Even' : myWins > theirWins ? `You lead ${myWins} to ${theirWins}` : `They lead ${theirWins} to ${myWins}`}
           </Text>
-          {/* No friend button on your own profile (reachable via the feed header). */}
-          {currentUserId !== user?.id ? (
-            <TouchableOpacity
-              style={[
-                styles.friendButton,
-                {
-                  backgroundColor: isFriend ? currentTheme.colors.surface : currentTheme.colors.primary,
-                  borderColor: isFriend ? currentTheme.colors.border : currentTheme.colors.primary,
-                  borderWidth: 1,
-                }
-              ]}
-              onPress={handleToggleFriend}
-              disabled={isFriendLoading}
-              activeOpacity={0.7}
-            >
-              {isFriendLoading ? (
-                <ActivityIndicator size="small" color={isFriend ? currentTheme.colors.text : '#FFFFFF'} />
-              ) : (
-                <>
-                  <Ionicons
-                    name={isFriend ? 'checkmark' : 'person-add'}
-                    size={16}
-                    color={isFriend ? currentTheme.colors.text : '#FFFFFF'}
-                  />
-                  <Text
-                    variant="meta"
-                    style={{ color: isFriend ? currentTheme.colors.text : '#FFFFFF' }}
-                  >
-                    {isFriend ? 'Friends' : 'Add'}
-                  </Text>
-                </>
-              )}
-            </TouchableOpacity>
-          ) : (
-            /* Spacer keeps the "Profile" title centered by the space-between row. */
-            <View style={[styles.friendButton, { backgroundColor: 'transparent' }]} />
-          )}
         </View>
+        <StatusSegmented
+          tabs={MODES}
+          active={comparisonMode}
+          onChange={mode => {
+            setComparisonMode(mode);
+            setShowAllComparisons(false);
+          }}
+        />
+        <View style={[styles.comparisonRow, { borderBottomColor: ink.hairline }]}>
+          <Text variant="meta" tone="muted" style={styles.comparisonName}>
+            {comparisonMode === 'percentile' ? 'Percentile' : 'Best 1RM, lbs'}
+          </Text>
+          <Text variant="meta" tone="muted" style={styles.comparisonValue}>You</Text>
+          <Text variant="meta" tone="muted" style={styles.comparisonValue}>Them</Text>
+        </View>
+        {shown.map(c => (
+          <View key={c.exerciseId} style={[styles.comparisonRow, { borderBottomColor: ink.hairline }]}>
+            <Text variant="body" tone="primary" numberOfLines={1} style={styles.comparisonName}>{c.name}</Text>
+            <Text
+              variant="body"
+              weight={c.iWin ? 'bold' : 'regular'}
+              tone={c.iWin || c.isTie ? 'primary' : 'muted'}
+              style={styles.comparisonValue}
+            >
+              {format(c.myValue)}
+            </Text>
+            <Text
+              variant="body"
+              weight={!c.iWin && !c.isTie ? 'bold' : 'regular'}
+              tone={!c.iWin ? 'primary' : 'muted'}
+              style={styles.comparisonValue}
+            >
+              {format(c.theirValue)}
+            </Text>
+          </View>
+        ))}
+        {comparisons.length > COMPARISON_PREVIEW ? (
+          <StatusButton
+            title={showAllComparisons ? 'Show less' : `Show ${comparisons.length - COMPARISON_PREVIEW} more`}
+            variant="secondary"
+            size="small"
+            onPress={() => setShowAllComparisons(!showAllComparisons)}
+            style={styles.more}
+          />
+        ) : null}
+      </View>
+    );
+  };
 
-        <ScrollView style={layout.flex1} contentContainerStyle={styles.scrollContent}>
-          {isLoading ? (
-            <View style={styles.loadingStack}>
-              <SkeletonCard variant="profile-header" />
-              <SkeletonCard variant="stats" />
-              <SkeletonCard variant="stats" />
-            </View>
-          ) : (
-            <>
-              <View style={styles.userHeader}>
-                <View style={styles.userInfoLeft}>
-                  <View style={styles.nameRow}>
-                    <Text
-                      variant="title"
-                      weight="semiBold"
-                      tone="primary"
-                    >
-                      @{user.username}
-                    </Text>
-                    {overallTier && <TierBadge tier={overallTier} size="tiny" />}
-                  </View>
-                  {user.country_code && (
-                    <Text variant="meta" weight="regular" tone="muted">
-                      {getCountryName(user.country_code)}
-                    </Text>
-                  )}
-                  {(() => {
-                    const featured = userData?.featured_achievement_id
-                      ? achievementMeta(userData.featured_achievement_id)
-                      : undefined;
-                    if (!featured) return null;
-                    return (
-                      <TouchableOpacity
-                        style={styles.featuredRow}
-                        activeOpacity={0.7}
-                        onPress={() => setSpotlight({ ...featured, earnedLabel: `@${user.username}` })}
-                        accessibilityRole="button"
-                        accessibilityLabel={featured.title}
-                      >
-                        <AchievementBadge
-                          icon={featured.icon}
-                          emblem={emblemFor(featured.id)}
-                          rarity={featured.rarity}
-                          size={24}
-                        />
-                        <Text variant="meta" weight="semiBold" style={{ color: RARITY_META[featured.rarity].accent }}>
-                          {featured.title}
-                        </Text>
-                      </TouchableOpacity>
-                    );
-                  })()}
-                  {(userData?.height || userData?.weight) && (
-                    <Text variant="meta" tone="muted">
-                      {[
-                        userData?.height ? formatHeight(userData.height) : null,
-                        userData?.weight ? `${Math.round(userData.weight.value)} ${userData.weight.unit}` : null,
-                      ].filter(Boolean).join(' · ')}
-                    </Text>
-                  )}
-                  {(userData?.instagram_username || userData?.tiktok_username || userData?.discord_username) && (
-                    <View style={styles.socialLinksRow}>
-                      {userData?.instagram_username && (
-                        <TouchableOpacity
-                          style={[styles.socialButton, { backgroundColor: '#E1306C20' }]}
-                          onPress={() => Linking.openURL(`https://instagram.com/${userData.instagram_username}`)}
-                          activeOpacity={0.7}
-                        >
-                          <Ionicons name="logo-instagram" size={18} color="#E1306C" />
-                        </TouchableOpacity>
-                      )}
-                      {userData?.tiktok_username && (
-                        <TouchableOpacity
-                          style={[styles.socialButton, { backgroundColor: ink.hairline }]}
-                          onPress={() => Linking.openURL(`https://tiktok.com/@${userData.tiktok_username}`)}
-                          activeOpacity={0.7}
-                        >
-                          <Ionicons name="logo-tiktok" size={18} color={ink.primary} />
-                        </TouchableOpacity>
-                      )}
-                      {userData?.discord_username && (
-                        <View
-                          style={[styles.socialButton, { backgroundColor: '#5865F220' }]}
-                        >
-                          <Ionicons name="logo-discord" size={18} color="#5865F2" />
-                        </View>
-                      )}
-                    </View>
-                  )}
-                </View>
-                <View style={styles.userHeaderRight}>
-                  {avatarLevel != null ? (
-                    <TouchableOpacity
-                      onPress={() => setShowFullScreenPicture(true)}
-                      disabled={!user.profile_picture_url}
-                      activeOpacity={0.8}
-                      accessibilityLabel={`${user.username}'s profile picture`}
-                    >
-                      <RankAvatar
-                        uri={user.profile_picture_url}
-                        username={user.username}
-                        size={72}
-                        level={avatarLevel}
-                      />
-                    </TouchableOpacity>
-                  ) : user.profile_picture_url ? (
-                    <TouchableOpacity
-                      onPress={() => setShowFullScreenPicture(true)}
-                      activeOpacity={0.8}
-                      style={null}
-                    >
-                      <Image
-                        source={{ uri: user.profile_picture_url }}
-                        style={styles.avatarImage}
-                      />
-                    </TouchableOpacity>
-                  ) : (
-                    <View
-                      style={[
-                        styles.avatar,
-                        { backgroundColor: ink.hairline },
-                      ]}
-                    >
-                      <Text variant="statHero" weight="semiBold" tone="secondary">
-                        {user.username.slice(-2).toUpperCase()}
-                      </Text>
-                    </View>
-                  )}
-                  <View style={styles.metaCol}>
-                    {recentWorkouts.length > 0 && (
-                      <Text variant="meta" tone="faint" style={styles.metaText}>
-                        Last workout {formatRelativeTime(recentWorkouts[0].created_at)}
-                      </Text>
-                    )}
-                    {memberSince && (
-                      <Text variant="meta" tone="faint" style={styles.metaText}>
-                        Joined {memberSince.toLocaleDateString('en-US', { month: 'short', year: 'numeric' })}
-                      </Text>
-                    )}
-                  </View>
-                </View>
-              </View>
-
-              {percentileData && overallPercentile !== null && (
-                <StrengthRadarCard
-                  overallPercentile={Math.round(overallPercentile)}
-                  muscleGroups={percentileData.muscle_groups}
-                  topContributions={enhancedTopContributions}
-                />
-              )}
-
-              {sparkHistory.length >= 2 && tierColor && (
-                <View style={[styles.card]}>
-                  <View style={styles.cardHeader}>
-                    <Text variant="body" weight="semiBold" tone="primary">
-                      Strength Journey
-                    </Text>
-                    <Text
-                      variant="meta"
-                      weight="semiBold"
-                      style={{ color: sparkDelta > 0 ? trend.up : sparkDelta < 0 ? trend.down : ink.muted }}
-                    >
-                      {sparkDelta >= 0 ? '+' : ''}{sparkDelta} since {sparkSince}
-                    </Text>
-                  </View>
-                  <PercentileSparkline history={sparkHistory} color={tierColor} />
-                </View>
-              )}
-
-              <View style={[styles.card]}>
-                <View style={styles.cardHeader}>
-                  <Text variant="body" weight="semiBold" tone="primary">
-                    1000lb Club
-                  </Text>
-                  <Text variant="emphasis" weight="bold">
-                    {big3Total} lbs
-                  </Text>
-                </View>
-
-                <View style={[styles.progressBarContainer, { backgroundColor: currentTheme.colors.border }]}>
-                  <View
-                    style={[
-                      styles.progressBar,
-                      {
-                        backgroundColor: thousandPoundProgress >= 100 ? trend.up : currentTheme.colors.primary,
-                        width: `${thousandPoundProgress}%`
-                      }
-                    ]}
-                  />
-                </View>
-                <Text variant="meta" weight="regular" tone="muted" style={styles.progressText}>
-                  {thousandPoundProgress >= 100 ? 'Member!' : `${thousandPoundProgress}% to 1000lbs`}
+  const renderWorkout = (workout: WorkoutSummary) => {
+    const isExpanded = expandedWorkoutId === workout.id;
+    return (
+      <View key={workout.id} style={[styles.workout, { borderBottomColor: ink.hairline }]}>
+        <TouchableOpacity
+          style={styles.workoutHeader}
+          onPress={() => setExpandedWorkoutId(isExpanded ? null : workout.id)}
+          activeOpacity={0.7}
+          accessibilityRole="button"
+          accessibilityState={{ expanded: isExpanded }}
+        >
+          <View style={styles.identityText}>
+            <Text variant="body" weight="medium" tone="primary">{workout.title}</Text>
+            <Text variant="meta" tone="muted">
+              {[
+                formatRelativeTime(workout.created_at),
+                `${workout.exercise_count} ${workout.exercise_count === 1 ? 'exercise' : 'exercises'}`,
+                formatDurationWords(workout.duration_seconds),
+                formatVolume(workout.total_volume, 'lbs'),
+              ].join(' · ')}
+            </Text>
+          </View>
+          <Ionicons name={isExpanded ? 'chevron-up' : 'chevron-down'} size={18} color={ink.muted} />
+        </TouchableOpacity>
+        {isExpanded
+          ? workout.exercises?.map((exercise, i) => (
+              <View key={i} style={styles.workoutExercise}>
+                <Text variant="meta" tone="secondary" style={styles.identityText}>{exercise.name}</Text>
+                {exercise.isPR ? <Badge label="PR" /> : null}
+                <Text variant="meta" tone="muted">
+                  {exercise.sets} {exercise.sets === 1 ? 'set' : 'sets'} · {exercise.bestSet}
                 </Text>
-
-                <View style={styles.big3Container}>
-                  <TouchableOpacity
-                    style={[
-                      styles.big3Item,
-                      {
-                        backgroundColor: selectedLiftId === MAIN_LIFTS.BENCH_PRESS ? tint(currentTheme.colors.primary) : currentTheme.colors.background,
-                        borderColor: selectedLiftId === MAIN_LIFTS.BENCH_PRESS ? currentTheme.colors.primary : currentTheme.colors.border,
-                      }
-                    ]}
-                    onPress={() => benchMax ? loadLiftHistory(MAIN_LIFTS.BENCH_PRESS) : null}
-                    activeOpacity={benchMax ? 0.7 : 1}
-                    disabled={!benchMax}
-                  >
-                    <Text variant="meta" weight="medium" tone="secondary">
-                      Bench
-                    </Text>
-                    <Text variant="body" weight="semiBold" tone="primary">
-                      {benchMax || '-'}
-                    </Text>
-                  </TouchableOpacity>
-                  <TouchableOpacity
-                    style={[
-                      styles.big3Item,
-                      {
-                        backgroundColor: selectedLiftId === MAIN_LIFTS.SQUAT ? tint(currentTheme.colors.primary) : currentTheme.colors.background,
-                        borderColor: selectedLiftId === MAIN_LIFTS.SQUAT ? currentTheme.colors.primary : currentTheme.colors.border,
-                      }
-                    ]}
-                    onPress={() => squatMax ? loadLiftHistory(MAIN_LIFTS.SQUAT) : null}
-                    activeOpacity={squatMax ? 0.7 : 1}
-                    disabled={!squatMax}
-                  >
-                    <Text variant="meta" weight="medium" tone="secondary">
-                      Squat
-                    </Text>
-                    <Text variant="body" weight="semiBold" tone="primary">
-                      {squatMax || '-'}
-                    </Text>
-                  </TouchableOpacity>
-                  <TouchableOpacity
-                    style={[
-                      styles.big3Item,
-                      {
-                        backgroundColor: selectedLiftId === MAIN_LIFTS.DEADLIFT ? tint(currentTheme.colors.primary) : currentTheme.colors.background,
-                        borderColor: selectedLiftId === MAIN_LIFTS.DEADLIFT ? currentTheme.colors.primary : currentTheme.colors.border,
-                      }
-                    ]}
-                    onPress={() => deadliftMax ? loadLiftHistory(MAIN_LIFTS.DEADLIFT) : null}
-                    activeOpacity={deadliftMax ? 0.7 : 1}
-                    disabled={!deadliftMax}
-                  >
-                    <Text variant="meta" weight="medium" tone="secondary">
-                      Deadlift
-                    </Text>
-                    <Text variant="body" weight="semiBold" tone="primary">
-                      {deadliftMax || '-'}
-                    </Text>
-                  </TouchableOpacity>
-                </View>
-
-                {selectedLiftId && BIG_3.includes(selectedLiftId as typeof MAIN_LIFTS.BENCH_PRESS) &&
-                  renderLiftChart(selectedLiftId, "Estimated from your workout sessions")}
               </View>
+            ))
+          : null}
+      </View>
+    );
+  };
 
-              <StatStrip
-                items={[
-                  { value: workoutCount, label: 'Workouts' },
-                  { value: showcase?.totalPRs ?? 0, label: 'PRs' },
-                  { value: lifts.length, label: 'Exercises' },
-                  { value: Math.round(totalVolume).toLocaleString(), label: 'Total 1RM' },
-                ]}
-              />
-
-              {liftComparison && (
-                <View style={[styles.card]}>
-                  <View style={styles.comparisonHeader}>
-                    <Text variant="body" weight="semiBold" tone="primary">
-                      You vs @{user.username}
-                    </Text>
-                    <View style={styles.comparisonSummary}>
-                      <Text
-                        variant="emphasis"
-                        weight="bold"
-                        style={{
-                          color: liftComparison.myWins > liftComparison.theirWins
-                            ? trend.up
-                            : liftComparison.myWins < liftComparison.theirWins
-                              ? trend.down
-                              : ink.muted
-                        }}
-                      >
-                        {liftComparison.myWins}-{liftComparison.theirWins}
-                      </Text>
-                    </View>
-                  </View>
-                  <View style={styles.comparisonChips}>
-                    <TouchableOpacity
-                      style={[
-                        styles.comparisonChip,
-                        {
-                          backgroundColor: comparisonMode === 'weight' ? currentTheme.colors.primary : currentTheme.colors.background,
-                          borderColor: comparisonMode === 'weight' ? currentTheme.colors.primary : currentTheme.colors.border,
-                        }
-                      ]}
-                      onPress={() => { setComparisonMode('weight'); setShowAllComparisons(false); }}
-                      activeOpacity={0.7}
-                    >
-                      <Text
-                        variant="meta"
-                        weight="semiBold"
-                        style={{ color: comparisonMode === 'weight' ? '#FFFFFF' : currentTheme.colors.text + '80' }}
-                      >
-                        By Weight
-                      </Text>
-                    </TouchableOpacity>
-                    <TouchableOpacity
-                      style={[
-                        styles.comparisonChip,
-                        {
-                          backgroundColor: comparisonMode === 'percentile' ? currentTheme.colors.primary : currentTheme.colors.background,
-                          borderColor: comparisonMode === 'percentile' ? currentTheme.colors.primary : currentTheme.colors.border,
-                        }
-                      ]}
-                      onPress={() => { setComparisonMode('percentile'); setShowAllComparisons(false); }}
-                      activeOpacity={0.7}
-                    >
-                      <Text
-                        variant="meta"
-                        weight="semiBold"
-                        style={{ color: comparisonMode === 'percentile' ? '#FFFFFF' : currentTheme.colors.text + '80' }}
-                      >
-                        By Percentile
-                      </Text>
-                    </TouchableOpacity>
-                  </View>
-                  <View style={[styles.comparisonHeaderRow, { borderBottomColor: currentTheme.colors.border }]}>
-                    <Text variant="meta" weight="semiBold" tone="muted" style={styles.comparisonColumnHeader}>You</Text>
-                    <Text variant="meta" weight="semiBold" tone="muted" style={[styles.comparisonColumnHeader, { flex: 1, textAlign: 'center' }]}>Exercise</Text>
-                    <Text variant="meta" weight="semiBold" tone="muted" style={styles.comparisonColumnHeader}>Them</Text>
-                  </View>
-                  <View style={styles.comparisonList}>
-                    {(showAllComparisons ? liftComparison.comparisons : liftComparison.comparisons.slice(0, 4)).map((comp) => {
-                      const diff = comp.myValue - comp.theirValue;
-                      const diffText = diff > 0 ? `+${diff}` : `${diff}`;
-                      return (
-                        <View key={comp.exerciseId} style={styles.comparisonRow}>
-                          <View style={[
-                            styles.comparisonValuePill,
-                            comp.iWin && !comp.isTie && { backgroundColor: tint(trend.up) }
-                          ]}>
-                            <Text
-                              variant="meta"
-                              weight="semiBold"
-                              style={{ color: comp.iWin && !comp.isTie ? trend.up : currentTheme.colors.text }}
-                            >
-                              {comp.myValue}{comparisonMode === 'percentile' ? '%' : ''}
-                            </Text>
-                          </View>
-                          <View style={styles.comparisonMiddle}>
-                            <Text variant="meta" tone="secondary" style={styles.comparisonExercise} numberOfLines={1}>
-                              {comp.name}
-                            </Text>
-                            {!comp.isTie && (
-                              <Text
-                                variant="meta"
-                                weight="semiBold"
-                                style={[
-                                  styles.comparisonDiff,
-                                  { color: diff > 0 ? trend.up : trend.down }
-                                ]}
-                              >
-                                {diffText}{comparisonMode === 'percentile' ? '%' : ''}
-                              </Text>
-                            )}
-                          </View>
-                          <View style={styles.comparisonValuePill}>
-                            <Text variant="meta" weight="semiBold" tone="primary">
-                              {comp.theirValue}{comparisonMode === 'percentile' ? '%' : ''}
-                            </Text>
-                          </View>
-                        </View>
-                      );
-                    })}
-                  </View>
-                  {liftComparison.comparisons.length > 4 && (
-                    <TouchableOpacity
-                      style={[styles.showMoreButton, { borderColor: currentTheme.colors.border }]}
-                      onPress={() => setShowAllComparisons(!showAllComparisons)}
-                      activeOpacity={0.7}
-                    >
-                      <Text variant="meta" weight="semiBold">
-                        {showAllComparisons ? 'Show less' : `Show ${liftComparison.comparisons.length - 4} more`}
-                      </Text>
-                      <Ionicons
-                        name={showAllComparisons ? 'chevron-up' : 'chevron-down'}
-                        size={14}
-                        color={currentTheme.colors.primary}
-                      />
-                    </TouchableOpacity>
-                  )}
-                  <Text variant="meta" tone="faint" style={styles.comparisonFooter}>
-                    Comparing {liftComparison.comparisons.length} shared exercises ({comparisonMode === 'percentile' ? 'percentile' : '1RM lbs'})
-                  </Text>
-                </View>
-              )}
-
-              {showcase && showcase.rarest.length > 0 && (
-                <View style={[styles.card]}>
-                  <View style={styles.cardHeader}>
-                    <Text variant="body" weight="semiBold" tone="primary">
-                      Rarest Achievements
-                    </Text>
-                    <Text variant="meta" tone="muted">
-                      {showcase.totalAchievements} earned
-                    </Text>
-                  </View>
-                  <View style={styles.showcaseGrid}>
-                    {showcase.rarest.map(m => (
-                      <TouchableOpacity
-                        key={m.id}
-                        style={styles.showcaseCell}
-                        activeOpacity={0.7}
-                        onPress={() => setSpotlight({ ...m, earnedLabel: `@${user.username}` })}
-                        accessibilityRole="button"
-                        accessibilityLabel={m.title}
-                      >
-                        <AchievementBadge icon={m.icon} emblem={emblemFor(m.id)} rarity={m.rarity} size={40} />
-                        <Text variant="meta" weight="medium" tone="primary" numberOfLines={1} style={styles.showcaseTitle}>
-                          {m.title}
-                        </Text>
-                        <Text variant="meta" weight="semiBold" style={{ color: RARITY_META[m.rarity].accent }}>
-                          {RARITY_META[m.rarity].label}
-                        </Text>
-                      </TouchableOpacity>
-                    ))}
-                  </View>
-                </View>
-              )}
-
-              {otherLifts.length > 0 && (
-                <View style={[styles.card]}>
-                  <Text variant="body" weight="semiBold" tone="primary">
-                    Top Lifts
-                  </Text>
-                  <View style={styles.liftsList}>
-                    {otherLifts.map((lift) => {
-                      const isSelected = selectedLiftId === lift.exercise_id && !BIG_3.includes(selectedLiftId as typeof MAIN_LIFTS.BENCH_PRESS);
-                      return (
-                        <TouchableOpacity
-                          key={lift.exercise_id}
-                          style={[
-                            styles.liftRowInteractive,
-                            {
-                              backgroundColor: currentTheme.colors.background,
-                              borderColor: isSelected ? currentTheme.colors.primary : currentTheme.colors.border,
-                              borderWidth: isSelected ? 1.5 : 1,
-                            },
-                          ]}
-                          onPress={() => loadLiftHistory(lift.exercise_id)}
-                          activeOpacity={0.7}
-                        >
-                          <View style={styles.liftRowLeft}>
-                            <Text variant="meta" weight="medium" tone="primary">
-                              {getExerciseName(lift.exercise_id)}
-                            </Text>
-                            <Text variant="meta" weight="semiBold" tone="secondary">
-                              {Math.round(lift.estimated_1rm)} lbs
-                            </Text>
-                          </View>
-                          <View style={[styles.liftChevron, { backgroundColor: isSelected ? tint(currentTheme.colors.primary) : currentTheme.colors.border + '50' }]}>
-                            <Ionicons
-                              name={isSelected ? 'chevron-up' : 'chevron-forward'}
-                              size={16}
-                              color={isSelected ? currentTheme.colors.primary : ink.muted}
-                            />
-                          </View>
-                        </TouchableOpacity>
-                      );
-                    })}
-                  </View>
-
-                  {selectedLiftId && !BIG_3.includes(selectedLiftId as typeof MAIN_LIFTS.BENCH_PRESS) &&
-                    renderLiftChart(selectedLiftId, "Tap points to see exact values")}
-                </View>
-              )}
-
-              {recentWorkouts.length > 0 && (
-                <View style={[styles.card]}>
-                  <Text variant="body" weight="semiBold" tone="primary">
-                    Recent Workouts
-                  </Text>
-                  <View style={styles.workoutsList}>
-                    {recentWorkouts.map((workout) => {
-                      const isExpanded = expandedWorkoutId === workout.id;
-                      return (
-                        <View key={workout.id}>
-                          <TouchableOpacity
-                            style={[
-                              styles.workoutRowInteractive,
-                              {
-                                backgroundColor: currentTheme.colors.background,
-                                borderColor: isExpanded ? currentTheme.colors.primary : currentTheme.colors.border,
-                                borderWidth: isExpanded ? 1.5 : 1,
-                              }
-                            ]}
-                            onPress={() => setExpandedWorkoutId(isExpanded ? null : workout.id)}
-                            activeOpacity={0.7}
-                          >
-                            <View style={styles.workoutRowContent}>
-                              <View style={styles.workoutRowTop}>
-                                <Text variant="body" weight="semiBold" tone="primary" style={styles.workoutTitle}>
-                                  {workout.title}
-                                </Text>
-                                <Text variant="meta" weight="regular" tone="muted">
-                                  {formatRelativeTime(workout.created_at)}
-                                </Text>
-                              </View>
-                              <Text variant="meta" weight="regular" tone="secondary">
-                                {workout.exercise_count} exercises · {formatDurationWords(workout.duration_seconds)} · {formatVolume(workout.total_volume, 'lbs')}
-                              </Text>
-                            </View>
-                            <View style={[styles.workoutChevron, { backgroundColor: isExpanded ? tint(currentTheme.colors.primary) : currentTheme.colors.border + '50' }]}>
-                              <Ionicons
-                                name={isExpanded ? 'chevron-up' : 'chevron-down'}
-                                size={16}
-                                color={isExpanded ? currentTheme.colors.primary : ink.muted}
-                              />
-                            </View>
-                          </TouchableOpacity>
-
-                          {isExpanded && workout.exercises && workout.exercises.length > 0 && (
-                            <View style={[
-                              styles.workoutExercisesExpanded,
-                              {
-                                backgroundColor: currentTheme.colors.background,
-                                borderColor: currentTheme.colors.primary,
-                              }
-                            ]}>
-                              {workout.exercises.map((exercise, exIndex) => (
-                                <View
-                                  key={exIndex}
-                                  style={[
-                                    styles.workoutExerciseRow,
-                                    exIndex < workout.exercises.length - 1 && {
-                                      borderBottomWidth: StyleSheet.hairlineWidth,
-                                      borderBottomColor: currentTheme.colors.border + '50',
-                                    }
-                                  ]}
-                                >
-                                  <View style={styles.workoutExerciseLeft}>
-                                    <Text variant="meta" weight="medium" tone="primary">
-                                      {exercise.name}
-                                    </Text>
-                                    <Text variant="meta" weight="regular" tone="muted">
-                                      {exercise.sets} sets
-                                    </Text>
-                                  </View>
-                                  <View style={styles.workoutExerciseRight}>
-                                    <Text variant="meta" weight="semiBold" tone="secondary">
-                                      {exercise.bestSet}
-                                    </Text>
-                                    {exercise.isPR && (
-                                      <View style={[styles.prBadge, { backgroundColor: '#FFD700' }]}>
-                                        <Text variant="meta" weight="bold" style={styles.prBadgeText}>PR</Text>
-                                      </View>
-                                    )}
-                                  </View>
-                                </View>
-                              ))}
-                            </View>
-                          )}
-                        </View>
-                      );
-                    })}
-                  </View>
-                </View>
-              )}
-
-              {lifts.length === 0 && (
-                <EmptyState
-                  art={require('@/assets/achievements/barbell.png')}
-                  title="No lifts yet"
-                  subtitle={`@${user.username} hasn't logged any tracked lifts.`}
+  return (
+    <ScreenModal visible={visible} onClose={onClose} title="Profile">
+      <ScrollView contentContainerStyle={styles.content}>
+        {isLoading ? (
+          <>
+            <SkeletonCard variant="profile-header" />
+            <SkeletonCard variant="stats" />
+            <SkeletonCard variant="stats" />
+          </>
+        ) : (
+          <>
+            <View style={styles.header}>
+              {renderIdentity()}
+              {featured ? (
+                <TouchableOpacity
+                  style={styles.featured}
+                  activeOpacity={0.7}
+                  onPress={() => showAchievement(featured)}
+                  accessibilityRole="button"
+                  accessibilityLabel={featured.title}
+                >
+                  <AchievementBadge icon={featured.icon} emblem={emblemFor(featured.id)} rarity={featured.rarity} size={28} />
+                  <Text variant="meta" weight="medium" tone="primary">{featured.title}</Text>
+                </TouchableOpacity>
+              ) : null}
+              {renderLinks()}
+              {/* No friend button on your own profile (reachable via the feed header). */}
+              {!isSelf ? (
+                <StatusButton
+                  title={isFriend ? 'Friends' : 'Add friend'}
+                  icon={isFriend ? 'checkmark' : 'person-add'}
+                  variant={isFriend ? 'secondary' : 'primary'}
+                  onPress={handleToggleFriend}
+                  disabled={isFriendLoading}
                 />
-              )}
-            </>
-          )}
-        </ScrollView>
-      </SafeAreaView>
+              ) : null}
+            </View>
 
-      {user?.profile_picture_url && (
+            {percentileData && overallPercentile !== null ? (
+              <StrengthRadarCard
+                overallPercentile={Math.round(overallPercentile)}
+                muscleGroups={percentileData.muscle_groups}
+                topContributions={enhancedTopContributions}
+              />
+            ) : null}
+
+            {sparkHistory.length >= 2 && tierColor ? (
+              <View>
+                <View style={styles.sectionHeader}>
+                  <SectionLabel style={styles.sectionTitle}>Strength over time</SectionLabel>
+                  {sparkDelta !== 0 ? (
+                    <Text variant="meta" weight="medium" style={{ color: sparkDelta > 0 ? trend.up : trend.down }}>
+                      {sparkDelta > 0 ? '+' : ''}{sparkDelta} since {sparkSince}
+                    </Text>
+                  ) : null}
+                </View>
+                <PercentileSparkline history={sparkHistory} color={tierColor} />
+              </View>
+            ) : null}
+
+            {totals.length > 0 ? <StatStrip items={totals} /> : null}
+
+            {renderComparison()}
+
+            {shownLifts.length > 0 ? (
+              <View>
+                <SectionLabel>Best lifts</SectionLabel>
+                {big3Total > 0 ? (
+                  <View style={styles.club}>
+                    <Text variant="meta" tone="muted">
+                      {big3Total >= CLUB_LBS
+                        ? `${big3Total} lbs total. In the 1,000 lb club.`
+                        : `${big3Total} of 1,000 lbs across squat, bench and deadlift`}
+                    </Text>
+                    <SoftBar progress={big3Total / CLUB_LBS} color={ink.secondary} />
+                  </View>
+                ) : null}
+                {shownLifts.map(lift => {
+                  const isSelected = selectedLiftId === lift.exercise_id;
+                  return (
+                    <View key={lift.exercise_id}>
+                      <StatRow
+                        label={getExerciseName(lift.exercise_id)}
+                        value={`${Math.round(lift.estimated_1rm)} lbs`}
+                        expanded={isSelected}
+                        onPress={() => loadLiftHistory(lift.exercise_id)}
+                      />
+                      {isSelected ? renderLiftChart(lift.exercise_id) : null}
+                    </View>
+                  );
+                })}
+              </View>
+            ) : (
+              <EmptyState
+                art={require('@/assets/achievements/barbell.png')}
+                title="No lifts yet"
+                subtitle={`@${user.username} has not logged any tracked lifts.`}
+              />
+            )}
+
+            {showcase && showcase.rarest.length > 0 ? (
+              <View>
+                <View style={styles.sectionHeader}>
+                  <SectionLabel style={styles.sectionTitle}>Rarest achievements</SectionLabel>
+                  <Text variant="meta" tone="muted">{showcase.totalAchievements} earned</Text>
+                </View>
+                <View style={styles.showcase}>
+                  {showcase.rarest.map(m => (
+                    <TouchableOpacity
+                      key={m.id}
+                      style={styles.showcaseCell}
+                      activeOpacity={0.7}
+                      onPress={() => showAchievement(m)}
+                      accessibilityRole="button"
+                      accessibilityLabel={m.title}
+                    >
+                      <AchievementBadge icon={m.icon} emblem={emblemFor(m.id)} rarity={m.rarity} size={48} />
+                      <Text variant="meta" tone="secondary" numberOfLines={2} style={styles.showcaseTitle}>{m.title}</Text>
+                    </TouchableOpacity>
+                  ))}
+                </View>
+              </View>
+            ) : null}
+
+            {recentWorkouts.length > 0 ? (
+              <View>
+                <SectionLabel>Recent workouts</SectionLabel>
+                {recentWorkouts.map(renderWorkout)}
+              </View>
+            ) : null}
+          </>
+        )}
+      </ScrollView>
+
+      {user.profile_picture_url ? (
         <Modal
           visible={showFullScreenPicture}
           transparent
@@ -1080,377 +702,63 @@ export default function UserProfileModal({ visible, onClose, user }: UserProfile
           onRequestClose={() => setShowFullScreenPicture(false)}
         >
           <TouchableOpacity
-            style={styles.fullScreenContainer}
+            style={styles.fullScreen}
             activeOpacity={1}
             onPress={() => setShowFullScreenPicture(false)}
+            accessibilityLabel="Close picture"
           >
-            <Image
-              source={{ uri: user.profile_picture_url }}
-              style={styles.fullScreenImage}
-              resizeMode="contain"
-            />
-            <View style={styles.fullScreenCloseButton}>
-              <IconButton
-                icon="close"
-                onPress={() => setShowFullScreenPicture(false)}
-                style={{ backgroundColor: 'rgba(0, 0, 0, 0.5)' }}
-                iconColor="#FFFFFF"
-              />
-            </View>
+            <Image source={{ uri: user.profile_picture_url }} style={styles.fullScreenImage} resizeMode="contain" />
           </TouchableOpacity>
         </Modal>
-      )}
+      ) : null}
 
       <AchievementModal item={spotlight} onClose={() => setSpotlight(null)} />
-    </Modal>
+    </ScreenModal>
   );
 }
 
 const styles = StyleSheet.create({
-  header: {
+  content: { paddingHorizontal: screenGutter, paddingVertical: space.section, gap: space.section },
+  header: { gap: space.lg },
+  identity: { flexDirection: 'row', alignItems: 'center', gap: space.lg },
+  identityText: { flex: 1, gap: space.xs / 2 },
+  featured: { flexDirection: 'row', alignItems: 'center', gap: space.sm, alignSelf: 'flex-start' },
+  links: { flexDirection: 'row', alignItems: 'center', gap: space.sm },
+  discord: {
     flexDirection: 'row',
     alignItems: 'center',
-    justifyContent: 'space-between',
-    paddingHorizontal: screenGutter,
+    gap: space.sm,
+    height: 40,
+    paddingHorizontal: space.md,
+    borderRadius: radius.pill,
+    backgroundColor: surface.raised,
+  },
+  sectionHeader: { flexDirection: 'row', alignItems: 'center', gap: space.md, marginBottom: space.sm },
+  sectionTitle: { flex: 1, marginBottom: 0 },
+  comparisonRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: space.sm,
     paddingVertical: space.md,
     borderBottomWidth: StyleSheet.hairlineWidth,
   },
-  scrollContent: {
-    paddingHorizontal: screenGutter,
-    paddingVertical: space.lg,
-    gap: space.lg,
-  },
-  loadingStack: {
-    gap: space.lg,
-  },
-  featuredRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: space.sm,
-    marginTop: space.sm,
-    alignSelf: 'flex-start',
-  },
-  userHeader: {
-    flexDirection: 'row',
-    alignItems: 'flex-start',
-    justifyContent: 'space-between',
-    paddingVertical: space.sm,
-    paddingHorizontal: space.xs,
-  },
-  userHeaderRight: {
-    alignItems: 'flex-end',
-    gap: space.sm,
-    marginLeft: space.lg,
-  },
-  metaCol: {
-    alignItems: 'flex-end',
-    gap: space.xs,
-  },
-  metaText: {
-    textAlign: 'right',
-  },
-  avatarGlow: {
-    shadowOpacity: 0.45,
-    shadowRadius: 12,
-    shadowOffset: { width: 0, height: 0 },
-  },
-  ambientTop: {
-    position: 'absolute',
-    top: 0,
-    left: 0,
-    right: 0,
-    height: '45%',
-  },
-  ambientBottom: {
-    position: 'absolute',
-    bottom: 0,
-    left: 0,
-    right: 0,
-    height: '35%',
-  },
-  userInfoLeft: {
-    flex: 1,
-    gap: space.sm,
-  },
-  nameRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: space.sm,
-  },
-  avatar: {
-    width: 72,
-    height: 72,
-    borderRadius: 36,
-    justifyContent: 'center',
-    alignItems: 'center',
-  },
-  avatarImage: {
-    width: 72,
-    height: 72,
-    borderRadius: 36,
-  },
-  socialLinksRow: {
-    flexDirection: 'row',
-    gap: space.sm,
-    marginTop: space.sm,
-  },
-  socialButton: {
-    width: 36,
-    height: 36,
-    borderRadius: radius.control,
-    justifyContent: 'center',
-    alignItems: 'center',
-  },
-  card: {
-    paddingVertical: space.lg,
-    gap: space.md,
-    borderBottomWidth: StyleSheet.hairlineWidth
-  },
-  cardHeader: {
-    flexDirection: 'row',
-    justifyContent: 'space-between',
-    alignItems: 'center',
-  },
-  progressBarContainer: {
-    height: 6,
-    borderRadius: 3,
-    overflow: 'hidden',
-  },
-  progressBar: {
-    height: '100%',
-    borderRadius: 3,
-  },
-  progressText: {
-    textAlign: 'center',
-  },
-  big3Container: {
-    flexDirection: 'row',
-    marginTop: space.xs,
-    gap: space.sm,
-  },
-  big3Item: {
-    flex: 1,
-    alignItems: 'center',
-    gap: space.xs,
-    paddingVertical: space.md,
-    paddingHorizontal: space.sm,
-    borderRadius: radius.control,
-    borderWidth: 1,
-  },
-  showcaseGrid: {
-    flexDirection: 'row',
-    flexWrap: 'wrap',
-    rowGap: space.lg,
-  },
-  showcaseCell: {
-    flexBasis: '33.3%',
-    alignItems: 'center',
-    gap: space.xs,
-    paddingHorizontal: space.xs,
-  },
-  showcaseTitle: {
-    textAlign: 'center',
-    maxWidth: '100%',
-  },
-  liftsList: {
-    gap: space.sm,
-  },
-  liftRowInteractive: {
-    flexDirection: 'row',
-    justifyContent: 'space-between',
-    alignItems: 'center',
-    paddingVertical: space.md,
-    paddingHorizontal: space.lg,
-    borderRadius: radius.card,
-  },
-  liftRowLeft: {
-    flex: 1,
-    gap: space.xs,
-  },
-  liftChevron: {
-    width: 28,
-    height: 28,
-    borderRadius: 14,
-    justifyContent: 'center',
-    alignItems: 'center',
-  },
-  chartContainer: {
-    marginTop: space.md,
-    borderTopWidth: StyleSheet.hairlineWidth,
-    paddingTop: space.sm,
-  },
-  chartLoading: {
-    height: 200,
-    justifyContent: 'center',
-    alignItems: 'center',
-  },
-  noHistoryContainer: {
-    paddingVertical: space.section,
-    alignItems: 'center',
-    gap: space.sm,
-  },
-  noHistoryText: {
-    textAlign: 'center',
-  },
-  workoutsList: {
-    gap: space.sm,
-  },
-  workoutRowInteractive: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    paddingVertical: space.md,
-    paddingLeft: space.lg,
-    paddingRight: space.md,
-    borderRadius: radius.card,
-  },
-  workoutRowContent: {
-    flex: 1,
-    gap: space.xs,
-  },
-  workoutRowTop: {
-    flexDirection: 'row',
-    justifyContent: 'space-between',
-    alignItems: 'center',
-  },
-  workoutTitle: {
-    flex: 1,
-  },
-  workoutChevron: {
-    width: 28,
-    height: 28,
-    borderRadius: 14,
-    justifyContent: 'center',
-    alignItems: 'center',
-    marginLeft: space.md,
-  },
-  workoutExercisesExpanded: {
-    marginTop: -4,
-    marginBottom: space.xs,
-    paddingHorizontal: space.lg,
-    paddingVertical: space.sm,
-    borderRadius: radius.card,
-    borderWidth: 1.5,
-    borderTopWidth: 0,
-    borderTopLeftRadius: 0,
-    borderTopRightRadius: 0,
-  },
-  workoutExerciseRow: {
-    flexDirection: 'row',
-    justifyContent: 'space-between',
-    alignItems: 'center',
-    paddingVertical: space.sm,
-  },
-  workoutExerciseLeft: {
-    flex: 1,
-    gap: space.xs,
-  },
-  workoutExerciseRight: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: space.sm,
-  },
-  prBadge: {
-    paddingHorizontal: 6,
-    paddingVertical: 2,
-    borderRadius: radius.badge,
-  },
-  prBadgeText: {
-    color: '#000',
-  },
-  friendButton: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'center',
-    gap: space.sm,
-    height: 40,
-    paddingHorizontal: space.lg,
-    borderRadius: radius.control,
-  },
-  fullScreenContainer: {
+  comparisonName: { flex: 1 },
+  comparisonValue: { width: 56, textAlign: 'right', fontVariant: ['tabular-nums'] },
+  more: { marginTop: space.md },
+  club: { gap: space.sm, marginBottom: space.sm },
+  chartLoading: { paddingVertical: space.section },
+  note: { paddingVertical: space.lg },
+  showcase: { flexDirection: 'row', flexWrap: 'wrap', rowGap: space.lg, marginTop: space.sm },
+  showcaseCell: { width: '33.33%', alignItems: 'center', gap: space.sm, paddingHorizontal: space.xs },
+  showcaseTitle: { textAlign: 'center' },
+  workout: { borderBottomWidth: StyleSheet.hairlineWidth, paddingVertical: space.md, gap: space.md },
+  workoutHeader: { flexDirection: 'row', alignItems: 'center', gap: space.md },
+  workoutExercise: { flexDirection: 'row', alignItems: 'center', gap: space.sm },
+  fullScreen: {
     flex: 1,
     backgroundColor: 'rgba(0, 0, 0, 0.95)',
     justifyContent: 'center',
     alignItems: 'center',
   },
-  fullScreenImage: {
-    width: '100%',
-    height: '100%',
-  },
-  fullScreenCloseButton: {
-    position: 'absolute',
-    top: 60,
-    right: 20,
-  },
-  comparisonHeader: {
-    flexDirection: 'row',
-    justifyContent: 'space-between',
-    alignItems: 'center',
-    marginBottom: space.md,
-  },
-  comparisonSummary: {
-    flexDirection: 'row',
-    alignItems: 'center',
-  },
-  comparisonHeaderRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    paddingBottom: space.sm,
-    marginBottom: space.xs,
-    borderBottomWidth: StyleSheet.hairlineWidth,
-  },
-  comparisonColumnHeader: {
-    textTransform: 'uppercase',
-    letterSpacing: 0.5,
-    width: 56,
-  },
-  comparisonList: {
-    gap: space.sm,
-  },
-  comparisonRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    paddingVertical: space.xs,
-  },
-  comparisonValuePill: {
-    width: 56,
-    paddingVertical: space.xs,
-    paddingHorizontal: space.sm,
-    borderRadius: radius.badge,
-    alignItems: 'center',
-  },
-  comparisonMiddle: {
-    flex: 1,
-    alignItems: 'center',
-    paddingHorizontal: space.xs,
-  },
-  comparisonExercise: {
-    textAlign: 'center',
-  },
-  comparisonDiff: {
-    marginTop: space.xs,
-  },
-  comparisonFooter: {
-    textAlign: 'center',
-    marginTop: space.md,
-  },
-  showMoreButton: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'center',
-    gap: space.xs,
-    paddingVertical: space.md,
-    marginTop: space.sm,
-    borderTopWidth: StyleSheet.hairlineWidth,
-  },
-  comparisonChips: {
-    flexDirection: 'row',
-    gap: space.sm,
-    marginBottom: space.md,
-  },
-  comparisonChip: {
-    paddingHorizontal: space.md,
-    paddingVertical: space.sm,
-    borderRadius: radius.pill,
-    borderWidth: 1,
-  },
+  fullScreenImage: { width: '100%', height: '100%' },
 });

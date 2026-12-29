@@ -1024,6 +1024,153 @@ export const MALE_STANDARDS: Record<string, StrengthStandard> = {
     elite:        1.00,      // SL Advanced
     god:          1.35,      // SL Elite
   },
+  't-bar-row-machine': { // strengthlevel.com/strength-standards/t-bar-row
+    beginner: 0.5,
+    intermediate: 0.75,
+    advanced: 1.0,
+    elite: 1.5,
+    god: 2.0,
+  },
+  'lat-pulldown-machine': { // strengthlevel.com/strength-standards/lat-pulldown
+    beginner: 0.5,
+    intermediate: 0.75,
+    advanced: 1.0,
+    elite: 1.5,
+    god: 1.75,
+  },
+  'reverse-pec-deck-machine': { // strengthlevel.com/strength-standards/machine-reverse-fly
+    beginner: 0.25,
+    intermediate: 0.5,
+    advanced: 0.75,
+    elite: 1.25,
+    god: 1.5,
+  },
+  'back-extension-machine': { // strengthlevel.com/strength-standards/machine-back-extension
+    beginner: 0.5,
+    intermediate: 1.0,
+    advanced: 1.25,
+    elite: 2.0,
+    god: 2.5,
+  },
+  'crunch-machine': { // strengthlevel.com/strength-standards/machine-seated-crunch
+    beginner: 0.25,
+    intermediate: 0.5,
+    advanced: 1.0,
+    elite: 1.5,
+    god: 2.0,
+  },
+  'machine-crunch-machine': { // strengthlevel.com/strength-standards/machine-seated-crunch
+    beginner: 0.25,
+    intermediate: 0.5,
+    advanced: 1.0,
+    elite: 1.5,
+    god: 2.0,
+  },
+  'y-raise-dumbbells': { // strengthlevel.com/strength-standards/dumbbell-incline-y-raise
+    beginner: 0.03,
+    intermediate: 0.1,
+    advanced: 0.2,
+    elite: 0.4,
+    god: 0.65,
+  },
+  'wrist-curl-barbell': { // strengthlevel.com/strength-standards/wrist-curl
+    beginner: 0.1,
+    intermediate: 0.25,
+    advanced: 0.55,
+    elite: 0.95,
+    god: 1.45,
+  },
+  'reverse-wrist-curl-barbell': { // strengthlevel.com/strength-standards/reverse-wrist-curl
+    beginner: 0.08,
+    intermediate: 0.25,
+    advanced: 0.5,
+    elite: 1.0,
+    god: 1.5,
+  },
+  'reverse-lunge-dumbbells': { // strengthlevel.com/strength-standards/dumbbell-lunge
+    beginner: 0.1,
+    intermediate: 0.2,
+    advanced: 0.4,
+    elite: 0.6,
+    god: 0.8,
+  },
+  'single-leg-romanian-deadlift-dumbbells': { // strengthlevel.com/strength-standards/single-leg-dumbbell-deadlift
+    beginner: 0.1,
+    intermediate: 0.25,
+    advanced: 0.45,
+    elite: 0.7,
+    god: 1.0,
+  },
+  'external-rotation-cables': { // strengthlevel.com/strength-standards/cable-external-rotation
+    beginner: 0.03,
+    intermediate: 0.1,
+    advanced: 0.25,
+    elite: 0.55,
+    god: 0.9,
+  },
+  'vertical-leg-press-machine': { // strengthlevel.com/strength-standards/vertical-leg-press
+    beginner: 1.0,
+    intermediate: 1.75,
+    advanced: 2.75,
+    elite: 3.75,
+    god: 5.0,
+  },
+  'seated-leg-press-machine': { // strengthlevel.com/strength-standards/horizontal-leg-press
+    beginner: 0.75,
+    intermediate: 1.5,
+    advanced: 2.25,
+    elite: 3.25,
+    god: 4.25,
+  },
+  'single-leg-press-machine': { // strengthlevel.com/strength-standards/single-leg-press
+    beginner: 0.5,
+    intermediate: 1.0,
+    advanced: 1.5,
+    elite: 2.5,
+    god: 3.25,
+  },
+  'standing-leg-curl-machine': { // strengthlevel.com/strength-standards/standing-leg-curl
+    beginner: 0.1,
+    intermediate: 0.3,
+    advanced: 0.55,
+    elite: 0.95,
+    god: 1.35,
+  },
+  'viking-press-machine': { // strengthlevel.com/strength-standards/viking-press
+    beginner: 0.5,
+    intermediate: 0.75,
+    advanced: 1.25,
+    elite: 1.75,
+    god: 2.25,
+  },
+  'single-arm-row-cables': { // strengthlevel.com/strength-standards/one-arm-seated-cable-row
+    beginner: 0.25,
+    intermediate: 0.5,
+    advanced: 0.75,
+    elite: 1.1,
+    god: 1.45,
+  },
+  'overhead-curl-cables': { // strengthlevel.com/strength-standards/overhead-cable-curl
+    beginner: 0.1,
+    intermediate: 0.2,
+    advanced: 0.45,
+    elite: 0.7,
+    god: 1.05,
+  },
+  'single-arm-curl-cables': { // strengthlevel.com/strength-standards/one-arm-cable-bicep-curl
+    beginner: 0.1,
+    intermediate: 0.2,
+    advanced: 0.35,
+    elite: 0.55,
+    god: 0.75,
+  },
+  'leg-extension-cables': { // strengthlevel.com/strength-standards/cable-leg-extension
+    beginner: 0.25,
+    intermediate: 0.75,
+    advanced: 1.0,
+    elite: 1.75,
+    god: 2.25,
+  },
 };
 
 export const FEMALE_STANDARDS: Record<string, StrengthStandard> = {
@@ -2046,6 +2193,153 @@ export const FEMALE_STANDARDS: Record<string, StrengthStandard> = {
     elite:        0.70,      // SL Advanced
     god:          0.95,      // SL Elite
   },
+  't-bar-row-machine': { // strengthlevel.com/strength-standards/t-bar-row
+    beginner: 0.25,
+    intermediate: 0.4,
+    advanced: 0.7,
+    elite: 1.0,
+    god: 1.35,
+  },
+  'lat-pulldown-machine': { // strengthlevel.com/strength-standards/lat-pulldown
+    beginner: 0.35,
+    intermediate: 0.5,
+    advanced: 0.75,
+    elite: 0.95,
+    god: 1.25,
+  },
+  'reverse-pec-deck-machine': { // strengthlevel.com/strength-standards/machine-reverse-fly
+    beginner: 0.15,
+    intermediate: 0.3,
+    advanced: 0.45,
+    elite: 0.65,
+    god: 0.9,
+  },
+  'back-extension-machine': { // strengthlevel.com/strength-standards/machine-back-extension
+    beginner: 0.5,
+    intermediate: 0.75,
+    advanced: 1.0,
+    elite: 1.5,
+    god: 2.0,
+  },
+  'crunch-machine': { // strengthlevel.com/strength-standards/machine-seated-crunch
+    beginner: 0.2,
+    intermediate: 0.4,
+    advanced: 0.65,
+    elite: 0.95,
+    god: 1.35,
+  },
+  'machine-crunch-machine': { // strengthlevel.com/strength-standards/machine-seated-crunch
+    beginner: 0.2,
+    intermediate: 0.4,
+    advanced: 0.65,
+    elite: 0.95,
+    god: 1.35,
+  },
+  'y-raise-dumbbells': { // strengthlevel.com/strength-standards/dumbbell-incline-y-raise
+    beginner: 0.02,
+    intermediate: 0.05,
+    advanced: 0.15,
+    elite: 0.25,
+    god: 0.4,
+  },
+  'wrist-curl-barbell': { // strengthlevel.com/strength-standards/wrist-curl
+    beginner: 0.05,
+    intermediate: 0.15,
+    advanced: 0.35,
+    elite: 0.7,
+    god: 1.15,
+  },
+  'reverse-wrist-curl-barbell': { // strengthlevel.com/strength-standards/reverse-wrist-curl
+    beginner: 0.05,
+    intermediate: 0.15,
+    advanced: 0.35,
+    elite: 0.65,
+    god: 1.05,
+  },
+  'reverse-lunge-dumbbells': { // strengthlevel.com/strength-standards/dumbbell-lunge
+    beginner: 0.1,
+    intermediate: 0.2,
+    advanced: 0.3,
+    elite: 0.45,
+    god: 0.65,
+  },
+  'single-leg-romanian-deadlift-dumbbells': { // strengthlevel.com/strength-standards/single-leg-dumbbell-deadlift
+    beginner: 0.15,
+    intermediate: 0.2,
+    advanced: 0.35,
+    elite: 0.5,
+    god: 0.7,
+  },
+  'external-rotation-cables': { // strengthlevel.com/strength-standards/cable-external-rotation
+    beginner: 0.05,
+    intermediate: 0.1,
+    advanced: 0.2,
+    elite: 0.4,
+    god: 0.6,
+  },
+  'vertical-leg-press-machine': { // strengthlevel.com/strength-standards/vertical-leg-press
+    beginner: 0.75,
+    intermediate: 1.25,
+    advanced: 2.0,
+    elite: 3.0,
+    god: 4.25,
+  },
+  'seated-leg-press-machine': { // strengthlevel.com/strength-standards/horizontal-leg-press
+    beginner: 0.5,
+    intermediate: 1.0,
+    advanced: 1.75,
+    elite: 2.5,
+    god: 3.25,
+  },
+  'single-leg-press-machine': { // strengthlevel.com/strength-standards/single-leg-press
+    beginner: 0.25,
+    intermediate: 0.75,
+    advanced: 1.25,
+    elite: 1.75,
+    god: 2.5,
+  },
+  'standing-leg-curl-machine': { // strengthlevel.com/strength-standards/standing-leg-curl
+    beginner: 0.05,
+    intermediate: 0.2,
+    advanced: 0.45,
+    elite: 0.85,
+    god: 1.25,
+  },
+  'viking-press-machine': { // strengthlevel.com/strength-standards/viking-press
+    beginner: 0.25,
+    intermediate: 0.45,
+    advanced: 0.7,
+    elite: 1.0,
+    god: 1.35,
+  },
+  'single-arm-row-cables': { // strengthlevel.com/strength-standards/one-arm-seated-cable-row
+    beginner: 0.15,
+    intermediate: 0.3,
+    advanced: 0.5,
+    elite: 0.7,
+    god: 1.0,
+  },
+  'overhead-curl-cables': { // strengthlevel.com/strength-standards/overhead-cable-curl
+    beginner: 0.05,
+    intermediate: 0.15,
+    advanced: 0.3,
+    elite: 0.5,
+    god: 0.8,
+  },
+  'single-arm-curl-cables': { // strengthlevel.com/strength-standards/one-arm-cable-bicep-curl
+    beginner: 0.05,
+    intermediate: 0.1,
+    advanced: 0.2,
+    elite: 0.35,
+    god: 0.5,
+  },
+  'leg-extension-cables': { // strengthlevel.com/strength-standards/cable-leg-extension
+    beginner: 0.08,
+    intermediate: 0.25,
+    advanced: 0.75,
+    elite: 1.25,
+    god: 1.75,
+  },
 };
 
 // Age adjustment factors — strength peaks in 20s-30s, declines after (research-based)
@@ -2067,6 +2361,57 @@ export function getAgeCategory(age: number): string {
   return '65+';
 }
 
+// Lifts with no data of their own, graded on their closest relative. These are
+// always shown as estimates (lib/history/liftRank.ts).
+export const BORROWED_STANDARDS: Record<string, string> = {
+  'incline-chest-press-machine': 'bench-press-machine',
+  'decline-chest-press-machine': 'bench-press-machine',
+  'plate-loaded-chest-press-machine': 'bench-press-machine',
+  'plate-loaded-incline-press-machine': 'bench-press-machine',
+  'high-row-machine': 'seated-row-machine',
+  'low-row-machine': 'seated-row-machine',
+  'plate-loaded-row-machine': 'seated-row-machine',
+  'plate-loaded-lat-pulldown-machine': 'lat-pulldown-machine',
+  'plate-loaded-shoulder-press-machine': 'overhead-press-machine',
+  'preacher-curl-machine': 'machine-curl-machine',
+  'overhead-tricep-extension-machine': 'machine-tricep-extension-machine',
+  'kneeling-leg-curl-machine': 'standing-leg-curl-machine',
+  'donkey-calf-raise-machine': 'calf-raise-machine',
+  'glute-bridge-machine': 'hip-thrust-machine',
+  'landmine-row-barbell': 't-bar-row-barbell',
+  'walking-lunge-barbell': 'lunges-barbell',
+  'incline-bench-press-smith-machine': 'incline-bench-press-barbell',
+  'decline-bench-press-smith-machine': 'decline-bench-press-barbell',
+  'close-grip-bench-press-smith-machine': 'close-grip-bench-press-barbell',
+  'overhead-press-smith-machine': 'overhead-press-barbell',
+  'behind-the-neck-press-smith-machine': 'behind-the-neck-press-barbell',
+  'jm-press-smith-machine': 'jm-press-barbell',
+  'row-smith-machine': 'row-barbell',
+  'upright-row-smith-machine': 'upright-row-barbell',
+  'deadlift-smith-machine': 'deadlift-barbell',
+  'rack-pull-smith-machine': 'rack-pull-barbell',
+  'romanian-deadlift-smith-machine': 'romanian-deadlift-barbell',
+  'good-morning-smith-machine': 'good-morning-barbell',
+  'hip-thrust-smith-machine': 'hip-thrust-barbell',
+  'front-squat-smith-machine': 'front-squat-barbell',
+  'lunge-smith-machine': 'lunges-barbell',
+  'reverse-lunge-smith-machine': 'reverse-lunge-barbell',
+  'split-squat-smith-machine': 'split-squat-barbell',
+  'bulgarian-split-squat-smith-machine': 'split-squat-barbell',
+  'calf-raise-smith-machine': 'calf-raise-barbell',
+};
+
+export type StandardsSex = 'male' | 'female';
+
+/** Which table a profile is graded on. */
+export const standardsSex = (gender: Gender): StandardsSex => (gender === 'male' ? 'male' : 'female');
+
+/** Bodyweight-ratio standards for a lift, its own or its closest relative's. */
+export function standardFor(exerciseId: string, sex: StandardsSex): StrengthStandard | undefined {
+  const table = sex === 'female' ? FEMALE_STANDARDS : MALE_STANDARDS;
+  return table[exerciseId] ?? table[BORROWED_STANDARDS[exerciseId]];
+}
+
 export function calculateStrengthPercentile(
   liftWeight: number,
   bodyWeight: number,
@@ -2078,7 +2423,7 @@ export function calculateStrengthPercentile(
     return 0;
   }
 
-  const standards = gender === 'male' ? MALE_STANDARDS[exercise] : FEMALE_STANDARDS[exercise];
+  const standards = standardFor(exercise, standardsSex(gender));
 
   if (!standards) {
     return 50; // exercises without standards (e.g. secondary lifts) default to 50th percentile
@@ -2128,8 +2473,8 @@ export const TIER_COLORS: Record<StrengthTierBase, string> = {
   'A': '#9932CC', // Purple (Epic)
   'B': '#3558C0', // Deep Royal Blue (Rare)
   'C': '#2E8B57', // Sea Green (Uncommon)
-  'D': '#808080', // Gray (Common)
-  'E': '#808080', // Gray (Common)
+  'D': '#A8744A', // Bronze
+  'E': '#808080', // Gray
 };
 
 export function getBaseTier(tier: StrengthTier): StrengthTierBase {

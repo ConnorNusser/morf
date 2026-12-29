@@ -1,163 +1,124 @@
+// Strength by muscle group: the rank for the whole body or the tapped muscle,
+// the radar, and the lifts behind it.
 import Card from '@/components/Card';
-import ProgressBar from '@/components/ProgressBar';
 import RadarChart from '@/components/RadarChart';
-import { Text, View } from '@/components/Themed';
+import { Text } from '@/components/Themed';
 import TierBadge from '@/components/TierBadge';
-import { useTheme } from '@/contexts/ThemeContext';
-import { getNextTierInfo, getStrengthTier, getTierColor, RADAR_TIER_THRESHOLDS } from '@/lib/data/strengthStandards';
+import SoftBar from '@/components/ui/SoftBar';
+import { getNextTierInfo, RADAR_TIER_THRESHOLDS } from '@/lib/data/strengthStandards';
+import { tierFoil } from '@/lib/ui/tierFoil';
+import { space } from '@/lib/ui/tokens';
+import { convertWeightForPreference, getPercentileSuffix } from '@/lib/utils/utils';
 import { getCatalogExercise } from '@/lib/workout/exerciseCatalog';
-import { MuscleGroupPercentiles, TopContribution } from '@/types';
+import { MuscleGroup, MuscleGroupPercentiles, TopContribution, WeightUnit } from '@/types';
 import React, { useMemo, useState } from 'react';
-import { StyleSheet, TouchableOpacity } from 'react-native';
-
+import { StyleSheet, TouchableOpacity, View } from 'react-native';
 
 interface StrengthRadarCardProps {
   overallPercentile: number;
   muscleGroups: MuscleGroupPercentiles;
   topContributions: TopContribution[];
   showContributions?: boolean;
+  /** Most lifts listed at once. */
+  maxContributions?: number;
+  weightUnit?: WeightUnit;
 }
+
+const GROUPS = ['chest', 'back', 'shoulders', 'arms', 'legs', 'glutes'] as const;
+const cap = (s: string) => s.charAt(0).toUpperCase() + s.slice(1);
 
 export default function StrengthRadarCard({
   overallPercentile,
   muscleGroups,
   topContributions,
   showContributions = true,
+  maxContributions = 5,
+  weightUnit = 'lbs',
 }: StrengthRadarCardProps) {
-  const { currentTheme } = useTheme();
-  const [selectedIdx, setSelectedIdx] = useState<number>(-1);
+  const [selectedIdx, setSelectedIdx] = useState(-1);
+  const selected = selectedIdx >= 0 ? GROUPS[selectedIdx] : null;
 
-  const chartData = useMemo(() => {
-    const groups = ['chest', 'back', 'shoulders', 'arms', 'legs', 'glutes'] as const;
-    return groups.map(g => ({
-      label: g.charAt(0).toUpperCase() + g.slice(1),
-      value: muscleGroups[g] || 0,
-    }));
-  }, [muscleGroups]);
+  const chartData = useMemo(
+    () => GROUPS.map(g => ({ label: cap(g), value: muscleGroups[g] || 0 })),
+    [muscleGroups]
+  );
 
-  const getContributionsByMuscleGroup = useMemo(() => {
-    const map: Record<string, TopContribution[]> = {};
+  const contributions = useMemo(() => {
+    const sorted = [...topContributions].sort((a, b) => b.percentile - a.percentile);
+    if (!selected) return sorted;
+    return sorted.filter(c => getCatalogExercise(c.exercise_id)?.primaryMuscles?.includes(selected as MuscleGroup));
+  }, [topContributions, selected]);
 
-    topContributions.forEach(c => {
-      const workout = getCatalogExercise(c.exercise_id);
-      if (!workout) return;
-
-      const groups = workout.primaryMuscles || [];
-      groups.forEach((g: string) => {
-        const key = g.toLowerCase();
-        if (!map[key]) map[key] = [];
-        map[key].push(c);
-      });
-    });
-
-    Object.keys(map).forEach(k => map[k].sort((a, b) => b.percentile - a.percentile));
-    return map;
-  }, [topContributions]);
-
-  const tooltipDetails = useMemo(() => {
-    return chartData.map((group) => {
-      const groupContributions = getContributionsByMuscleGroup[group.label.toLowerCase()] || [];
-      return {
-        lines: groupContributions.slice(0, 3).map(c => `${c.name}: ${c.percentile}%`) || ['No data'],
-      };
-    });
-  }, [chartData, getContributionsByMuscleGroup]);
-
-  const filteredContributions = useMemo(() => {
-    if (selectedIdx < 0 || !chartData[selectedIdx]) {
-      return topContributions;
-    }
-    const selectedLabel = chartData[selectedIdx].label.toLowerCase();
-    return getContributionsByMuscleGroup[selectedLabel] || [];
-  }, [selectedIdx, chartData, topContributions, getContributionsByMuscleGroup]);
-
-  const nextTier = getNextTierInfo(overallPercentile);
-
-  const displayedPercentile = selectedIdx >= 0 && chartData[selectedIdx] ? chartData[selectedIdx].value : overallPercentile;
-  const displayedTierColor = getTierColor(getStrengthTier(displayedPercentile));
+  const percentile = selected ? muscleGroups[selected] || 0 : overallPercentile;
+  const next = getNextTierInfo(percentile);
 
   return (
-    <Card style={styles.card}>
-      <View style={[styles.headerRow, { backgroundColor: 'transparent' }]}>
-        <View style={[styles.tierSection, { backgroundColor: 'transparent' }]}>
-          <TierBadge
-            percentile={selectedIdx >= 0 && chartData[selectedIdx] ? chartData[selectedIdx].value : overallPercentile}
-            size="large"
-          />
-          {selectedIdx >= 0 && chartData[selectedIdx] && (
-            <Text style={[styles.selectedLabel, { color: currentTheme.colors.text + '90' }]}>
-              {chartData[selectedIdx].label}
+    <Card>
+      <View style={styles.header}>
+        <Text variant="body" weight="semiBold" tone="primary" style={styles.flex}>
+          {selected ? cap(selected) : 'Overall'}
+        </Text>
+        {selected ? (
+          <TouchableOpacity onPress={() => setSelectedIdx(-1)} hitSlop={12} accessibilityRole="button">
+            <Text variant="meta" weight="semiBold" tone="secondary">
+              Show overall
             </Text>
-          )}
-        </View>
-
-        <View style={[styles.percentileBlock, { backgroundColor: 'transparent' }]}>
-          {selectedIdx >= 0 ? (
-            <TouchableOpacity
-              onPress={() => setSelectedIdx(-1)}
-              style={[styles.clearButton, { backgroundColor: currentTheme.colors.primary + '15' }]}
-              hitSlop={{ top: 10, bottom: 10, left: 10, right: 10 }}
-            >
-              <Text style={[styles.clearButtonText, { color: currentTheme.colors.primary }]}>× Clear</Text>
-            </TouchableOpacity>
-          ) : null}
-          <Text style={[styles.percentileNumber, { color: currentTheme.colors.text }]}>
-            {selectedIdx >= 0 && chartData[selectedIdx] ? chartData[selectedIdx].value : overallPercentile}
-          </Text>
-          <Text style={[styles.percentileSub, { color: currentTheme.colors.text + '80' }]}>
-            {selectedIdx >= 0 ? 'group %' : 'percentile'}
-          </Text>
-        </View>
+          </TouchableOpacity>
+        ) : null}
       </View>
 
-      <ProgressBar
-        progress={displayedPercentile}
-        height={8}
-        style={{ marginVertical: 12 }}
-        color={displayedTierColor}
-      />
-
-      <Text style={[styles.nextTierHint, { color: currentTheme.colors.text + '70' }]}>
-        {nextTier.next ? `+${nextTier.needed}% to ${nextTier.next} Tier` : 'Maximum Tier Reached!'}
-      </Text>
+      {percentile > 0 ? (
+        <View style={styles.summary}>
+          <View style={styles.header}>
+            <Text variant="title" weight="bold" tone="primary" style={styles.flex}>
+              {percentile}
+              {getPercentileSuffix(percentile)}
+              <Text variant="meta" tone="muted">
+                {' percentile'}
+              </Text>
+            </Text>
+            <TierBadge percentile={percentile} size="large" variant="text" />
+          </View>
+          <SoftBar progress={percentile / 100} color={tierFoil(percentile).light} />
+          <Text variant="meta" tone="muted">
+            {next.next
+              ? `${next.needed} more percentile ${next.needed === 1 ? 'point' : 'points'} to ${next.next.replace('-', '−')}`
+              : 'Top rank reached'}
+          </Text>
+        </View>
+      ) : (
+        <Text variant="meta" tone="muted" style={styles.summary}>
+          Not logged yet
+        </Text>
+      )}
 
       <RadarChart
         data={chartData}
         tiers={RADAR_TIER_THRESHOLDS}
         selectedIndex={selectedIdx}
-        onPointPress={(i) => setSelectedIdx(i)}
-        details={tooltipDetails}
-        inlineTooltip={false}
+        onPointPress={setSelectedIdx}
       />
 
-
-      {showContributions && filteredContributions.length > 0 && (
-        <View style={[styles.contributionsSection, { backgroundColor: 'transparent' }]}>
-          <Text style={[styles.contributionsTitle, { color: currentTheme.colors.text, fontWeight: '600' }]}>
-            {selectedIdx >= 0 && chartData[selectedIdx] ? `${chartData[selectedIdx].label} Lifts` : 'Top Contributions'}
+      {showContributions && contributions.length > 0 && (
+        <View style={styles.lifts}>
+          <Text variant="body" weight="semiBold" tone="primary">
+            {selected ? `${cap(selected)} lifts` : 'Lifts'}
           </Text>
-          {filteredContributions.slice(0, 5).map((c, i) => {
-            const tier = getStrengthTier(c.percentile);
-            return (
-              <View
-                key={c.exercise_id || i}
-                style={[styles.contributionRow, { backgroundColor: 'transparent' }]}
-              >
-                <View style={[styles.contributionLeft, { backgroundColor: 'transparent' }]}>
-                  <Text style={[styles.contributionName, { color: currentTheme.colors.text }]}>{c.name}</Text>
-                  {c.weight && (
-                    <Text style={[styles.contributionWeight, { color: currentTheme.colors.text + '60' }]}>
-                      1RM: {c.weight} lbs
-                    </Text>
-                  )}
-                </View>
-                <View style={[styles.contributionRight, { backgroundColor: 'transparent' }]}>
-                  <TierBadge tier={tier} size="tiny" bordered={false} showTooltip={false} />
-                  <Text style={[styles.contributionPercent, { color: currentTheme.colors.text + '60' }]}>{c.percentile}%</Text>
-                </View>
+          {contributions.slice(0, maxContributions).map(c => (
+            <View key={c.exercise_id} style={styles.liftRow}>
+              <Text variant="body" tone="primary" numberOfLines={1} style={styles.flex}>
+                {c.name}
+              </Text>
+              {c.weight ? (
+                <Text variant="meta" tone="muted" style={styles.tabular}>
+                  {Math.round(convertWeightForPreference(c.weight, 'lbs', weightUnit))} {weightUnit}
+                </Text>
+              ) : null}
+              <View style={styles.mark}>
+                <TierBadge percentile={c.percentile} size="small" variant="text" showTooltip={false} />
               </View>
-            );
-          })}
+            </View>
+          ))}
         </View>
       )}
     </Card>
@@ -165,84 +126,11 @@ export default function StrengthRadarCard({
 }
 
 const styles = StyleSheet.create({
-  card: {
-    padding: 16,
-  },
-  headerRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-  },
-  tierSection: {
-    alignItems: 'flex-start',
-  },
-  selectedLabel: {
-    fontSize: 12,
-    marginTop: 6,
-    textTransform: 'uppercase',
-    letterSpacing: 1,
-    fontWeight: '600',
-  },
-  percentileBlock: {
-    alignItems: 'flex-end',
-  },
-  clearButton: {
-    marginBottom: 6,
-    paddingHorizontal: 10,
-    paddingVertical: 4,
-    borderRadius: 12,
-  },
-  clearButtonText: {
-    fontSize: 12,
-    fontWeight: '600',
-  },
-  percentileNumber: {
-    fontSize: 42,
-    fontWeight: '800',
-  },
-  percentileSub: {
-    fontSize: 12,
-    textTransform: 'uppercase',
-    letterSpacing: 1,
-    marginTop: 6,
-  },
-  nextTierHint: {
-    fontSize: 13,
-    textAlign: 'center',
-    marginBottom: 8,
-  },
-  contributionsSection: {
-    marginTop: 16,
-    paddingTop: 12,
-    borderTopWidth: StyleSheet.hairlineWidth,
-    borderTopColor: 'rgba(255,255,255,0.08)',
-  },
-  contributionsTitle: {
-    fontSize: 14,
-    marginBottom: 8,
-  },
-  contributionRow: {
-    flexDirection: 'row',
-    justifyContent: 'space-between',
-    alignItems: 'center',
-    paddingVertical: 8,
-  },
-  contributionLeft: {
-    flex: 1,
-  },
-  contributionRight: {
-    alignItems: 'flex-end',
-    gap: 2,
-  },
-  contributionName: {
-    fontSize: 13,
-  },
-  contributionWeight: {
-    fontSize: 11,
-    marginTop: 1,
-  },
-  contributionPercent: {
-    fontSize: 10,
-    marginTop: 2,
-  },
+  flex: { flex: 1 },
+  tabular: { fontVariant: ['tabular-nums'] },
+  header: { flexDirection: 'row', alignItems: 'center', gap: space.sm },
+  summary: { gap: space.sm, marginTop: space.xs, marginBottom: space.md },
+  lifts: { marginTop: space.md },
+  liftRow: { flexDirection: 'row', alignItems: 'center', gap: space.md, paddingVertical: space.sm },
+  mark: { minWidth: 40, alignItems: 'flex-end' },
 });

@@ -1,37 +1,38 @@
+import Button from '@/components/Button';
+import Card from '@/components/Card';
 import { useAlert } from '@/components/CustomAlert';
-import { getProgressionColor } from '@/lib/utils/utils';
-import { Text } from '@/components/Themed';
-import { formatRelativeDate } from '@/lib/ui/formatters';
+import IconButton from '@/components/IconButton';
+import { Text, useInk } from '@/components/Themed';
+import EmptyState from '@/components/ui/EmptyState';
+import NavRow from '@/components/ui/NavRow';
+import ScreenBackground from '@/components/ui/ScreenBackground';
+import SectionLabel from '@/components/ui/SectionLabel';
+import SoftBar from '@/components/ui/SoftBar';
+import ActionSheet, { type SheetAction } from '@/components/workout/ActionSheet';
 import RoutineEditorModal from '@/components/workout/RoutineEditorModal';
 import RoutineGeneratorModal from '@/components/workout/RoutineGeneratorModal';
 import RoutineProgressModal from '@/components/workout/RoutineProgressModal';
-import IconButton from '@/components/IconButton';
-import StatusButton from '@/components/ui/StatusButton';
-import NavRow from '@/components/ui/NavRow';
-import SectionLabel from '@/components/ui/SectionLabel';
-import StatusPanel, { StatusFontContext } from '@/components/ui/StatusPanel';
-import StatusTag from '@/components/ui/StatusTag';
-import { readableInkOn } from '@/lib/ui/contrast';
-import { statusAccent, statusFrame, statusGlow } from '@/lib/ui/status';
-import ScreenBackground from '@/components/ui/ScreenBackground';
+import RoutineRow from '@/components/workout/RoutineRow';
 import { useTheme } from '@/contexts/ThemeContext';
 import { useUser } from '@/contexts/UserContext';
 import { storageService } from '@/lib/storage/storage';
-import { setPendingRoutine } from '@/lib/workout/pendingRoutine';
-import { getUpNextRoutine, isDayCompletedThisCycle } from '@/lib/workout/activeRoutine';
-import { calculateAllRoutines, getExerciseAdherenceStatus, type AdherenceStatus } from '@/lib/workout/progressiveOverload';
-import { loadExerciseRecords } from '@/lib/workout/exerciseRecordsStore';
-import { getCatalogExercise } from '@/lib/workout/exerciseCatalog';
+import { plural } from '@/lib/ui/plural';
+import { statusAccent, surface } from '@/lib/ui/status';
 import { layout } from '@/lib/ui/styles';
-import { styles } from '@/lib/ui/notesScreenStyles';
+import { danger, radius, screenGutter, scrollBottom, space } from '@/lib/ui/tokens';
+import { type } from '@/lib/ui/typography';
+import { getUpNextRoutine, isDayCompletedThisCycle } from '@/lib/workout/activeRoutine';
+import { loadExerciseRecords } from '@/lib/workout/exerciseRecordsStore';
+import { setPendingRoutine } from '@/lib/workout/pendingRoutine';
+import { calculateAllRoutines } from '@/lib/workout/progressiveOverload';
 import { CalculatedRoutine, ExerciseRecord, LoggedWorkout, Program, Routine, WeightUnit } from '@/types';
 import { Ionicons } from '@expo/vector-icons';
 import { useFocusEffect, useRouter } from 'expo-router';
 import React, { useCallback, useMemo, useState } from 'react';
-import { trend } from '@/lib/ui/tokens';
 import {
-  Image,
+  KeyboardAvoidingView,
   Modal,
+  Platform,
   RefreshControl,
   SafeAreaView,
   ScrollView,
@@ -41,27 +42,16 @@ import {
   View as RNView,
 } from 'react-native';
 
-const getMuscleGroups = (routine: CalculatedRoutine): string[] => {
-  const muscleCounts: Record<string, number> = {};
+interface ProgramGroup {
+  program: Program;
+  days: CalculatedRoutine[];
+}
 
-  for (const exercise of routine.exercises || []) {
-    const workoutInfo = getCatalogExercise(exercise.exerciseId);
-    if (workoutInfo?.primaryMuscles) {
-      for (const muscle of workoutInfo.primaryMuscles) {
-        const normalized = muscle.toLowerCase();
-        muscleCounts[normalized] = (muscleCounts[normalized] || 0) + 1;
-      }
-    }
-  }
+const startLabel = (program: Program) => (program.status === 'archived' ? 'Restart program' : 'Start program');
 
-  return Object.entries(muscleCounts)
-    .sort((a, b) => b[1] - a[1])
-    .slice(0, 3)
-    .map(([muscle]) => muscle.charAt(0).toUpperCase() + muscle.slice(1));
-};
-
-export default function NotesScreen() {
+export default function RoutinesScreen() {
   const { currentTheme } = useTheme();
+  const ink = useInk();
   const { showAlert } = useAlert();
   const { userProfile } = useUser();
   const router = useRouter();
@@ -136,15 +126,6 @@ export default function NotesScreen() {
     return calculateAllRoutines(routines, exerciseRecords, weightUnit, workoutHistory);
   }, [routines, exerciseRecords, weightUnit, workoutHistory]);
 
-  // Precompute muscle groups once instead of recomputing getMuscleGroups per card on every render (e.g. each expand/collapse).
-  const muscleGroupsByRoutine = useMemo(() => {
-    const map = new Map<string, string[]>();
-    for (const routine of calculatedRoutines) {
-      map.set(routine.id, getMuscleGroups(routine));
-    }
-    return map;
-  }, [calculatedRoutines]);
-
   // Group day-routines under their program; routines without a programId are loose.
   const { programGroups, standaloneRoutines } = useMemo(() => {
     const byProgram = new Map<string, CalculatedRoutine[]>();
@@ -184,8 +165,8 @@ export default function NotesScreen() {
 
   const handleDeleteRoutine = useCallback((routineId: string, routineName: string) => {
     showAlert({
-      title: 'Delete Routine',
-      message: `Are you sure you want to delete "${routineName}"?`,
+      title: 'Delete routine?',
+      message: `This permanently deletes "${routineName}".`,
       type: 'confirm',
       buttons: [
         { text: 'Cancel', style: 'cancel' },
@@ -230,7 +211,7 @@ export default function NotesScreen() {
   const handleDeleteProgram = useCallback((program: Program) => {
     showAlert({
       title: `Delete ${program.name}?`,
-      message: `This permanently deletes the program and all ${program.days} of its day${program.days === 1 ? '' : 's'}. This can't be undone.`,
+      message: `This permanently deletes the program and its ${plural(program.days, 'day')}. This can't be undone.`,
       type: 'confirm',
       buttons: [
         { text: 'Cancel', style: 'cancel' },
@@ -310,140 +291,127 @@ export default function NotesScreen() {
     setExpandedRoutineId(prev => prev === routineId ? null : routineId);
   }, []);
 
-  const getProgressionIcon = (progression: 'increase' | 'maintain' | 'decrease') => {
-    switch (progression) {
-      case 'increase': return 'caret-up';
-      case 'decrease': return 'caret-down';
-      default: return 'remove-outline';
+  // Program whose "..." menu is open (by id so reloads never go stale).
+  const [menuProgramId, setMenuProgramId] = useState<string | null>(null);
+  const menuGroup = programGroups.find(g => g.program.id === menuProgramId);
+
+  const programActions = ({ program, days }: ProgramGroup): SheetAction[] => {
+    const active = program.status === 'active';
+    const actions: SheetAction[] = [];
+    if (!active) {
+      actions.push({ icon: 'play-outline', label: startLabel(program), onPress: () => handleStartProgram(program.id) });
     }
+    actions.push({ icon: 'add', label: 'Add day', opensModal: true, onPress: () => handleAddDay(program.id) });
+    if (days.length > 1) {
+      actions.push({ icon: 'swap-vertical', label: 'Reorder days', onPress: () => setReorderingProgramId(program.id) });
+    }
+    actions.push({ icon: 'pencil-outline', label: 'Rename', opensModal: true, onPress: () => openRenameProgram(program) });
+    if (active) {
+      actions.push(
+        { icon: 'pause-outline', label: 'Pause program', onPress: () => handlePauseProgram(program.id) },
+        { icon: 'archive-outline', label: 'Archive program', onPress: () => handleArchiveProgram(program.id) },
+      );
+    }
+    actions.push({ icon: 'trash-outline', label: 'Delete program', destructive: true, onPress: () => handleDeleteProgram(program) });
+    return actions;
   };
 
-  // How an exercise reads against the program's own prescription (not est 1RM).
-  const adherenceMeta = (status: AdherenceStatus): { label: string; color: string } => {
-    switch (status) {
-      case 'improving': return { label: 'Improving', color: trend.up };
-      case 'easing': return { label: 'Easing back', color: trend.down };
-      case 'holding': return { label: 'On track', color: currentTheme.colors.text + '70' };
-      default: return { label: 'Not started', color: currentTheme.colors.text + '40' };
-    }
-  };
-
-  const renderRoutineCard = (routine: CalculatedRoutine, isUpNext = false) => {
-    const isExpanded = expandedRoutineId === routine.id;
-    const isActive = routine.isActive !== false;
-    const highlight = isUpNext && isActive;
-    const muscleGroups = muscleGroupsByRoutine.get(routine.id) ?? getMuscleGroups(routine);
-    const exerciseCount = routine.exercises?.length || 0;
-
+  const renderRoutine = (routine: CalculatedRoutine, index: number, inActiveProgram = false) => {
+    const upNext = upNextRoutine?.id === routine.id;
     return (
-      <TouchableOpacity
+      <RoutineRow
         key={routine.id}
-        style={[styles.routineCard, sx.card, statusFrame(accent, highlight ? 'full' : 'soft'), !highlight && sx.quiet]}
-        onPress={() => toggleRoutineExpanded(routine.id)}
-        activeOpacity={0.75}
+        routine={routine}
+        separator={index > 0}
+        upNext={upNext}
+        // Done only if actually trained this cycle; flipping the pointer past a day never marks it done.
+        done={inActiveProgram && !upNext && isDayCompletedThisCycle(routine, cycleStartedAt)}
+        expanded={expandedRoutineId === routine.id}
+        onToggle={() => toggleRoutineExpanded(routine.id)}
+        onStart={() => handleStartWorkout(routine)}
       >
-        <RNView style={styles.cardContent}>
-          <RNView style={styles.cardInfo}>
-            {highlight ? <StatusTag tag="Up next" /> : null}
-            <RNView style={styles.routineNameRow}>
-              <StatusFontContext.Provider value={true}>
-                <Text variant="body" weight="bold" tone="primary" numberOfLines={1} style={[sx.flexShrink, !isActive && sx.dim]}>
-                  {routine.name.toUpperCase()}
-                </Text>
-              </StatusFontContext.Provider>
-              {!isActive && <Ionicons name="moon" size={12} color={currentTheme.colors.text + '66'} />}
-            </RNView>
-            <Text variant="meta" tone="secondary" numberOfLines={1}>
-              {exerciseCount} exercise{exerciseCount !== 1 ? 's' : ''}
-              {muscleGroups.length > 0 && ` · ${muscleGroups.join(', ')}`}
-            </Text>
-            {routine.lastUsed && (
-              <Text variant="meta" tone="muted">
-                Last run {formatRelativeDate(routine.lastUsed)}
-              </Text>
-            )}
-          </RNView>
-
-          <StatusButton
-            title="Start"
+        <RNView style={styles.rowActions}>
+          <Button title="Edit" size="small" variant="secondary" onPress={() => handleEditRoutine(routine)} style={styles.rowAction} />
+          <Button
+            title={routine.isActive !== false ? 'Pause' : 'Resume'}
             size="small"
-            variant={highlight ? 'primary' : 'secondary'}
-            icon="caret-forward"
-            onPress={() => handleStartWorkout(routine)}
+            variant="secondary"
+            onPress={() => handleToggleActive(routine)}
+            style={styles.rowAction}
+          />
+          <Button
+            title="Delete"
+            size="small"
+            variant="secondary"
+            onPress={() => handleDeleteRoutine(routine.id, routine.name)}
+            style={styles.rowAction}
+            textStyle={styles.deleteText}
           />
         </RNView>
-
-        {!isExpanded && (
-          <RNView style={styles.expandHint}>
-            <Ionicons name="caret-down" size={12} color={accent + '80'} />
-          </RNView>
-        )}
-
-        {isExpanded && (
-          <RNView style={styles.expandedContent}>
-            {routine.exercises?.length > 0 && (
-              <RNView style={[sx.exList, { borderTopColor: accent + '33' }]}>
-                {routine.exercises.map((exercise, index) => {
-                  // Judged against the program's own prescription (rep bonuses, working weight), not est 1RM.
-                  const adherence = adherenceMeta(getExerciseAdherenceStatus(exercise));
-                  return (
-                    <RNView
-                      key={`${exercise.exerciseId}-${index}`}
-                      style={[sx.exRow, index > 0 && { borderTopColor: accent + '1F', borderTopWidth: StyleSheet.hairlineWidth, borderStyle: 'dashed' }]}
-                    >
-                      <RNView style={layout.flex1}>
-                        <Text variant="body" weight="medium" tone="primary" numberOfLines={1}>
-                          {exercise.exerciseName}
-                        </Text>
-                        <Text variant="meta" tone="muted">
-                          {exercise.sets?.length || 0} × {exercise.sets?.[0]?.reps || 0}
-                          {'  '}
-                          <Text variant="meta" weight="bold" style={{ color: adherence.color }}>
-                            {adherence.label.toUpperCase()}
-                          </Text>
-                        </Text>
-                      </RNView>
-                      {exercise.workingWeight > 0 ? (
-                        <RNView style={sx.weight}>
-                          <StatusFontContext.Provider value={true}>
-                            <Text variant="body" weight="bold" tone="primary" style={sx.tabular}>
-                              {exercise.workingWeight}
-                              <Text variant="meta" tone="muted"> {exercise.unit}</Text>
-                            </Text>
-                          </StatusFontContext.Provider>
-                          <Ionicons
-                            name={getProgressionIcon(exercise.progression)}
-                            size={12}
-                            color={getProgressionColor(exercise.progression, currentTheme.colors.text + '60')}
-                          />
-                        </RNView>
-                      ) : (
-                        <Text variant="meta" tone="faint">—</Text>
-                      )}
-                    </RNView>
-                  );
-                })}
-              </RNView>
-            )}
-
-            <RNView style={sx.cardActions}>
-              <StatusButton title="Edit" size="small" variant="secondary" icon="options-outline" onPress={() => handleEditRoutine(routine)} />
-              <StatusButton
-                title={isActive ? 'Pause' : 'Resume'}
-                size="small"
-                variant="secondary"
-                icon={isActive ? 'moon-outline' : 'sunny-outline'}
-                onPress={() => handleToggleActive(routine)}
-              />
-              <StatusButton title="Remove" size="small" variant="secondary" icon="close" color={DANGER} onPress={() => handleDeleteRoutine(routine.id, routine.name)} />
-            </RNView>
-          </RNView>
-        )}
-      </TouchableOpacity>
+      </RoutineRow>
     );
   };
 
-  const accent = statusAccent(currentTheme);
+  const renderReorder = ({ program, days }: ProgramGroup) => {
+    const dayIds = days.map(d => d.id);
+    return (
+      <>
+        {days.map((routine, idx) => (
+          <RNView key={routine.id} style={styles.reorderRow}>
+            <Text variant="body" weight="medium" tone="primary" style={layout.flex1} numberOfLines={1}>{routine.name}</Text>
+            <IconButton icon="chevron-up" disabled={idx === 0} onPress={() => handleMoveDay(program.id, dayIds, idx, -1)} />
+            <IconButton icon="chevron-down" disabled={idx === days.length - 1} onPress={() => handleMoveDay(program.id, dayIds, idx, 1)} />
+          </RNView>
+        ))}
+        <Button title="Done" variant="secondary" onPress={() => setReorderingProgramId(null)} style={styles.blockButton} />
+      </>
+    );
+  };
+
+  const renderProgram = (group: ProgramGroup) => {
+    const { program, days } = group;
+    const isActive = program.status === 'active';
+    const isReordering = reorderingProgramId === program.id;
+    const isExpanded = isActive || expandedProgramId === program.id || isReordering;
+    // Counts days actually trained this cycle; the up-next day is excluded even if trained earlier.
+    const done = isActive
+      ? days.filter(d => d.id !== upNextRoutine?.id && isDayCompletedThisCycle(d, cycleStartedAt)).length
+      : 0;
+    const meta = isActive
+      ? `${done} of ${plural(days.length, 'day')} done this cycle`
+      : `${program.status === 'paused' ? 'Paused' : 'Archived'} · ${plural(days.length, 'day')}`;
+
+    return (
+      <RNView key={program.id} style={styles.section}>
+        <RNView style={styles.programHeader}>
+          <TouchableOpacity
+            style={styles.programTitle}
+            activeOpacity={0.7}
+            disabled={isActive}
+            onPress={() => toggleProgramExpanded(program.id)}
+          >
+            <RNView style={layout.flex1}>
+              <Text variant={isActive ? 'title' : 'body'} weight="semiBold" tone="primary" numberOfLines={2}>{program.name}</Text>
+              <Text variant="meta" tone="muted">{meta}</Text>
+            </RNView>
+            {!isActive && <Ionicons name={isExpanded ? 'chevron-up' : 'chevron-down'} size={18} color={ink.faint} />}
+          </TouchableOpacity>
+          <IconButton icon="ellipsis-horizontal" onPress={() => setMenuProgramId(program.id)} />
+        </RNView>
+
+        {isActive && <SoftBar progress={days.length ? done / days.length : 0} color={statusAccent(currentTheme)} style={styles.cycleBar} />}
+
+        {isExpanded && (
+          <Card style={styles.list}>
+            {isReordering ? renderReorder(group) : days.map((d, i) => renderRoutine(d, i, isActive))}
+            {!isActive && !isReordering && (
+              <Button title={startLabel(program)} variant="secondary" onPress={() => handleStartProgram(program.id)} style={styles.blockButton} />
+            )}
+          </Card>
+        )}
+      </RNView>
+    );
+  };
 
   return (
     <ScreenBackground>
@@ -453,7 +421,7 @@ export default function NotesScreen() {
           Routines
         </Text>
         <RNView style={styles.headerActions}>
-          <IconButton icon="sparkles" onPress={() => setShowRoutineGenerator(true)} iconColor={currentTheme.colors.primary} />
+          <IconButton icon="sparkles-outline" onPress={() => setShowRoutineGenerator(true)} />
           <IconButton icon="add" onPress={handleCreateRoutine} />
         </RNView>
       </RNView>
@@ -467,208 +435,25 @@ export default function NotesScreen() {
       >
         {routines.length > 0 ? (
           <>
-            <NavRow label="View progress" icon="stats-chart" variant="card" onPress={() => setShowRoutineProgress(true)} />
+            {/* The active program sorts first; exactly one is active at a time. */}
+            {programGroups.map(renderProgram)}
 
-            {/* Programs — grouped day-routines; exactly one is active at a time */}
-            {programGroups.map(({ program, days }) => {
-              const isActiveProgram = program.status === 'active';
-              const isReordering = reorderingProgramId === program.id;
-              const isExpanded = isActiveProgram || expandedProgramId === program.id || isReordering;
-              const dayIds = days.map(d => d.id);
-              const statusColor = isActiveProgram
-                ? '#34C759'
-                : currentTheme.colors.text + (program.status === 'paused' ? '80' : '50');
-              const statusLabel = isActiveProgram ? 'Active' : program.status === 'paused' ? 'Paused' : 'Archived';
-              // Cycle progress counts days actually trained this cycle (not merely flipped past); the up-next day is excluded from the done count even if trained earlier.
-              const completedThisCycle = isActiveProgram
-                ? days.filter(d => d.id !== upNextRoutine?.id && isDayCompletedThisCycle(d, cycleStartedAt)).length
-                : 0;
-              // Program-level lift momentum, summarized once above the day list. Adherence (not est 1RM) so the bar agrees with each exercise row.
-              const programExercises = new Map<string, typeof days[number]['exercises'][number]>();
-              for (const d of days) {
-                for (const e of d.exercises ?? []) {
-                  const existing = programExercises.get(e.exerciseId);
-                  // Keep the logged instance so a lift trained on one day isn't shown as "new" because another day hasn't run.
-                  if (!existing || (!existing.lastPerformed && e.lastPerformed)) {
-                    programExercises.set(e.exerciseId, e);
-                  }
-                }
-              }
-              const programStatuses = Array.from(programExercises.values()).map(getExerciseAdherenceStatus);
-              const programImproving = programStatuses.filter(s => s === 'improving').length;
-              const programHasTrend = programStatuses.some(s => s !== 'new');
-              return (
-                <StatusPanel key={program.id} title={isActiveProgram ? 'Active program' : statusLabel} strength={isActiveProgram ? 'full' : 'soft'} style={sx.program}>
-                  <TouchableOpacity
-                    style={styles.programHeader}
-                    activeOpacity={isActiveProgram ? 1 : 0.7}
-                    onPress={() => { if (!isActiveProgram) toggleProgramExpanded(program.id); }}
-                  >
-                    <RNView style={layout.flex1}>
-                      <RNView style={styles.programTitleRow}>
-                        <Text variant="title" weight="bold" tone="primary" numberOfLines={1} style={sx.flexShrink}>
-                          {program.name}
-                        </Text>
-                      </RNView>
-                      <Text variant="meta" tone="secondary">
-                        {program.days} day{program.days === 1 ? '' : 's'}{program.source ? ` · ${program.source.program}` : ''}
-                      </Text>
-                      {isActiveProgram && days.length > 0 && (
-                        <RNView style={styles.cycleRow}>
-                          <RNView style={styles.cycleBar}>
-                            {days.map((d, i) => (
-                              <RNView
-                                key={d.id}
-                                style={[styles.cycleSegment, sx.cell, i < completedThisCycle ? { backgroundColor: accent, shadowColor: accent, shadowOpacity: statusGlow.bar, shadowRadius: 4, shadowOffset: { width: 0, height: 0 } } : { backgroundColor: accent + '1F' }]}
-                              />
-                            ))}
-                          </RNView>
-                          <StatusFontContext.Provider value={true}>
-                            <Text variant="meta" weight="bold" style={[sx.tabular, { color: accent }]}>
-                              {completedThisCycle}/{days.length}
-                            </Text>
-                          </StatusFontContext.Provider>
-                        </RNView>
-                      )}
-                    </RNView>
-                    {!isActiveProgram && (
-                      <Ionicons name={isExpanded ? 'caret-up' : 'caret-down'} size={16} color={accent} />
-                    )}
-                  </TouchableOpacity>
-
-                  {/* Lift momentum — one adherence summary for the whole program, above the days. */}
-                  {isExpanded && programHasTrend && (
-                    <RNView style={styles.programMomentum}>
-                      <RNView style={styles.momentumBar}>
-                        {programStatuses.map((s, i) => {
-                          const segColor = s === 'improving' ? trend.up
-                            : s === 'easing' ? trend.down
-                            : s === 'holding' ? currentTheme.colors.text + '40'
-                            : currentTheme.colors.text + '15';
-                          return <RNView key={i} style={[styles.momentumSeg, sx.cell, { backgroundColor: segColor }]} />;
-                        })}
-                      </RNView>
-                      <StatusTag tag="Momentum">{programImproving} of {programStatuses.length} lifts improving</StatusTag>
-                    </RNView>
-                  )}
-
-                  {isExpanded && isReordering && (
-                    <RNView style={styles.timeline}>
-                      {days.map((routine, idx) => (
-                        <RNView key={routine.id} style={[styles.reorderRow, statusFrame(accent, 'soft')]}>
-                          <Text weight="medium" style={[styles.reorderName, { color: currentTheme.colors.text }]} numberOfLines={1}>
-                            {routine.name}
-                          </Text>
-                          <RNView style={styles.reorderControls}>
-                            <TouchableOpacity
-                              onPress={() => handleMoveDay(program.id, dayIds, idx, -1)}
-                              disabled={idx === 0}
-                              hitSlop={8}
-                              style={[styles.reorderBtn, idx === 0 && styles.reorderBtnDisabled]}
-                            >
-                              <Ionicons name="chevron-up" size={20} color={currentTheme.colors.text} />
-                            </TouchableOpacity>
-                            <TouchableOpacity
-                              onPress={() => handleMoveDay(program.id, dayIds, idx, 1)}
-                              disabled={idx === days.length - 1}
-                              hitSlop={8}
-                              style={[styles.reorderBtn, idx === days.length - 1 && styles.reorderBtnDisabled]}
-                            >
-                              <Ionicons name="chevron-down" size={20} color={currentTheme.colors.text} />
-                            </TouchableOpacity>
-                          </RNView>
-                        </RNView>
-                      ))}
-                    </RNView>
-                  )}
-
-                  {/* Days — threaded onto a timeline spine so they read as one program */}
-                  {isExpanded && !isReordering && (
-                    <RNView style={styles.timeline}>
-                      {days.map((routine, idx) => {
-                        const isUpNext = isActiveProgram && upNextRoutine?.id === routine.id;
-                        // Done only if actually trained this cycle; flipping the pointer past a day never marks it done.
-                        const isCompleted = isActiveProgram && !isUpNext && isDayCompletedThisCycle(routine, cycleStartedAt);
-                        const isFirst = idx === 0;
-                        const isLast = idx === days.length - 1;
-                        const dotBorder = isUpNext ? currentTheme.colors.primary : currentTheme.colors.text + '35';
-                        const dotFill = isUpNext ? currentTheme.colors.primary : currentTheme.colors.surface;
-                        const body = renderRoutineCard(routine, isUpNext);
-                        return (
-                          <RNView key={routine.id} style={styles.timelineRow}>
-                            <RNView style={styles.spine}>
-                              {!isFirst && <RNView style={[styles.spineLineTop, { backgroundColor: accent + '40' }]} />}
-                              {!isLast && <RNView style={[styles.spineLineBottom, { backgroundColor: accent + '40' }]} />}
-                              {isCompleted ? (
-                                <RNView style={[sx.node, { backgroundColor: accent }]}>
-                                  <Ionicons name="checkmark" size={11} color={readableInkOn(accent)} />
-                                </RNView>
-                              ) : (
-                                <RNView style={[sx.node, isUpNext ? { backgroundColor: accent, shadowColor: accent, shadowOpacity: statusGlow.glyph, shadowRadius: 6, shadowOffset: { width: 0, height: 0 } } : { borderWidth: 1.5, borderColor: accent + '66' }]} />
-                              )}
-                            </RNView>
-                            <RNView style={layout.flex1}>{body}</RNView>
-                          </RNView>
-                        );
-                      })}
-                    </RNView>
-                  )}
-
-                  {isExpanded && !isReordering && (
-                    <StatusButton title="Add day" size="small" variant="secondary" icon="add" onPress={() => handleAddDay(program.id)} style={sx.addDay} />
-                  )}
-
-                  {/* Program controls — below the day list so the days lead and management reads as a footer. */}
-                  <RNView style={[styles.programActions, sx.programActions]}>
-                    {isReordering ? (
-                      <StatusButton title="Done" size="small" onPress={() => setReorderingProgramId(null)} />
-                    ) : (
-                      <>
-                        {isActiveProgram ? (
-                          <>
-                            <StatusButton title="Pause" size="small" variant="secondary" onPress={() => handlePauseProgram(program.id)} />
-                            <StatusButton title="Archive" size="small" variant="secondary" onPress={() => handleArchiveProgram(program.id)} />
-                          </>
-                        ) : (
-                          <StatusButton title={program.status === 'archived' ? 'Restart' : 'Start'} size="small" onPress={() => handleStartProgram(program.id)} />
-                        )}
-                        {days.length > 1 && (
-                          <StatusButton title="Reorder" size="small" variant="secondary" onPress={() => { setExpandedProgramId(program.id); setReorderingProgramId(program.id); }} />
-                        )}
-                        <StatusButton title="Rename" size="small" variant="secondary" onPress={() => openRenameProgram(program)} />
-                        <StatusButton title="Delete" size="small" variant="secondary" color={DANGER} onPress={() => handleDeleteProgram(program)} />
-                      </>
-                    )}
-                  </RNView>
-                </StatusPanel>
-              );
-            })}
-
-            {/* Loose routines not tied to a program */}
             {standaloneRoutines.length > 0 && (
               <RNView style={styles.section}>
-                <SectionLabel style={sx.label}>My routines</SectionLabel>
-                {standaloneRoutines.map((routine) => renderRoutineCard(routine))}
+                <SectionLabel>My routines</SectionLabel>
+                <Card style={styles.list}>{standaloneRoutines.map((r, i) => renderRoutine(r, i))}</Card>
               </RNView>
             )}
+
+            <NavRow label="View progress" onPress={() => setShowRoutineProgress(true)} />
           </>
         ) : (
-          <RNView style={styles.emptyState}>
-            <RNView style={[styles.emptyIcon]}>
-              <Image
-                source={require('@/assets/achievements/scroll.png')}
-                style={{ width: 40, height: 40 }}
-                resizeMode="contain"
-              />
-            </RNView>
-            <Text variant="title" weight="bold" tone="primary" style={styles.emptyTitle}>
-              No routines yet
-            </Text>
-            <Text variant="body" tone="secondary" style={styles.emptyText}>
-              Generate a personalized program{'\n'}based on your goals
-            </Text>
-            <StatusButton title="Generate with AI" icon="sparkles" onPress={() => setShowRoutineGenerator(true)} style={styles.emptyButton} />
-          </RNView>
+          <EmptyState
+            art={require('@/assets/achievements/scroll.png')}
+            title="No routines yet"
+            subtitle="Generate a program that fits your goal, or tap + to build your own."
+            cta={{ label: 'Generate a program', onPress: () => setShowRoutineGenerator(true) }}
+          />
         )}
       </ScrollView>
 
@@ -696,57 +481,76 @@ export default function NotesScreen() {
         }}
       />
 
+      <ActionSheet
+        visible={!!menuGroup}
+        title={menuGroup?.program.name ?? ''}
+        subtitle={menuGroup?.program.source ? `Based on ${menuGroup.program.source.program}` : undefined}
+        actions={menuGroup ? programActions(menuGroup) : []}
+        onClose={() => setMenuProgramId(null)}
+      />
+
       <Modal visible={!!renamingProgram} transparent animationType="fade" onRequestClose={() => setRenamingProgram(null)}>
-        <RNView style={styles.renameOverlay}>
+        <KeyboardAvoidingView style={styles.renameOverlay} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
           <RNView style={[styles.renameCard, { backgroundColor: currentTheme.colors.surface }]}>
-            <Text variant="emphasis" tone="primary" weight="semiBold" style={styles.renameTitle}>
-              Rename program
-            </Text>
+            <Text variant="title" tone="primary" weight="semiBold">Rename program</Text>
             <TextInput
-              style={[styles.renameInput, { color: currentTheme.colors.text, borderColor: currentTheme.colors.border, fontWeight: '400' }]}
+              style={[styles.renameInput, { color: ink.primary }]}
               value={renameText}
               onChangeText={setRenameText}
               placeholder="Program name"
-              placeholderTextColor={currentTheme.colors.text + '50'}
+              placeholderTextColor={ink.faint}
               autoFocus
               selectTextOnFocus
               returnKeyType="done"
               maxLength={60}
               onSubmitEditing={handleRenameSave}
             />
-            <RNView style={styles.renameButtons}>
-              <TouchableOpacity style={styles.renameCancel} onPress={() => setRenamingProgram(null)} activeOpacity={0.7}>
-                <Text weight="medium" style={[styles.renameCancelText, { color: currentTheme.colors.text + '99' }]}>Cancel</Text>
-              </TouchableOpacity>
-              <TouchableOpacity style={[styles.renameSave, { backgroundColor: currentTheme.colors.primary }]} onPress={handleRenameSave} activeOpacity={0.85}>
-                <Text weight="semiBold" style={[styles.renameSaveText]}>Save</Text>
-              </TouchableOpacity>
+            <RNView style={styles.rowActions}>
+              <Button title="Cancel" variant="secondary" onPress={() => setRenamingProgram(null)} style={styles.rowAction} />
+              <Button title="Save" onPress={handleRenameSave} style={styles.rowAction} />
             </RNView>
           </RNView>
-        </RNView>
+        </KeyboardAvoidingView>
       </Modal>
     </SafeAreaView>
     </ScreenBackground>
   );
 }
 
-const DANGER = '#FF453A';
-
-// Status-window overrides layered on the shared notes-screen styles.
-const sx = StyleSheet.create({
-  card: { borderRadius: 6, marginBottom: 8 },
-  quiet: { shadowOpacity: 0, backgroundColor: 'transparent' },
-  dim: { opacity: 0.5 },
-  flexShrink: { flexShrink: 1 },
-  tabular: { fontVariant: ['tabular-nums'] },
-  exList: { borderTopWidth: StyleSheet.hairlineWidth, marginTop: 10 },
-  exRow: { flexDirection: 'row', alignItems: 'center', gap: 12, paddingVertical: 10 },
-  weight: { flexDirection: 'row', alignItems: 'center', gap: 4 },
-  cardActions: { flexDirection: 'row', gap: 8, marginTop: 10, flexWrap: 'wrap' },
-  program: { marginBottom: 8 },
-  cell: { borderRadius: 1 },
-  node: { width: 14, height: 14, borderRadius: 3, alignItems: 'center', justifyContent: 'center' },
-  label: { marginTop: 16 },
-  addDay: { alignSelf: 'flex-start', marginTop: 4 },
-  programActions: { flexWrap: 'wrap', gap: 8 },
+const styles = StyleSheet.create({
+  header: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    paddingHorizontal: screenGutter,
+    paddingTop: space.sm,
+    paddingBottom: space.lg,
+  },
+  headerActions: { flexDirection: 'row', gap: space.sm },
+  scrollContent: { paddingHorizontal: screenGutter, paddingBottom: scrollBottom },
+  section: { marginBottom: space.section },
+  programHeader: { flexDirection: 'row', alignItems: 'center', gap: space.md },
+  programTitle: { flex: 1, minHeight: 44, flexDirection: 'row', alignItems: 'center', gap: space.md },
+  cycleBar: { marginTop: space.md },
+  // Rows bring their own vertical padding.
+  list: { paddingVertical: space.xs, marginTop: space.md, marginBottom: 0 },
+  blockButton: { marginVertical: space.sm },
+  rowActions: { flexDirection: 'row', gap: space.sm, marginTop: space.sm },
+  rowAction: { flex: 1, minHeight: 44 },
+  deleteText: { color: danger },
+  reorderRow: { flexDirection: 'row', alignItems: 'center', gap: space.sm, minHeight: 56 },
+  renameOverlay: {
+    flex: 1,
+    backgroundColor: 'rgba(0,0,0,0.55)',
+    justifyContent: 'center',
+    paddingHorizontal: screenGutter,
+  },
+  renameCard: { borderRadius: radius.card, padding: space.xl, gap: space.lg },
+  renameInput: {
+    minHeight: 48,
+    paddingHorizontal: space.lg,
+    borderRadius: radius.control,
+    backgroundColor: surface.raised,
+    fontSize: type.body,
+  },
 });

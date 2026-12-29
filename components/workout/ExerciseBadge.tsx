@@ -1,10 +1,9 @@
 import { Text, View } from '@/components/Themed';
 import TierBadge from '@/components/TierBadge';
-import { useTheme } from '@/contexts/ThemeContext';
+import Badge from '@/components/ui/Badge';
 import { calculateStrengthPercentile, e1rmLbs, getStrengthTier, getTierColor } from '@/lib/data/strengthStandards';
-import { radius, space, tint, trend } from '@/lib/ui/tokens';
+import { space, trend } from '@/lib/ui/tokens';
 import { Gender, UserProgress, WeightUnit } from '@/types';
-import { Ionicons } from '@expo/vector-icons';
 import React, { useMemo } from 'react';
 import { StyleSheet } from 'react-native';
 
@@ -103,8 +102,6 @@ export default function ExerciseBadge({
   gender,
   age,
 }: ExerciseBadgeProps) {
-  const { currentTheme } = useTheme();
-
   const badgeInfo = useMemo(
     () => getExerciseBadgeInfo(matchedExerciseId, isCustom, sets, userLifts, bodyWeightLbs, gender, age),
     [matchedExerciseId, isCustom, sets, userLifts, bodyWeightLbs, gender, age]
@@ -112,86 +109,21 @@ export default function ExerciseBadge({
 
   if (!badgeInfo) return null;
 
-  if (badgeInfo.type === 'tier') {
-    return (
-      <View style={styles.badgeRow}>
-        {badgeInfo.isPR && (
-          <View style={[styles.prBadge, { backgroundColor: tint(trend.up) }]}>
-            <Text variant="meta" weight="bold" style={{ color: trend.up }}>
-              PR
-            </Text>
-          </View>
-        )}
-        <TierBadge percentile={badgeInfo.percentile} size="small" />
-      </View>
-    );
+  switch (badgeInfo.type) {
+    case 'tier':
+      return (
+        <View style={styles.row}>
+          {badgeInfo.isPR && <Badge label="PR" color={trend.up} />}
+          <TierBadge percentile={badgeInfo.percentile} size="small" />
+        </View>
+      );
+    case 'volume':
+      return <Text variant="meta" tone="secondary">{badgeInfo.label} {weightUnit}</Text>;
+    default:
+      return <Text variant="meta" tone="muted">{badgeInfo.label}</Text>;
   }
-
-  if (badgeInfo.type === 'new') {
-    return (
-      <View style={[styles.newBadge, { backgroundColor: tint(currentTheme.colors.primary) }]}>
-        <Ionicons name="sparkles" size={12} color={currentTheme.colors.primary} />
-        <Text variant="meta" weight="semiBold">
-          New
-        </Text>
-      </View>
-    );
-  }
-
-  if (badgeInfo.type === 'custom') {
-    return (
-      <View style={[styles.customBadge, { backgroundColor: tint(currentTheme.colors.accent) }]}>
-        <Text variant="meta" weight="medium" style={{ color: currentTheme.colors.accent }}>
-          Custom
-        </Text>
-      </View>
-    );
-  }
-
-  if (badgeInfo.type === 'volume') {
-    return (
-      <View style={[styles.volumeBadge, { backgroundColor: tint(currentTheme.colors.accent) }]}>
-        <Ionicons name="barbell-outline" size={12} color={currentTheme.colors.accent} />
-        <Text variant="meta" weight="semiBold" style={{ color: currentTheme.colors.accent }}>
-          {badgeInfo.label} {weightUnit}
-        </Text>
-      </View>
-    );
-  }
-
-  return null;
 }
 
 const styles = StyleSheet.create({
-  badgeRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: space.sm,
-  },
-  prBadge: {
-    paddingHorizontal: space.sm,
-    paddingVertical: space.xs,
-    borderRadius: radius.badge,
-  },
-  newBadge: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    paddingHorizontal: space.sm,
-    paddingVertical: space.xs,
-    borderRadius: radius.badge,
-    gap: space.xs,
-  },
-  customBadge: {
-    paddingHorizontal: space.sm,
-    paddingVertical: space.xs,
-    borderRadius: radius.badge,
-  },
-  volumeBadge: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    paddingHorizontal: space.sm,
-    paddingVertical: space.xs,
-    borderRadius: radius.badge,
-    gap: space.xs,
-  },
+  row: { flexDirection: 'row', alignItems: 'center', gap: space.sm },
 });

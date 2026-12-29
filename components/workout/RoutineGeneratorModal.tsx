@@ -1,7 +1,13 @@
+// Step-by-step program generator: a few questions, then a preview to refine and save.
 import Button from '@/components/Button';
-import Chip from '@/components/Chip';
+import Card from '@/components/Card';
 import IconButton from '@/components/IconButton';
-import { Text } from '@/components/Themed';
+import { Text, useInk } from '@/components/Themed';
+import Divider from '@/components/ui/Divider';
+import ScreenModal from '@/components/ui/ScreenModal';
+import StatusChip from '@/components/ui/StatusChip';
+import ModalFooter from '@/components/workout/ModalFooter';
+import SearchField from '@/components/workout/SearchField';
 import { useTheme } from '@/contexts/ThemeContext';
 import {
   aiRoutineGenerator,
@@ -12,7 +18,9 @@ import {
 } from '@/lib/ai/aiRoutineGenerator';
 import { userService } from '@/lib/services/userService';
 import { storageService } from '@/lib/storage/storage';
-import { radius, screenGutter, space, tint, track, trend, withAlpha } from '@/lib/ui/tokens';
+import { plural } from '@/lib/ui/plural';
+import { cardSurface, statusAccent, surface } from '@/lib/ui/status';
+import { radius, screenGutter, space, tint } from '@/lib/ui/tokens';
 import { lineHeightFor, type } from '@/lib/ui/typography';
 import { validateRoutines } from '@/lib/workout/trainingAdvancement';
 import { getAvailableExercises, getExercisesByEquipment } from '@/lib/workout/exerciseCatalog';
@@ -22,14 +30,11 @@ import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import {
   ActivityIndicator,
   Animated,
-  Dimensions,
   FlatList,
   Keyboard,
   KeyboardAvoidingView,
   Linking,
-  Modal,
   Platform,
-  SafeAreaView,
   ScrollView,
   StyleSheet,
   TextInput,
@@ -43,36 +48,32 @@ interface RoutineGeneratorModalProps {
   onRoutinesCreated: () => void;
 }
 
-const { width: SCREEN_WIDTH } = Dimensions.get('window');
-const CARD_GAP = space.md;
-const CARD_WIDTH = (SCREEN_WIDTH - screenGutter * 2 - CARD_GAP) / 2;
-
 type FlowStep = 'goal' | 'focus' | 'experience' | 'days' | 'duration' | 'exercises' | 'generating' | 'preview';
 
 const INPUT_STEPS: FlowStep[] = ['goal', 'focus', 'experience', 'days', 'duration', 'exercises'];
 
-export type WorkoutDuration = 30 | 60 | 90 | 120;
+type WorkoutDuration = 30 | 60 | 90 | 120;
 
 const DURATION_OPTIONS: { id: WorkoutDuration; label: string; exercises: string; min: number; max: number }[] = [
-  { id: 30, label: '30 min', exercises: '3-4 exercises', min: 3, max: 4 },
-  { id: 60, label: '1 hour', exercises: '~5 exercises', min: 5, max: 5 },
-  { id: 90, label: '1.5 hours', exercises: '6-7 exercises', min: 6, max: 7 },
-  { id: 120, label: '2 hours', exercises: '~8 exercises', min: 8, max: 8 },
+  { id: 30, label: '30 min', exercises: '3 to 4 exercises', min: 3, max: 4 },
+  { id: 60, label: '1 hour', exercises: 'About 5 exercises', min: 5, max: 5 },
+  { id: 90, label: '1.5 hours', exercises: '6 to 7 exercises', min: 6, max: 7 },
+  { id: 120, label: '2 hours', exercises: 'About 8 exercises', min: 8, max: 8 },
 ];
 
 const EXPERIENCE_OPTIONS: { id: TrainingAdvancement; years: number; title: string; desc: string }[] = [
   { id: 'beginner', years: 0, title: 'Less than 1 year', desc: 'New to strength training or returning after a long break' },
-  { id: 'intermediate', years: 2, title: '1-3 years', desc: 'Consistent training, comfortable with main lifts' },
+  { id: 'intermediate', years: 2, title: '1 to 3 years', desc: 'Consistent training, comfortable with main lifts' },
   { id: 'advanced', years: 4, title: '3+ years', desc: 'Experienced lifter, pushing significant weight' },
 ];
 
-const TRAINING_GOALS: { id: TrainingGoal; title: string; desc: string; icon: string }[] = [
-  { id: 'hypertrophy', title: 'Hypertrophy', desc: 'Maximize muscle growth with optimal volume and intensity', icon: 'body-outline' },
-  { id: 'strength', title: 'Strength', desc: 'Build maximal strength on compound lifts', icon: 'barbell-outline' },
-  { id: 'powerbuilding', title: 'Powerbuilding', desc: 'Blend of heavy strength work and hypertrophy training', icon: 'fitness-outline' },
-  { id: 'recomp', title: 'Recomposition', desc: 'Lose fat while building muscle with metabolic training', icon: 'flame-outline' },
-  { id: 'athletic', title: 'Athletic', desc: 'Improve power, explosiveness, and functional performance', icon: 'flash-outline' },
-  { id: 'general', title: 'General Fitness', desc: 'Well-rounded program for overall health and conditioning', icon: 'heart-outline' },
+const TRAINING_GOALS: { id: TrainingGoal; title: string; desc: string }[] = [
+  { id: 'hypertrophy', title: 'Build muscle', desc: 'More volume, moderate weights' },
+  { id: 'strength', title: 'Get stronger', desc: 'Heavy compound lifts' },
+  { id: 'powerbuilding', title: 'Strength and size', desc: 'Heavy lifts first, then volume' },
+  { id: 'recomp', title: 'Lose fat, keep muscle', desc: 'Lifting with more conditioning' },
+  { id: 'athletic', title: 'Athletic performance', desc: 'Power, speed and explosiveness' },
+  { id: 'general', title: 'General fitness', desc: 'A bit of everything' },
 ];
 
 const MUSCLE_CATEGORIES = ['chest', 'back', 'shoulders', 'arms', 'legs', 'glutes', 'core'];
@@ -85,6 +86,8 @@ const BODY_AREAS = [
   { id: 'legs', label: 'Legs' },
   { id: 'core', label: 'Core' },
 ];
+
+const capitalize = (text: string) => text.charAt(0).toUpperCase() + text.slice(1);
 
 // Starting-hint split for the AI; the freeform prompt lets the model adapt it.
 function selectProgramTemplate(goal: TrainingGoal, days: number): ProgramTemplate {
@@ -112,7 +115,8 @@ const RoutineGeneratorModal: React.FC<RoutineGeneratorModalProps> = ({
   onClose,
   onRoutinesCreated,
 }) => {
-  const { currentTheme } = useTheme();
+  const accent = statusAccent(useTheme().currentTheme);
+  const ink = useInk();
   const [step, setStep] = useState<FlowStep>('goal');
   const [selectedGoal, setSelectedGoal] = useState<TrainingGoal | null>(null);
   const [selectedFocus, setSelectedFocus] = useState<string[]>([]);
@@ -126,13 +130,14 @@ const RoutineGeneratorModal: React.FC<RoutineGeneratorModalProps> = ({
   const [selectedMuscleFilter, setSelectedMuscleFilter] = useState<string | null>(null);
   const [userEquipment, setUserEquipment] = useState<Equipment[]>([]);
   const [generatedProgram, setGeneratedProgram] = useState<GeneratedRoutineProgram | null>(null);
-  const [statusMessage, setStatusMessage] = useState('');
   const [refineInstruction, setRefineInstruction] = useState('');
   const [isRefining, setIsRefining] = useState(false);
   const [isSaving, setIsSaving] = useState(false);
 
   // Options used for the current generation — reused when refining/regenerating.
   const optionsRef = useRef<GenerateRoutineOptions | null>(null);
+  // Identifies the current generation, so closing mid-way discards its result.
+  const runId = useRef(0);
 
   // Load the user's equipment once so the browse list only shows what they can actually do.
   useEffect(() => {
@@ -173,36 +178,10 @@ const RoutineGeneratorModal: React.FC<RoutineGeneratorModalProps> = ({
   }, [availableExercises, exerciseSearchQuery, selectedMuscleFilter]);
 
   const fadeAnim = useRef(new Animated.Value(1)).current;
-  const pulseAnim = useRef(new Animated.Value(1)).current;
-
-  // Named exception: this modal's own palette; text-emphasis steps use the shared ink ramp.
-  const colors = useMemo(() => ({
-    bg: currentTheme.colors.background,
-    surface: currentTheme.colors.surface,
-    surfaceLight: currentTheme.colors.border,
-    accent: currentTheme.colors.primary,
-    text: currentTheme.colors.text,
-    textDim: withAlpha(currentTheme.colors.text, 'secondary'),
-    textMuted: withAlpha(currentTheme.colors.text, 'faint'),
-    border: currentTheme.colors.border,
-    success: trend.up,
-  }), [currentTheme]);
-
-  useEffect(() => {
-    if (step === 'generating') {
-      const pulse = Animated.loop(
-        Animated.sequence([
-          Animated.timing(pulseAnim, { toValue: 1.08, duration: 1000, useNativeDriver: true }),
-          Animated.timing(pulseAnim, { toValue: 1, duration: 1000, useNativeDriver: true }),
-        ])
-      );
-      pulse.start();
-      return () => pulse.stop();
-    }
-  }, [step, pulseAnim]);
 
   useEffect(() => {
     if (!visible) {
+      runId.current++; // drop a generation still in flight
       setTimeout(() => {
         setStep('goal');
         setSelectedGoal(null);
@@ -216,7 +195,6 @@ const RoutineGeneratorModal: React.FC<RoutineGeneratorModalProps> = ({
         setExerciseSearchQuery('');
         setSelectedMuscleFilter(null);
         setGeneratedProgram(null);
-        setStatusMessage('');
         setRefineInstruction('');
         setIsRefining(false);
         setIsSaving(false);
@@ -313,14 +291,16 @@ const RoutineGeneratorModal: React.FC<RoutineGeneratorModalProps> = ({
 
   const runGeneration = async (options: GenerateRoutineOptions) => {
     optionsRef.current = options;
-    setStatusMessage('Designing your program…');
+    const run = ++runId.current;
     setStep('generating');
     try {
       const program = await aiRoutineGenerator.generateRoutineProgram(options);
+      if (run !== runId.current) return;
       setGeneratedProgram(program);
       setStep('preview');
     } catch (error) {
       console.error('Error generating routine:', error);
+      if (run !== runId.current) return;
       // Rare: generateRoutineProgram returns a fallback rather than throwing.
       setStep('exercises');
     }
@@ -413,940 +393,301 @@ const RoutineGeneratorModal: React.FC<RoutineGeneratorModalProps> = ({
     }
   };
 
-  const getStepNumber = () => {
-    const idx = INPUT_STEPS.indexOf(step);
-    return idx >= 0 ? idx + 1 : 0;
-  };
-
-  const showBackButton = step === 'focus' || step === 'experience' || step === 'days' ||
-    step === 'duration' || step === 'exercises' || step === 'preview';
-
-  const renderHeader = () => (
-    <View style={[styles.header, { backgroundColor: colors.bg }]}>
-      {showBackButton ? (
-        <IconButton icon="chevron-back" onPress={handleBack} />
-      ) : (
-        <View style={styles.headerSpacer} />
-      )}
-
-      {INPUT_STEPS.includes(step) && (
-        <View style={styles.progressBar}>
-          {INPUT_STEPS.map((_, i) => (
-            <View
-              key={i}
-              style={[
-                styles.progressDot,
-                { backgroundColor: colors.surfaceLight },
-                i + 1 <= getStepNumber() && { backgroundColor: colors.accent },
-              ]}
-            />
-          ))}
-        </View>
-      )}
-
-      {step !== 'generating' ? (
-        <IconButton icon="close" onPress={onClose} iconColor={colors.textMuted} />
-      ) : (
-        <View style={styles.headerSpacer} />
-      )}
-    </View>
+  // included -> tinted, excluded -> struck through, shared by areas and exercises
+  const renderPick = (label: string, picked: boolean, skipped: boolean) => (
+    <>
+      <Text
+        variant="body"
+        weight="medium"
+        tone={skipped ? 'faint' : 'primary'}
+        style={[picked && { color: accent }, skipped && styles.skipped]}
+        numberOfLines={1}
+      >
+        {label}
+      </Text>
+      {picked && <Ionicons name="checkmark" size={18} color={accent} />}
+      {skipped && <Ionicons name="close" size={18} color={ink.faint} />}
+    </>
   );
 
-  const renderGoalStep = () => (
-    <Animated.View style={[styles.stepContent, { opacity: fadeAnim }]}>
-      <View style={styles.titleBlock}>
-        <Text variant="meta" weight="semiBold" style={styles.stepLabel}>STEP 1</Text>
-        <Text variant="screenTitle" tone="primary" weight="bold" style={styles.title}>What&apos;s your goal?</Text>
+  const renderOption = (key: string | number, title: string, desc: string | undefined, onPress: () => void) => (
+    <TouchableOpacity key={key} style={[cardSurface, styles.option]} onPress={onPress} activeOpacity={0.7} accessibilityRole="button">
+      <View style={styles.flex}>
+        <Text variant="body" weight="semiBold" tone="primary">{title}</Text>
+        {desc ? <Text variant="meta" tone="muted">{desc}</Text> : null}
       </View>
+      <Ionicons name="chevron-forward" size={18} color={ink.faint} />
+    </TouchableOpacity>
+  );
 
-      <View style={styles.goalGrid}>
-        {TRAINING_GOALS.map((goal) => (
-          <TouchableOpacity
-            key={goal.id}
-            style={[styles.goalCard, { borderColor: colors.border }]}
-            onPress={() => handleGoalSelect(goal.id)}
-            activeOpacity={0.7}
-          >
-            <View style={[styles.goalIcon, { backgroundColor: tint(colors.accent) }]}>
-              <Ionicons name={goal.icon as any} size={22} color={colors.accent} />
-            </View>
-            <Text variant="body" tone="primary" weight="semiBold" style={styles.goalTitle}>{goal.title}</Text>
-            <Text variant="meta" tone="secondary" style={styles.goalDesc}>{goal.desc}</Text>
-          </TouchableOpacity>
-        ))}
+  const renderQuestion = (title: string, subtitle: string | undefined, children: React.ReactNode) => (
+    <Animated.ScrollView key={step} style={[styles.flex, { opacity: fadeAnim }]} contentContainerStyle={styles.question} showsVerticalScrollIndicator={false}>
+      <View style={styles.titleBlock}>
+        <Text variant="heading" weight="bold" tone="primary">{title}</Text>
+        {subtitle ? <Text variant="body" tone="secondary" style={styles.lineHeight}>{subtitle}</Text> : null}
       </View>
-    </Animated.View>
+      {children}
+    </Animated.ScrollView>
   );
 
   const renderFocusStep = () => (
-    <Animated.View style={[styles.stepContent, { opacity: fadeAnim }]}>
-      <View style={styles.titleBlock}>
-        <Text variant="meta" weight="semiBold" style={styles.stepLabel}>STEP 2</Text>
-        <Text variant="screenTitle" tone="primary" weight="bold" style={styles.title}>Focus or skip any areas?</Text>
-        <Text variant="body" tone="secondary" style={styles.subtitle}>
-          Tap once to focus, tap again to skip, tap again to reset
-        </Text>
-      </View>
-
-      <View style={styles.bodyAreaLegend}>
-        <View style={styles.legendItem}>
-          <View style={[styles.legendDot, { backgroundColor: colors.success }]} />
-          <Text variant="meta" tone="secondary">Focus</Text>
-        </View>
-        <View style={styles.legendItem}>
-          <View style={[styles.legendDot, { backgroundColor: trend.down }]} />
-          <Text variant="meta" tone="secondary">Skip</Text>
-        </View>
-      </View>
-
-      <View style={styles.focusGrid}>
-        {BODY_AREAS.map((area) => {
-          const isFocused = selectedFocus.includes(area.id);
-          const isIgnored = ignoredMuscles.includes(area.id);
-
-          return (
-            <TouchableOpacity
-              key={area.id}
-              style={[
-                styles.bodyAreaChip,
-                { backgroundColor: colors.surface, borderColor: colors.border },
-                isFocused && { backgroundColor: tint(colors.success), borderColor: colors.success },
-                isIgnored && { backgroundColor: tint(trend.down), borderColor: trend.down },
-              ]}
-              onPress={() => handleBodyAreaToggle(area.id)}
-              activeOpacity={0.7}
-            >
-              <Text
-                variant="body"
-                tone="primary"
-                weight="medium"
-                style={[
-                  isFocused && { color: colors.success },
-                  isIgnored && { color: trend.down },
-                ]}
+    <>
+      {renderQuestion(
+        'Any areas to focus on or skip?',
+        'Tap once to focus, twice to skip.',
+        <View style={styles.chips}>
+          {BODY_AREAS.map(area => {
+            const picked = selectedFocus.includes(area.id);
+            const skipped = ignoredMuscles.includes(area.id);
+            return (
+              <TouchableOpacity
+                key={area.id}
+                style={[styles.chip, picked && { backgroundColor: tint(accent) }]}
+                onPress={() => handleBodyAreaToggle(area.id)}
+                activeOpacity={0.7}
+                accessibilityRole="button"
+                accessibilityLabel={`${area.label}${picked ? ', focus' : skipped ? ', skip' : ''}`}
               >
-                {area.label}
-              </Text>
-              {isFocused && <Ionicons name="add-circle" size={16} color={colors.success} style={styles.bodyAreaIcon} />}
-              {isIgnored && <Ionicons name="remove-circle" size={16} color={trend.down} style={styles.bodyAreaIcon} />}
-            </TouchableOpacity>
-          );
-        })}
-      </View>
-
-      {(selectedFocus.length > 0 || ignoredMuscles.length > 0) && (
-        <View style={[styles.bodyAreaSummary]}>
-          {selectedFocus.length > 0 && (
-            <Text variant="meta" weight="medium" style={{ color: colors.success }}>
-              Focusing: {selectedFocus.map(f => f.charAt(0).toUpperCase() + f.slice(1)).join(', ')}
-            </Text>
-          )}
-          {ignoredMuscles.length > 0 && (
-            <Text variant="meta" weight="medium" style={{ color: trend.down }}>
-              Skipping: {ignoredMuscles.map(i => i.charAt(0).toUpperCase() + i.slice(1)).join(', ')}
-            </Text>
-          )}
-        </View>
+                {renderPick(area.label, picked, skipped)}
+              </TouchableOpacity>
+            );
+          })}
+        </View>,
       )}
-
-      <View style={styles.bottomActions}>
-        {/* Icon + label CTA keeps the hand-rolled pill (C1 grammar). */}
-        <TouchableOpacity
-          style={[styles.primaryBtn, { backgroundColor: colors.accent }]}
+      <ModalFooter>
+        <Button
+          title={selectedFocus.length > 0 || ignoredMuscles.length > 0 ? 'Continue' : 'No preference'}
           onPress={handleFocusContinue}
-          activeOpacity={0.8}
-        >
-          <Text variant="body" weight="semiBold" style={{ color: colors.bg }}>
-            {selectedFocus.length > 0 || ignoredMuscles.length > 0 ? 'Continue' : 'Skip'}
-          </Text>
-          <Ionicons name="arrow-forward" size={18} color={colors.bg} />
-        </TouchableOpacity>
-      </View>
-    </Animated.View>
-  );
-
-  const renderExperienceStep = () => (
-    <Animated.View style={[styles.stepContent, { opacity: fadeAnim }]}>
-      <View style={styles.titleBlock}>
-        <Text variant="meta" weight="semiBold" style={styles.stepLabel}>STEP 3</Text>
-        <Text variant="screenTitle" tone="primary" weight="bold" style={styles.title}>Training experience?</Text>
-        <Text variant="body" tone="secondary" style={styles.subtitle}>This helps us design appropriate volume and intensity</Text>
-      </View>
-
-      <View style={styles.experienceList}>
-        {EXPERIENCE_OPTIONS.map((option) => (
-          <TouchableOpacity
-            key={option.id}
-            style={[styles.experienceCard, { borderColor: colors.border }]}
-            onPress={() => handleExperienceSelect(option.id)}
-            activeOpacity={0.7}
-          >
-            <View style={styles.experienceContent}>
-              <Text variant="body" tone="primary" weight="semiBold" style={styles.experienceTitle}>{option.title}</Text>
-              <Text variant="meta" tone="secondary" style={styles.experienceDesc}>{option.desc}</Text>
-            </View>
-            <Ionicons name="chevron-forward" size={20} color={colors.textMuted} />
-          </TouchableOpacity>
-        ))}
-      </View>
-    </Animated.View>
-  );
-
-  const renderDaysStep = () => (
-    <Animated.View style={[styles.stepContent, { opacity: fadeAnim }]}>
-      <View style={styles.titleBlock}>
-        <Text variant="meta" weight="semiBold" style={styles.stepLabel}>STEP 4</Text>
-        <Text variant="screenTitle" tone="primary" weight="bold" style={styles.title}>How many days per week?</Text>
-        <Text variant="body" tone="secondary" style={styles.subtitle}>We&apos;ll design the optimal split for your schedule</Text>
-      </View>
-
-      <View style={styles.daysGrid}>
-        {[3, 4, 5, 6].map((days) => (
-          <TouchableOpacity
-            key={days}
-            style={[styles.dayCard, { borderColor: colors.border }]}
-            onPress={() => handleDaysSelect(days)}
-            activeOpacity={0.7}
-          >
-            <Text tone="primary" weight="bold" style={styles.dayNumber}>{days}</Text>
-            <Text variant="body" tone="secondary" style={styles.dayLabel}>days</Text>
-          </TouchableOpacity>
-        ))}
-      </View>
-    </Animated.View>
-  );
-
-  const renderDurationStep = () => (
-    <Animated.View style={[styles.stepContent, { opacity: fadeAnim }]}>
-      <View style={styles.titleBlock}>
-        <Text variant="meta" weight="semiBold" style={styles.stepLabel}>STEP 5</Text>
-        <Text variant="screenTitle" tone="primary" weight="bold" style={styles.title}>How long per workout?</Text>
-        <Text variant="body" tone="secondary" style={styles.subtitle}>This determines how many exercises we&apos;ll include</Text>
-      </View>
-
-      <View style={styles.durationGrid}>
-        {DURATION_OPTIONS.map((option) => (
-          <TouchableOpacity
-            key={option.id}
-            style={[styles.durationCard, { borderColor: colors.border }]}
-            onPress={() => handleDurationSelect(option.id)}
-            activeOpacity={0.7}
-          >
-            <Text variant="title" tone="primary" weight="bold" style={styles.durationLabel}>{option.label}</Text>
-            <Text variant="meta" tone="secondary">{option.exercises}</Text>
-          </TouchableOpacity>
-        ))}
-      </View>
-    </Animated.View>
+        />
+      </ModalFooter>
+    </>
   );
 
   const renderExerciseItem = ({ item }: { item: { id: string; name: string; muscleGroup: string } }) => {
-    const isIncluded = includedExercises.includes(item.id);
-    const isExcluded = excludedExercises.includes(item.id);
-
+    const picked = includedExercises.includes(item.id);
+    const skipped = excludedExercises.includes(item.id);
     return (
       <TouchableOpacity
-        style={[
-          styles.exerciseRow,
-          { backgroundColor: colors.surface, borderColor: colors.border },
-          isIncluded && { backgroundColor: tint(colors.success), borderColor: colors.success },
-          isExcluded && { backgroundColor: tint(trend.down), borderColor: trend.down },
-        ]}
+        style={styles.exerciseRow}
         onPress={() => handleExerciseCycle(item.id)}
         activeOpacity={0.7}
+        accessibilityRole="button"
+        accessibilityLabel={`${item.name}${picked ? ', included' : skipped ? ', excluded' : ''}`}
       >
-        <View style={styles.exerciseInfo}>
-          <Text
-            variant="body"
-            tone="primary"
-            weight="medium"
-            style={[
-              styles.exerciseName,
-              isIncluded && { color: colors.success },
-              isExcluded && { color: trend.down },
-            ]}
-            numberOfLines={1}
-          >
-            {item.name}
-          </Text>
-          <Text variant="meta" tone="faint">
-            {item.muscleGroup}
-          </Text>
-        </View>
-        <View style={styles.exerciseStatus}>
-          {isIncluded && (
-            <View style={[styles.statusBadge, { backgroundColor: colors.success }]}>
-              <Ionicons name="add" size={14} color="#fff" />
-            </View>
-          )}
-          {isExcluded && (
-            <View style={[styles.statusBadge, { backgroundColor: trend.down }]}>
-              <Ionicons name="remove" size={14} color="#fff" />
-            </View>
-          )}
-          {!isIncluded && !isExcluded && (
-            <Ionicons name="chevron-forward" size={18} color={colors.textMuted} />
-          )}
-        </View>
+        <View style={styles.exerciseName}>{renderPick(item.name, picked, skipped)}</View>
+        <Text variant="meta" tone="muted">{capitalize(item.muscleGroup)}</Text>
       </TouchableOpacity>
     );
   };
 
-  const renderExercisesHeader = () => (
-    <Text variant="meta" tone="faint" style={styles.exercisesHint}>
-      Optionally pick exercises — tap to cycle: include → exclude → reset
-    </Text>
-  );
-
-  const renderExercisesStep = () => (
-    <View style={styles.exercisesContainer}>
-      <View style={styles.exercisesHeader}>
-        <View>
-          <Text variant="meta" weight="semiBold" style={styles.stepLabel}>STEP 6</Text>
-          <Text variant="heading" tone="primary" weight="bold">Exercise preferences</Text>
+  const renderExercisesStep = () => {
+    const counts = [
+      includedExercises.length > 0 && `${includedExercises.length} included`,
+      excludedExercises.length > 0 && `${excludedExercises.length} excluded`,
+    ].filter(Boolean).join(', ');
+    return (
+      <>
+        <View style={styles.exercisesHeader}>
+          <Text variant="heading" weight="bold" tone="primary">Any exercises to include or avoid?</Text>
+          <Text variant="body" tone="secondary">{counts || 'Optional. Tap once to include, twice to avoid.'}</Text>
+          <SearchField value={exerciseSearchQuery} onChangeText={setExerciseSearchQuery} placeholder="Search exercises" />
         </View>
-        {(includedExercises.length > 0 || excludedExercises.length > 0) && (
-          <View style={[styles.selectionPill, { backgroundColor: colors.surface }]}>
-            {includedExercises.length > 0 && (
-              <Text variant="meta" weight="semiBold" style={{ color: colors.success }}>
-                +{includedExercises.length}
-              </Text>
-            )}
-            {includedExercises.length > 0 && excludedExercises.length > 0 && (
-              <Text variant="meta" tone="faint">/</Text>
-            )}
-            {excludedExercises.length > 0 && (
-              <Text variant="meta" weight="semiBold" style={{ color: trend.down }}>
-                -{excludedExercises.length}
-              </Text>
-            )}
-          </View>
-        )}
-      </View>
-
-      <View style={styles.searchFilterRow}>
-        <View style={[styles.exerciseSearchContainer, { backgroundColor: colors.surface }]}>
-          <Ionicons name="search" size={16} color={colors.textMuted} />
-          <TextInput
-            style={[styles.exerciseSearchInput, { color: colors.text }]}
-            placeholder="Search..."
-            placeholderTextColor={colors.textMuted}
-            value={exerciseSearchQuery}
-            onChangeText={setExerciseSearchQuery}
-            autoCapitalize="none"
-            autoCorrect={false}
-          />
-          {exerciseSearchQuery.length > 0 && (
-            <TouchableOpacity onPress={() => setExerciseSearchQuery('')} hitSlop={12}>
-              <Ionicons name="close-circle" size={16} color={colors.textMuted} />
-            </TouchableOpacity>
-          )}
-        </View>
-      </View>
-
-      <ScrollView
-        horizontal
-        showsHorizontalScrollIndicator={false}
-        style={styles.muscleFilterContainer}
-        contentContainerStyle={styles.muscleFilterContent}
-      >
-        <Chip
-          label="All"
-          selected={selectedMuscleFilter === null}
-          onPress={() => setSelectedMuscleFilter(null)}
-        />
-        {MUSCLE_CATEGORIES.map((muscle) => (
-          <Chip
-            key={muscle}
-            label={muscle.charAt(0).toUpperCase() + muscle.slice(1)}
-            selected={selectedMuscleFilter === muscle}
-            onPress={() => setSelectedMuscleFilter(selectedMuscleFilter === muscle ? null : muscle)}
-          />
-        ))}
-      </ScrollView>
-
-      <FlatList
-        data={filteredExercises}
-        renderItem={renderExerciseItem}
-        keyExtractor={(item) => item.id}
-        ListHeaderComponent={renderExercisesHeader}
-        style={styles.exerciseList}
-        contentContainerStyle={styles.exerciseListContent}
-        showsVerticalScrollIndicator={false}
-        keyboardShouldPersistTaps="handled"
-        keyboardDismissMode="on-drag"
-        initialNumToRender={20}
-        maxToRenderPerBatch={15}
-        windowSize={7}
-      />
-
-      <View style={[styles.exercisesBottomBar, { backgroundColor: colors.bg, borderTopColor: colors.border }]}>
-        <Button title="Generate Routine" onPress={handleExercisesContinue} />
-      </View>
-    </View>
-  );
-
-  const renderGeneratingStep = () => (
-    <View style={styles.centerContent}>
-      <Animated.View style={[styles.loadingCircle, { backgroundColor: colors.surface, borderColor: withAlpha(colors.accent, 'faint'), transform: [{ scale: pulseAnim }] }]}>
-        <ActivityIndicator size="large" color={colors.accent} />
-      </Animated.View>
-      <Text variant="meta" weight="bold" style={styles.loadingLabel}>GENERATING</Text>
-      <Text variant="body" tone="secondary">{statusMessage}</Text>
-    </View>
-  );
-
-  const renderPreviewStep = () => (
-    <KeyboardAvoidingView
-      style={styles.previewContainer}
-      behavior={Platform.OS === 'ios' ? 'padding' : undefined}
-    >
-      <ScrollView
-        style={styles.previewScroll}
-        contentContainerStyle={styles.previewScrollContent}
-        showsVerticalScrollIndicator={false}
-        keyboardShouldPersistTaps="handled"
-        keyboardDismissMode="on-drag"
-      >
-        <Text variant="screenTitle" tone="primary" weight="bold" style={styles.previewProgramName}>
-          {generatedProgram?.programName}
-        </Text>
-        <Text variant="meta" tone="secondary" style={styles.previewMeta}>
-          {generatedProgram?.routines.length} days/week · {generatedProgram?.trainingGoal}
-        </Text>
-
-        {generatedProgram?.source && (
-          <TouchableOpacity
-            style={styles.sourceRow}
-            onPress={() => Linking.openURL(generatedProgram.source!.url)}
-            activeOpacity={0.7}
-          >
-            <Ionicons name="document-text-outline" size={13} color={colors.accent} />
-            <Text variant="meta" weight="medium" style={styles.sourceText} numberOfLines={1}>
-              Based on {generatedProgram.source.program}
-            </Text>
-            <Ionicons name="open-outline" size={12} color={colors.accent} />
-          </TouchableOpacity>
-        )}
-
-        {isRefining && (
-          <View style={[styles.updatingRow, { backgroundColor: tint(colors.accent) }]}>
-            <ActivityIndicator size="small" color={colors.accent} />
-            <Text variant="meta" weight="medium">
-              Updating your program…
-            </Text>
-          </View>
-        )}
-
-        <View style={[{ opacity: isRefining ? 0.4 : 1 }]}>
-          {generatedProgram?.routines.map((day) => (
-            <View key={day.dayNumber} style={[styles.previewDayCard, { borderColor: colors.border }]}>
-              <View style={styles.dayCardHeader}>
-                <Text variant="emphasis" tone="primary" weight="semiBold" style={styles.dayName}>{day.name}</Text>
-                {!!day.estimatedTime && (
-                  <Text variant="meta" tone="faint" style={styles.dayTime}>{day.estimatedTime}</Text>
-                )}
-              </View>
-              {!!day.focus && (
-                <Text variant="meta" tone="secondary" style={styles.dayFocus}>{day.focus}</Text>
-              )}
-              {day.exercises.map((ex, i) => (
-                <View key={`${day.dayNumber}-${i}`} style={[styles.exerciseLine, { borderTopColor: colors.border }]}>
-                  <View style={styles.exerciseLineMain}>
-                    <Text variant="body" tone="primary" numberOfLines={2}>
-                      {ex.name}
-                    </Text>
-                    {!!ex.notes && (
-                      <Text variant="meta" tone="faint" style={styles.exerciseNote} numberOfLines={2}>
-                        {ex.notes}
-                      </Text>
-                    )}
-                  </View>
-                  <Text variant="meta" weight="semiBold">
-                    {ex.sets} × {ex.reps}
-                  </Text>
-                </View>
-              ))}
-            </View>
-          ))}
-        </View>
-
-        <TouchableOpacity onPress={handleRegenerate} style={styles.regenBtn} activeOpacity={0.7} disabled={isRefining}>
-          <Ionicons name="refresh" size={15} color={colors.textDim} />
-          <Text variant="meta" tone="secondary" weight="medium">Regenerate from scratch</Text>
-        </TouchableOpacity>
-      </ScrollView>
-
-      <View style={[styles.previewBottomBar, { backgroundColor: colors.bg, borderTopColor: colors.border }]}>
-        <View style={[styles.refineRow, { backgroundColor: colors.surface, borderColor: colors.border }]}>
-          <TextInput
-            style={[styles.refineInput, { color: colors.text }]}
-            placeholder="Tell the coach what to change…"
-            placeholderTextColor={colors.textMuted}
-            value={refineInstruction}
-            onChangeText={setRefineInstruction}
-            editable={!isRefining}
-            returnKeyType="send"
-            onSubmitEditing={handleRefine}
-          />
-          {/* Hand-rolled: the dense input row can't fit IconButton's 40pt square. */}
-          <TouchableOpacity
-            onPress={handleRefine}
-            disabled={isRefining || !refineInstruction.trim()}
-            hitSlop={8}
-            style={[
-              styles.sendBtn,
-              { backgroundColor: colors.accent },
-              (isRefining || !refineInstruction.trim()) && { opacity: 0.4 },
-            ]}
-            activeOpacity={0.8}
-          >
-            {isRefining
-              ? <ActivityIndicator size="small" color={colors.bg} />
-              : <Ionicons name="arrow-up" size={18} color={colors.bg} />}
-          </TouchableOpacity>
-        </View>
-
-        {/* Icon + label + spinner CTA keeps the hand-rolled pill (C1 grammar). */}
-        <TouchableOpacity
-          style={[styles.primaryBtn, { backgroundColor: colors.accent }, isSaving && { opacity: 0.6 }]}
-          onPress={handleSaveProgram}
-          disabled={isSaving || isRefining}
-          activeOpacity={0.8}
+        <ScrollView
+          horizontal
+          showsHorizontalScrollIndicator={false}
+          style={styles.filterBar}
+          contentContainerStyle={styles.filters}
+          keyboardShouldPersistTaps="handled"
         >
-          {isSaving
-            ? <ActivityIndicator size="small" color={colors.bg} />
-            : (
-              <>
-                <Ionicons name="checkmark" size={18} color={colors.bg} />
-                <Text variant="body" weight="semiBold" style={{ color: colors.bg }}>Save Program</Text>
-              </>
+          <StatusChip label="All" selected={selectedMuscleFilter === null} onPress={() => setSelectedMuscleFilter(null)} />
+          {MUSCLE_CATEGORIES.map(muscle => (
+            <StatusChip
+              key={muscle}
+              label={capitalize(muscle)}
+              selected={selectedMuscleFilter === muscle}
+              onPress={() => setSelectedMuscleFilter(selectedMuscleFilter === muscle ? null : muscle)}
+            />
+          ))}
+        </ScrollView>
+        <FlatList
+          data={filteredExercises}
+          renderItem={renderExerciseItem}
+          keyExtractor={(item) => item.id}
+          ItemSeparatorComponent={Divider}
+          style={styles.flex}
+          contentContainerStyle={styles.exerciseList}
+          showsVerticalScrollIndicator={false}
+          keyboardShouldPersistTaps="handled"
+          keyboardDismissMode="on-drag"
+          initialNumToRender={20}
+          maxToRenderPerBatch={15}
+          windowSize={7}
+        />
+        <ModalFooter>
+          <Button title="Generate program" onPress={handleExercisesContinue} />
+        </ModalFooter>
+      </>
+    );
+  };
+
+  const renderPreviewStep = () => {
+    if (!generatedProgram) return null;
+    const { source, routines } = generatedProgram;
+    return (
+      <KeyboardAvoidingView style={styles.flex} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
+        <ScrollView
+          style={styles.flex}
+          contentContainerStyle={styles.question}
+          showsVerticalScrollIndicator={false}
+          keyboardShouldPersistTaps="handled"
+          keyboardDismissMode="on-drag"
+        >
+          <View style={styles.titleBlock}>
+            <Text variant="heading" weight="bold" tone="primary">{generatedProgram.programName}</Text>
+            <Text variant="body" tone="secondary">{plural(routines.length, 'day')} a week</Text>
+            {source && (
+              <TouchableOpacity style={styles.source} onPress={() => Linking.openURL(source.url)} hitSlop={12} activeOpacity={0.7} accessibilityRole="link">
+                <Text variant="meta" tone="muted" style={styles.shrink} numberOfLines={1}>Based on {source.program}</Text>
+                <Ionicons name="open-outline" size={14} color={ink.muted} />
+              </TouchableOpacity>
             )}
-        </TouchableOpacity>
-      </View>
-    </KeyboardAvoidingView>
-  );
+          </View>
+
+          {isRefining && (
+            <View style={styles.updating}>
+              <ActivityIndicator size="small" color={ink.secondary} />
+              <Text variant="meta" tone="secondary">Updating your program…</Text>
+            </View>
+          )}
+
+          <View style={isRefining && styles.dimmed}>
+            {routines.map(day => (
+              <Card key={day.dayNumber}>
+                <Text variant="emphasis" weight="semiBold" tone="primary">{day.name}</Text>
+                <Text variant="meta" tone="muted" style={styles.dayMeta}>
+                  {[day.focus || plural(day.exercises.length, 'exercise'), day.estimatedTime].filter(Boolean).join(' · ')}
+                </Text>
+                {day.exercises.map((ex, i) => (
+                  <View key={`${day.dayNumber}-${i}`} style={styles.previewExercise}>
+                    <View style={styles.flex}>
+                      <Text variant="body" tone="primary" numberOfLines={2}>{ex.name}</Text>
+                      {!!ex.notes && <Text variant="meta" tone="muted" numberOfLines={2}>{ex.notes}</Text>}
+                    </View>
+                    <Text variant="body" tone="secondary" style={styles.tabular}>{ex.sets} × {ex.reps}</Text>
+                  </View>
+                ))}
+              </Card>
+            ))}
+          </View>
+
+          <Button title="Generate again" variant="secondary" onPress={handleRegenerate} disabled={isRefining} style={styles.regenerate} />
+        </ScrollView>
+
+        <ModalFooter>
+          <View style={styles.refineRow}>
+            <TextInput
+              style={[styles.refineInput, { color: ink.primary }]}
+              placeholder="Change something"
+              placeholderTextColor={ink.faint}
+              value={refineInstruction}
+              onChangeText={setRefineInstruction}
+              editable={!isRefining}
+              returnKeyType="send"
+              onSubmitEditing={handleRefine}
+            />
+            <IconButton icon="arrow-up" onPress={handleRefine} disabled={isRefining || !refineInstruction.trim()} />
+          </View>
+          <Button title={isSaving ? 'Saving…' : 'Save program'} onPress={handleSaveProgram} disabled={isSaving || isRefining} />
+        </ModalFooter>
+      </KeyboardAvoidingView>
+    );
+  };
+
+  const renderStep = () => {
+    switch (step) {
+      case 'goal':
+        return renderQuestion("What's your goal?", undefined, TRAINING_GOALS.map(g => renderOption(g.id, g.title, g.desc, () => handleGoalSelect(g.id))));
+      case 'focus':
+        return renderFocusStep();
+      case 'experience':
+        return renderQuestion('How long have you been lifting?', 'Sets how much work each day has.',
+          EXPERIENCE_OPTIONS.map(o => renderOption(o.id, o.title, o.desc, () => handleExperienceSelect(o.id))));
+      case 'days':
+        return renderQuestion('How many days a week?', undefined, [3, 4, 5, 6].map(d => renderOption(d, plural(d, 'day'), undefined, () => handleDaysSelect(d))));
+      case 'duration':
+        return renderQuestion('How long is a workout?', undefined, DURATION_OPTIONS.map(o => renderOption(o.id, o.label, o.exercises, () => handleDurationSelect(o.id))));
+      case 'exercises':
+        return renderExercisesStep();
+      case 'generating':
+        return (
+          <View style={styles.generating}>
+            <ActivityIndicator size="large" color={ink.secondary} />
+            <Text variant="body" tone="secondary">Building your program…</Text>
+          </View>
+        );
+      case 'preview':
+        return renderPreviewStep();
+    }
+  };
+
+  const stepIndex = INPUT_STEPS.indexOf(step);
+  const canGoBack = step !== 'goal' && step !== 'generating';
 
   return (
-    <Modal visible={visible} animationType="slide" presentationStyle="fullScreen">
-      <SafeAreaView style={[styles.container, { backgroundColor: colors.bg }]}>
-        {renderHeader()}
-        {step === 'exercises' ? (
-          renderExercisesStep()
-        ) : step === 'preview' ? (
-          renderPreviewStep()
-        ) : (
-          <ScrollView
-            style={styles.scroll}
-            contentContainerStyle={styles.scrollContent}
-            showsVerticalScrollIndicator={false}
-          >
-            {step === 'goal' && renderGoalStep()}
-            {step === 'focus' && renderFocusStep()}
-            {step === 'experience' && renderExperienceStep()}
-            {step === 'days' && renderDaysStep()}
-            {step === 'duration' && renderDurationStep()}
-            {step === 'generating' && renderGeneratingStep()}
-          </ScrollView>
-        )}
-      </SafeAreaView>
-    </Modal>
+    <ScreenModal
+      visible={visible}
+      onClose={onClose}
+      title={stepIndex >= 0 ? `Step ${stepIndex + 1} of ${INPUT_STEPS.length}` : step === 'preview' ? 'Your program' : undefined}
+      leftAction={canGoBack ? <IconButton icon="chevron-back" onPress={handleBack} /> : undefined}
+    >
+      {renderStep()}
+    </ScreenModal>
   );
 };
 
 const styles = StyleSheet.create({
-  container: {
-    flex: 1,
-  },
-  header: {
+  flex: { flex: 1 },
+  shrink: { flexShrink: 1 },
+  tabular: { fontVariant: ['tabular-nums'] },
+  lineHeight: { lineHeight: lineHeightFor(type.body) },
+  question: { paddingHorizontal: screenGutter, paddingVertical: space.section, gap: space.sm },
+  titleBlock: { gap: space.xs, marginBottom: space.md },
+  option: { flexDirection: 'row', alignItems: 'center', gap: space.md, minHeight: 60, paddingHorizontal: space.lg, paddingVertical: space.md },
+  skipped: { textDecorationLine: 'line-through' },
+  chips: { flexDirection: 'row', flexWrap: 'wrap', gap: space.sm },
+  chip: {
     flexDirection: 'row',
     alignItems: 'center',
-    justifyContent: 'space-between',
-    paddingHorizontal: screenGutter,
-    paddingVertical: space.md,
-  },
-  headerSpacer: {
-    width: 40,
-    height: 40,
-  },
-  progressBar: {
-    flexDirection: 'row',
-    gap: space.sm,
-  },
-  progressDot: {
-    width: 8,
-    height: 8,
-    borderRadius: 4,
-  },
-  scroll: {
-    flex: 1,
-  },
-  scrollContent: {
-    flexGrow: 1,
-    paddingHorizontal: screenGutter,
-    paddingVertical: space.section,
-  },
-  stepContent: {
-    flex: 1,
-  },
-  centerContent: {
-    flex: 1,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  titleBlock: {
-    marginBottom: space.section,
-  },
-  stepLabel: {
-    letterSpacing: track.caps,
-    marginBottom: space.sm,
-  },
-  title: {
-    lineHeight: lineHeightFor(type.screenTitle),
-    marginBottom: space.xs,
-  },
-  subtitle: {
-    marginTop: space.sm,
-    lineHeight: lineHeightFor(type.body),
-  },
-  goalGrid: {
-    flexDirection: 'row',
-    flexWrap: 'wrap',
-    gap: CARD_GAP,
-  },
-  goalCard: {
-    width: CARD_WIDTH,
-    borderRadius: radius.card,
-    padding: space.lg,
-    borderWidth: 1,
-  },
-  goalIcon: {
-    width: 40,
-    height: 40,
-    borderRadius: radius.control,
-    alignItems: 'center',
-    justifyContent: 'center',
-    marginBottom: space.md,
-  },
-  goalTitle: {
-    marginBottom: space.xs,
-  },
-  goalDesc: {
-    lineHeight: lineHeightFor(type.meta),
-  },
-  focusGrid: {
-    flexDirection: 'row',
-    flexWrap: 'wrap',
-    gap: space.md,
-  },
-  bodyAreaLegend: {
-    flexDirection: 'row',
-    gap: space.xl,
-    marginBottom: space.xl,
-  },
-  legendItem: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: space.sm,
-  },
-  legendDot: {
-    width: 10,
-    height: 10,
-    borderRadius: 5,
-  },
-  bodyAreaChip: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    paddingHorizontal: space.lg,
-    paddingVertical: space.md,
-    borderRadius: radius.control,
-    borderWidth: 1,
-  },
-  bodyAreaIcon: {
-    marginLeft: space.xs,
-  },
-  bodyAreaSummary: {
-    marginTop: space.xl,
-    paddingVertical: space.lg,
-    gap: space.sm,
-    borderBottomWidth: StyleSheet.hairlineWidth
-  },
-  bottomActions: {
-    marginTop: 'auto',
-    paddingTop: space.section,
-  },
-  primaryBtn: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'center',
-    gap: space.sm,
-    paddingVertical: space.lg,
-    borderRadius: radius.pill,
-  },
-  experienceList: {
-    gap: space.md,
-  },
-  experienceCard: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    padding: space.lg,
-    borderRadius: radius.card,
-    borderWidth: 1,
-  },
-  experienceContent: {
-    flex: 1,
-  },
-  experienceTitle: {
-    marginBottom: space.xs,
-  },
-  experienceDesc: {
-    lineHeight: lineHeightFor(type.meta),
-  },
-  daysGrid: {
-    flexDirection: 'row',
-    flexWrap: 'wrap',
-    gap: CARD_GAP,
-  },
-  dayCard: {
-    width: CARD_WIDTH,
-    borderRadius: radius.card,
-    paddingVertical: space.section,
-    alignItems: 'center',
-    borderWidth: 1,
-  },
-  // The day-count display number is a named exception to the type scale (48).
-  dayNumber: {
-    fontSize: 48,
-    letterSpacing: track.display,
-  },
-  dayLabel: {
-    marginTop: space.xs,
-  },
-  loadingCircle: {
-    width: 88,
-    height: 88,
-    borderRadius: 44,
-    alignItems: 'center',
-    justifyContent: 'center',
-    marginBottom: space.section,
-    borderWidth: 2,
-  },
-  loadingLabel: {
-    letterSpacing: track.caps,
-    marginBottom: space.sm,
-  },
-  durationGrid: {
-    flexDirection: 'row',
-    flexWrap: 'wrap',
-    gap: CARD_GAP,
-  },
-  durationCard: {
-    width: CARD_WIDTH,
-    borderRadius: radius.card,
-    paddingVertical: space.section,
-    alignItems: 'center',
-    borderWidth: 1,
-  },
-  durationLabel: {
-    marginBottom: space.xs,
-  },
-  exercisesContainer: {
-    flex: 1,
-    paddingHorizontal: screenGutter,
-    paddingTop: space.lg,
-  },
-  exercisesHeader: {
-    flexDirection: 'row',
-    justifyContent: 'space-between',
-    alignItems: 'flex-start',
-    marginBottom: space.md,
-  },
-  exercisesHint: {
-    marginBottom: space.md,
-  },
-  selectionPill: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    paddingVertical: space.sm,
-    paddingHorizontal: space.md,
-    borderRadius: radius.pill,
     gap: space.xs,
-  },
-  searchFilterRow: {
-    marginBottom: space.sm,
-  },
-  muscleFilterContainer: {
-    flexGrow: 0,
-    marginBottom: space.md,
-    marginHorizontal: -screenGutter,
-  },
-  muscleFilterContent: {
-    paddingHorizontal: screenGutter,
-    gap: space.sm,
-  },
-  exerciseSearchContainer: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    paddingHorizontal: space.md,
-    paddingVertical: space.md,
+    minHeight: 48,
+    paddingHorizontal: space.lg,
     borderRadius: radius.control,
-    gap: space.sm,
+    backgroundColor: surface.card,
   },
-  exerciseSearchInput: {
-    flex: 1,
-    fontSize: type.meta,
-    paddingVertical: 0,
-  },
-  exerciseList: {
-    flex: 1,
-    marginBottom: 0,
-  },
-  exerciseListContent: {
-    gap: space.sm,
-    paddingBottom: space.sm,
-  },
-  exerciseRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    paddingVertical: space.lg,
-    paddingHorizontal: space.lg,
-    borderRadius: radius.card,
-    borderWidth: 1,
-  },
-  exerciseInfo: {
-    flex: 1,
-    marginRight: space.md,
-  },
-  exerciseName: {
-    marginBottom: space.xs,
-  },
-  exerciseStatus: {
-    width: 28,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  statusBadge: {
-    width: 24,
-    height: 24,
-    borderRadius: radius.pill,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  exercisesBottomBar: {
-    paddingTop: space.md,
-    paddingBottom: space.sm,
-    borderTopWidth: StyleSheet.hairlineWidth,
-  },
-  previewContainer: {
-    flex: 1,
-  },
-  previewScroll: {
-    flex: 1,
-  },
-  previewScrollContent: {
-    paddingHorizontal: screenGutter,
-    paddingTop: space.sm,
-    paddingBottom: space.section,
-  },
-  previewProgramName: {
-    lineHeight: lineHeightFor(type.screenTitle),
-    marginBottom: space.xs,
-  },
-  previewMeta: {
-    marginBottom: space.md,
-    textTransform: 'capitalize',
-  },
-  sourceRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: space.sm,
-    marginBottom: space.xl,
-  },
-  sourceText: {
-    flexShrink: 1,
-  },
-  updatingRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: space.md,
-    paddingVertical: space.md,
-    paddingHorizontal: space.lg,
-    borderRadius: radius.card,
-    marginBottom: space.lg,
-  },
-  previewDayCard: {
-    borderBottomWidth: StyleSheet.hairlineWidth,
-    paddingVertical: space.lg,
-    marginBottom: space.md,
-  },
-  dayCardHeader: {
-    flexDirection: 'row',
-    justifyContent: 'space-between',
-    alignItems: 'center',
-  },
-  dayName: {
-    flex: 1,
-  },
-  dayTime: {
-    marginLeft: space.sm,
-  },
-  dayFocus: {
-    marginTop: space.xs,
-    marginBottom: space.xs,
-  },
-  exerciseLine: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-    paddingVertical: space.md,
-    borderTopWidth: StyleSheet.hairlineWidth,
-    marginTop: space.sm,
-    gap: space.md,
-  },
-  exerciseLineMain: {
-    flex: 1,
-  },
-  exerciseNote: {
-    marginTop: space.xs,
-    lineHeight: lineHeightFor(type.meta),
-  },
-  regenBtn: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'center',
-    gap: space.sm,
-    paddingVertical: space.md,
-    marginTop: space.xs,
-  },
-  previewBottomBar: {
-    paddingHorizontal: screenGutter,
-    paddingTop: space.md,
-    paddingBottom: space.sm,
-    borderTopWidth: StyleSheet.hairlineWidth,
-    gap: space.md,
-  },
+  exercisesHeader: { paddingHorizontal: screenGutter, paddingTop: space.section, gap: space.sm },
+  filterBar: { flexGrow: 0, marginVertical: space.md },
+  filters: { paddingHorizontal: screenGutter, gap: space.sm },
+  exerciseList: { paddingHorizontal: screenGutter },
+  exerciseRow: { minHeight: 60, justifyContent: 'center', paddingVertical: space.sm },
+  exerciseName: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: space.md },
+  generating: { flex: 1, alignItems: 'center', justifyContent: 'center', gap: space.lg },
+  source: { flexDirection: 'row', alignItems: 'center', gap: space.xs },
+  updating: { flexDirection: 'row', alignItems: 'center', gap: space.sm },
+  dimmed: { opacity: 0.4 },
+  dayMeta: { marginBottom: space.sm },
+  previewExercise: { flexDirection: 'row', alignItems: 'center', gap: space.md, paddingVertical: space.sm },
+  regenerate: { marginTop: space.sm },
   refineRow: {
     flexDirection: 'row',
     alignItems: 'center',
-    borderRadius: radius.control,
-    borderWidth: 1,
+    gap: space.sm,
     paddingLeft: space.lg,
     paddingRight: space.sm,
     paddingVertical: space.sm,
-    gap: space.sm,
+    borderRadius: radius.card,
+    backgroundColor: surface.card,
   },
-  refineInput: {
-    flex: 1,
-    fontSize: type.body,
-    paddingVertical: space.sm,
-  },
-  sendBtn: {
-    width: 36,
-    height: 36,
-    borderRadius: radius.pill,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
+  refineInput: { flex: 1, fontSize: type.body, minHeight: 40 },
 });
 
 export default RoutineGeneratorModal;

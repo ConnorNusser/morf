@@ -1,14 +1,12 @@
+import Button from '@/components/Button';
+import { Text, useInk } from '@/components/Themed';
 import { useTheme } from '@/contexts/ThemeContext';
+import { statusAccent, surface } from '@/lib/ui/status';
+import { radius, space, tint } from '@/lib/ui/tokens';
 import { Equipment } from '@/types';
 import { Ionicons } from '@expo/vector-icons';
 import React from 'react';
-import {
-  StyleSheet,
-  Text,
-  TouchableOpacity,
-  View,
-  ViewStyle,
-} from 'react-native';
+import { StyleSheet, TouchableOpacity, View, ViewStyle } from 'react-native';
 
 interface EquipmentFilterInputProps {
   value: Equipment[];
@@ -16,18 +14,19 @@ interface EquipmentFilterInputProps {
   style?: ViewStyle;
 }
 
-const EQUIPMENT_OPTIONS: { type: Equipment; label: string; icon: string }[] = [
+const EQUIPMENT_OPTIONS: { type: Equipment; label: string; icon: React.ComponentProps<typeof Ionicons>['name'] }[] = [
   { type: 'barbell', label: 'Barbell', icon: 'barbell-outline' },
   { type: 'dumbbell', label: 'Dumbbells', icon: 'fitness-outline' },
   { type: 'machine', label: 'Machines', icon: 'cog-outline' },
-  { type: 'smith-machine', label: 'Smith Machine', icon: 'apps-outline' },
+  { type: 'smith-machine', label: 'Smith machine', icon: 'apps-outline' },
   { type: 'cable', label: 'Cables', icon: 'git-branch-outline' },
   { type: 'kettlebell', label: 'Kettlebell', icon: 'ellipse-outline' },
   { type: 'bodyweight', label: 'Bodyweight', icon: 'body-outline' },
 ];
 
 export default function EquipmentFilterInput({ value, onChange, style }: EquipmentFilterInputProps) {
-  const { currentTheme } = useTheme();
+  const ink = useInk();
+  const accent = statusAccent(useTheme().currentTheme);
 
   const toggleEquipment = (equipment: Equipment) => {
     if (value.includes(equipment)) {
@@ -48,114 +47,38 @@ export default function EquipmentFilterInput({ value, onChange, style }: Equipme
 
   return (
     <View style={[styles.container, style]}>
-      <TouchableOpacity
-        style={[
-          styles.selectAllButton,
-          {
-            backgroundColor: allSelected ? currentTheme.colors.primary + '20' : currentTheme.colors.surface,
-            borderColor: allSelected ? currentTheme.colors.primary : currentTheme.colors.border,
-          }
-        ]}
-        onPress={selectAll}
-        activeOpacity={0.7}
-      >
-        <Ionicons
-          name={allSelected ? "checkmark-circle" : "checkmark-circle-outline"}
-          size={20}
-          color={allSelected ? currentTheme.colors.primary : currentTheme.colors.secondary}
-        />
-        <Text style={[
-          styles.selectAllText,
-          {
-            color: allSelected ? currentTheme.colors.primary : currentTheme.colors.text,
-          }
-        ]}>
-          Select All Equipment
-        </Text>
-      </TouchableOpacity>
-
-      <View style={styles.grid}>
-        {EQUIPMENT_OPTIONS.map((equipment) => {
-          const isSelected = value.includes(equipment.type);
-          return (
-            <TouchableOpacity
-              key={equipment.type}
-              style={[
-                styles.equipmentButton,
-                {
-                  backgroundColor: isSelected ? currentTheme.colors.primary : currentTheme.colors.surface,
-                  borderColor: isSelected ? currentTheme.colors.primary : currentTheme.colors.border,
-                }
-              ]}
-              onPress={() => toggleEquipment(equipment.type)}
-              activeOpacity={0.7}
-            >
-              <Ionicons
-                name={equipment.icon as React.ComponentProps<typeof Ionicons>["name"]}
-                size={24}
-                color={isSelected ? '#FFFFFF' : currentTheme.colors.text}
-              />
-              <Text style={[
-                styles.equipmentLabel,
-                {
-                  color: isSelected ? '#FFFFFF' : currentTheme.colors.text,
-                }
-              ]}>
-                {equipment.label}
-              </Text>
-            </TouchableOpacity>
-          );
-        })}
-      </View>
-
-      <Text style={[styles.hint, { color: currentTheme.colors.secondary, fontWeight: '400' }]}>
-        Select the equipment you have access to
-      </Text>
+      {EQUIPMENT_OPTIONS.map(equipment => {
+        const selected = value.includes(equipment.type);
+        return (
+          <TouchableOpacity
+            key={equipment.type}
+            style={[styles.option, selected && { backgroundColor: tint(accent) }]}
+            onPress={() => toggleEquipment(equipment.type)}
+            activeOpacity={0.7}
+            accessibilityRole="checkbox"
+            accessibilityState={{ checked: selected }}
+          >
+            <Ionicons name={equipment.icon} size={20} color={selected ? accent : ink.secondary} />
+            <Text variant="body" weight="medium" tone="primary" style={styles.label}>{equipment.label}</Text>
+            {selected && <Ionicons name="checkmark" size={20} color={accent} />}
+          </TouchableOpacity>
+        );
+      })}
+      {!allSelected && <Button title="Select all" variant="secondary" onPress={selectAll} />}
     </View>
   );
 }
 
 const styles = StyleSheet.create({
-  container: {
-    width: '100%',
-  },
-  selectAllButton: {
+  container: { width: '100%', gap: space.sm },
+  option: {
     flexDirection: 'row',
     alignItems: 'center',
-    justifyContent: 'center',
-    gap: 8,
-    paddingVertical: 12,
-    paddingHorizontal: 16,
-    borderRadius: 12,
-    borderWidth: 1,
-    marginBottom: 16,
+    gap: space.md,
+    minHeight: 48,
+    paddingHorizontal: space.lg,
+    borderRadius: radius.control,
+    backgroundColor: surface.card,
   },
-  selectAllText: {
-    fontSize: 15,
-  },
-  grid: {
-    flexDirection: 'row',
-    flexWrap: 'wrap',
-    gap: 12,
-    justifyContent: 'center',
-  },
-  equipmentButton: {
-    width: '45%',
-    paddingVertical: 16,
-    paddingHorizontal: 12,
-    borderRadius: 12,
-    borderWidth: 2,
-    alignItems: 'center',
-    justifyContent: 'center',
-    gap: 8,
-  },
-  equipmentLabel: {
-    fontSize: 14,
-    textAlign: 'center',
-  },
-  hint: {
-    fontSize: 13,
-    textAlign: 'center',
-    marginTop: 16,
-  },
+  label: { flex: 1 },
 });

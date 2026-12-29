@@ -1,22 +1,16 @@
-import IconButton from '@/components/IconButton';
+// Leaderboards: one board at a time (overall strength, level, or a lift) for
+// everyone, your country, or friends. Your own standing stays pinned below.
 import SkeletonCard from '@/components/SkeletonCard';
-import TierBadge from '@/components/TierBadge';
-import { Text, useInk, View } from '@/components/Themed';
+import { Text, useInk } from '@/components/Themed';
 import EmptyState from '@/components/ui/EmptyState';
-import UserAvatar from '@/components/ui/UserAvatar';
+import ScreenModal from '@/components/ui/ScreenModal';
 import StatusChip from '@/components/ui/StatusChip';
-import StatusLevelChip from '@/components/ui/StatusLevelChip';
-import StatusPanel, { StatusFontContext } from '@/components/ui/StatusPanel';
 import StatusSegmented from '@/components/ui/StatusSegmented';
-import StatusTag from '@/components/ui/StatusTag';
-import { statusAccent, statusFrame } from '@/lib/ui/status';
-import { Ionicons } from '@expo/vector-icons';
-import { useTheme } from '@/contexts/ThemeContext';
-import { getTierColor, StrengthTier, StrengthTierBase, TIER_COLORS } from '@/lib/data/strengthStandards';
+import UserAvatar from '@/components/ui/UserAvatar';
+import { getTierColor, StrengthTier } from '@/lib/data/strengthStandards';
 import {
   cutoffDateISO,
   gapToAhead,
-  groupByTierBand,
   liftMovement,
   percentileAsOf,
 } from '@/lib/gamification/leaderboardInsights';
@@ -26,21 +20,14 @@ import { getCountryFlag, geoService } from '@/lib/services/geoService';
 import { supabase } from '@/lib/services/supabase';
 import { LEVEL_BOARD_LIMIT, LevelLeaderboardEntry, userSyncService } from '@/lib/services/userSyncService';
 import { storageService } from '@/lib/storage/storage';
-import { radius, screenGutter, space, tint, track, trend } from '@/lib/ui/tokens';
+import { formatOrdinal } from '@/lib/ui/profileHero';
+import { surface } from '@/lib/ui/status';
+import { radius, screenGutter, space, trend } from '@/lib/ui/tokens';
 import { getCatalogExercise } from '@/lib/workout/exerciseCatalog';
 import { LeaderboardEntry, MAIN_LIFTS, RemoteUser } from '@/types';
-import { LinearGradient } from 'expo-linear-gradient';
+import { Ionicons } from '@expo/vector-icons';
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
-import {
-  Image,
-  Modal,
-  SafeAreaView,
-  ScrollView,
-  StyleSheet,
-  TouchableOpacity,
-  View as RNView,
-} from 'react-native';
-import Animated, { FadeInDown } from 'react-native-reanimated';
+import { ScrollView, StyleSheet, TouchableOpacity, View } from 'react-native';
 import UserProfileModal from './UserProfileModal';
 
 const FEATURED_EXERCISES: string[] = [
@@ -55,7 +42,7 @@ const FEATURED_EXERCISES: string[] = [
 const OVERALL_BOARD = 'overall';
 const LEVEL_BOARD = 'level';
 
-// Window for the ▲/▼ movement indicators (rank, 1RM, percentile).
+// Window for the movement indicators (rank, 1RM, percentile).
 const DELTA_DAYS = 90;
 
 type LeaderboardFilter = 'friends' | 'country' | 'global';
@@ -80,7 +67,6 @@ interface LeaderboardModalProps {
 }
 
 export default function LeaderboardModal({ visible, onClose }: LeaderboardModalProps) {
-  const { currentTheme } = useTheme();
   const ink = useInk();
   const [filter, setFilter] = useState<LeaderboardFilter>('global');
   const [selectedExercise, setSelectedExercise] = useState<string>('overall');
@@ -290,22 +276,12 @@ export default function LeaderboardModal({ visible, onClose }: LeaderboardModalP
 
   const scopeTabs = useMemo(() => {
     const tabs: { key: LeaderboardFilter; label: string }[] = [
-      { key: 'global', label: 'Global' },
+      { key: 'global', label: 'Everyone' },
     ];
-    if (userCountry) tabs.push({ key: 'country', label: `${getCountryFlag(userCountry)} Country` });
+    if (userCountry) tabs.push({ key: 'country', label: 'Country' });
     tabs.push({ key: 'friends', label: 'Friends' });
     return tabs;
   }, [userCountry]);
-
-  // Tier bands only make sense where the sort follows tier (the percentile
-  // board). Lift boards sort by absolute 1RM while tiers are bodyweight-
-  // relative, so there the tier shows per-row instead.
-  const bands = useMemo(
-    () => (isOverallSelected ? groupByTierBand(rows, r => r.tier) : null),
-    [rows, isOverallSelected],
-  );
-  const maxValue = rows[0]?.value || 0;
-  const unitSuffix = isOverallSelected ? '%' : isLevelSelected ? '' : ' lbs';
 
   // The viewer's line at the bottom: in-list position wins (it knows who's ahead);
   // the fetched standing covers ranks below the visible top 50.
@@ -337,320 +313,144 @@ export default function LeaderboardModal({ visible, onClose }: LeaderboardModalP
     return null;
   }, [rows, myUser, myStanding, isLevelSelected, myLevel, filter]);
 
-  const accent = statusAccent(currentTheme);
-  const valueText = (v: number) => `${v}${unitSuffix}`;
+  const formatValue = (v: number) =>
+    isOverallSelected ? formatOrdinal(v) : isLevelSelected ? `Level ${v}` : `${v} lbs`;
 
-  const renderAvatar = (user: RemoteUser, size: number) => (
-    <UserAvatar uri={user.profile_picture_url} username={user.username} size={size} />
-  );
-
-  const renderMovement = (delta: number | null) => {
-    if (delta == null || delta === 0) return null;
-    const up = delta > 0;
-    return (
-      <Text variant="meta" weight="bold" style={{ color: up ? trend.up : trend.down }}>
-        {up ? '▲' : '▼'}{Math.abs(delta)}
-      </Text>
-    );
+  const formatGap = (gap: number) => {
+    if (isLevelSelected) return `${gap} XP`;
+    const n = Math.max(1, Math.ceil(gap));
+    return isOverallSelected ? `${n} percentile ${n === 1 ? 'point' : 'points'}` : `${n} lbs`;
   };
 
-  // Value readout: level plate on the Level board, Orbitron number elsewhere.
-  const renderValue = (row: BoardRow, big = false) =>
-    isLevelSelected ? (
-      <StatusLevelChip level={row.value} />
-    ) : (
-      <StatusFontContext.Provider value={true}>
-        <Text variant={big ? 'title' : 'body'} weight="bold" tone="primary" style={styles.tabular}>
-          {row.value}
-          <Text variant="meta" tone="muted">{unitSuffix}</Text>
-        </Text>
-      </StatusFontContext.Provider>
-    );
-
-  // ---- Podium: top three, #1 raised in the center ----
-  const PODIUM_ORDER = [1, 0, 2];
-  const renderPodium = () => {
-    const top = rows.slice(0, 3);
-    if (top.length === 0) return null;
-    return (
-      <View style={styles.podium}>
-        {PODIUM_ORDER.filter(i => top[i]).map(i => {
-          const row = top[i];
-          const first = i === 0;
-          const hue = row.tier ? getTierColor(row.tier) : accent;
-          const isYou = myUser != null && row.user.id === myUser.id;
-          return (
-            <Animated.View key={`p-${filter}-${selectedExercise}-${row.user.id}`} entering={FadeInDown.duration(260).delay(first ? 0 : 120)} style={styles.podiumSlot}>
-              <TouchableOpacity activeOpacity={0.8} onPress={() => handleUserPress(row.user)}>
-                <StatusPanel
-                  title={first ? '1st' : i === 1 ? '2nd' : '3rd'}
-                  strength={first ? 'full' : 'soft'}
-                  color={first ? hue : undefined}
-                  style={[styles.podiumCard, first && styles.podiumFirst, isYou && { borderColor: accent }]}
-                >
-                  <RNView style={styles.podiumBody}>
-                    {first ? <Ionicons name="trophy" size={16} color={hue} /> : null}
-                    {renderAvatar(row.user, first ? 48 : 36)}
-                    <Text variant="meta" weight="semiBold" tone="primary" numberOfLines={1} style={styles.podiumName}>
-                      {row.user.username}
-                    </Text>
-                    {renderValue(row, first)}
-                    {renderMovement(row.delta)}
-                  </RNView>
-                </StatusPanel>
-              </TouchableOpacity>
-            </Animated.View>
-          );
-        })}
+  const renderMovement = (delta: number | null) =>
+    delta ? (
+      <View style={styles.movement}>
+        <Ionicons name={delta > 0 ? 'caret-up' : 'caret-down'} size={12} color={delta > 0 ? trend.up : trend.down} />
+        <Text variant="meta" weight="medium" style={{ color: delta > 0 ? trend.up : trend.down }}>{Math.abs(delta)}</Text>
       </View>
-    );
-  };
+    ) : null;
 
-  const renderRow = (row: BoardRow, globalIndex: number, last: boolean) => {
+  const renderRow = (row: BoardRow, index: number) => {
     const isYou = myUser != null && row.user.id === myUser.id;
-    const barPct = maxValue > 0 ? Math.max(4, Math.round((row.value / maxValue) * 100)) : 0;
     return (
-      <Animated.View
-        key={`${filter}-${selectedExercise}-${row.user.id}`}
-        entering={FadeInDown.duration(200).delay(Math.min(globalIndex, 12) * 30)}
+      <TouchableOpacity
+        key={row.user.id}
+        style={[styles.row, { borderBottomColor: ink.hairline }, isYou && styles.youRow]}
+        onPress={() => handleUserPress(row.user)}
+        activeOpacity={0.7}
       >
-        <TouchableOpacity
-          style={[
-            styles.entryRow,
-            !last && { borderBottomColor: accent + '26', borderBottomWidth: StyleSheet.hairlineWidth },
-            isYou && [styles.youRow, statusFrame(accent, 'full')],
-          ]}
-          onPress={() => handleUserPress(row.user)}
-          activeOpacity={0.7}
-        >
-          {/* Faint share-of-leader bar behind the row. */}
-          <RNView pointerEvents="none" style={[styles.relativeBar, { width: `${barPct}%`, backgroundColor: accent + '0F' }]} />
-
-          <RNView style={styles.rankCell}>
-            <StatusFontContext.Provider value={true}>
-              <Text variant="body" weight="bold" tone={isYou ? undefined : 'secondary'} style={[styles.tabular, isYou && { color: accent }]}>
-                {String(globalIndex + 1).padStart(2, '0')}
-              </Text>
-            </StatusFontContext.Provider>
-            {row.rankDelta != null && row.rankDelta !== 0 ? renderMovement(row.rankDelta) : null}
-          </RNView>
-
-          {renderAvatar(row.user, 30)}
-
-          <RNView style={styles.userInfo}>
-            <RNView style={styles.usernameRow}>
-              <Text variant="body" weight={isYou ? 'bold' : 'medium'} tone="primary" numberOfLines={1} style={styles.usernameText}>
-                {row.user.username}
-              </Text>
-              {row.user.country_code ? <Text variant="meta">{getCountryFlag(row.user.country_code)}</Text> : null}
-              {isYou ? <StatusTag tag="You" /> : null}
-            </RNView>
-            {!isOverallSelected && !isLevelSelected && row.tier ? (
-              <StatusFontContext.Provider value={true}>
-                <Text variant="meta" weight="bold" style={{ color: getTierColor(row.tier) }}>
-                  {row.tier.replace('-', '−')}
-                </Text>
-              </StatusFontContext.Provider>
-            ) : null}
-          </RNView>
-
-          <RNView style={styles.valueCell}>
-            {renderValue(row)}
-            {renderMovement(row.delta)}
-          </RNView>
-        </TouchableOpacity>
-      </Animated.View>
+        <View style={styles.rank}>
+          <Text variant="body" weight={index < 3 ? 'bold' : 'regular'} tone={index < 3 ? 'primary' : 'muted'} style={styles.tabular}>
+            {index + 1}
+          </Text>
+          {renderMovement(row.rankDelta)}
+        </View>
+        <UserAvatar uri={row.user.profile_picture_url} username={row.user.username} size={36} />
+        <View style={styles.name}>
+          <Text variant="body" weight="medium" tone="primary" numberOfLines={1}>
+            {row.user.username}
+            {row.user.country_code ? ` ${getCountryFlag(row.user.country_code)}` : ''}
+          </Text>
+          {isYou ? <Text variant="meta" tone="muted">You</Text> : null}
+        </View>
+        <View style={styles.value}>
+          <Text variant="body" weight="semiBold" tone="primary" style={styles.tabular}>{formatValue(row.value)}</Text>
+          {renderMovement(row.delta)}
+        </View>
+        {row.tier ? (
+          <Text variant="body" weight="bold" style={[styles.tier, { color: getTierColor(row.tier) }]}>{row.tier}</Text>
+        ) : null}
+      </TouchableOpacity>
     );
   };
 
-  const renderBandHeader = (tier: StrengthTierBase) => {
-    const color = TIER_COLORS[tier];
-    return (
-      <RNView style={styles.bandHeader}>
-        <StatusTag tag={`${tier} tier`} color={color} />
-        <RNView style={[styles.bandRuleFill, { backgroundColor: color + '40' }]} />
-      </RNView>
-    );
-  };
-
-  // Rows after the podium (index ≥ 3), grouped into tier bands on the overall board.
-  const boardRows = () => {
-    const rest = rows.slice(3);
-    if (rest.length === 0) return null;
-    if (!bands) return rest.map((row, i) => renderRow(row, i + 3, i === rest.length - 1));
-    return bands.map(band => {
-      const entries = band.entries
-        .map((row, i) => ({ row, idx: band.startIndex + i }))
-        .filter(e => e.idx >= 3);
-      if (entries.length === 0) return null;
-      return (
-        <React.Fragment key={`${band.tier ?? 'untiered'}-${band.startIndex}`}>
-          {band.tier != null && renderBandHeader(band.tier)}
-          {entries.map((e, i) => renderRow(e.row, e.idx, i === entries.length - 1))}
-        </React.Fragment>
-      );
-    });
-  };
-
-  const renderEmpty = () => (
-    <EmptyState
-      art={require('@/assets/achievements/trophy.png')}
-      title={filter === 'friends' && !hasFriends ? 'No friends yet' : 'No entries yet'}
-      subtitle={
-        filter === 'friends' && !hasFriends
-          ? 'Add friends from your profile to compare strength'
-          : filter === 'country'
-          ? 'Be the first to post a lift from your country'
-          : 'Complete workouts to appear on the leaderboard'
-      }
-    />
-  );
+  const noFriends = filter === 'friends' && !hasFriends;
 
   return (
-    <Modal visible={visible} animationType="slide" presentationStyle="fullScreen">
-      <SafeAreaView style={[styles.container, { backgroundColor: currentTheme.colors.background }]}>
-        <View style={styles.header}>
-          <RNView>
-            <StatusFontContext.Provider value={true}>
-              <Text variant="screenTitle" weight="bold" tone="primary">Rankings</Text>
-            </StatusFontContext.Provider>
-            <Text variant="meta" tone="muted">
-              {getExerciseName(selectedExercise)} · {filter === 'global' ? 'All lifters' : filter === 'country' ? 'Your country' : 'Friends'}
-            </Text>
-          </RNView>
-          <IconButton icon="close" onPress={onClose} />
-        </View>
-
-        <View style={styles.controls}>
-          <StatusSegmented tabs={scopeTabs} active={filter} onChange={setFilter} />
-          <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.chipRow}>
-            {availableExercises.map(exerciseId => (
-              <StatusChip
-                key={exerciseId}
-                label={getExerciseName(exerciseId)}
-                selected={selectedExercise === exerciseId}
-                onPress={() => setSelectedExercise(exerciseId)}
-              />
-            ))}
-          </ScrollView>
-        </View>
-
-        <ScrollView style={styles.scrollView} contentContainerStyle={styles.scrollContent}>
-          {isLoading ? (
-            <View style={styles.loading}>
-              {[1, 2, 3, 4, 5, 6].map(i => (
-                <SkeletonCard key={i} variant="leaderboard-row" />
-              ))}
-            </View>
-          ) : rows.length === 0 ? (
-            renderEmpty()
-          ) : (
-            <>
-              {renderPodium()}
-              {rows.length > 3 ? (
-                <StatusPanel title="Board" strength="soft" style={styles.board}>
-                  <StatusFontContext.Provider value={false}>{boardRows()}</StatusFontContext.Provider>
-                </StatusPanel>
-              ) : null}
-            </>
-          )}
+    <ScreenModal visible={visible} onClose={onClose} title="Leaderboards">
+      <View style={styles.scope}>
+        <StatusSegmented tabs={scopeTabs} active={filter} onChange={setFilter} />
+      </View>
+      <View>
+        <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.chips}>
+          {availableExercises.map(id => (
+            <StatusChip key={id} label={getExerciseName(id)} selected={selectedExercise === id} onPress={() => setSelectedExercise(id)} />
+          ))}
         </ScrollView>
+      </View>
 
-        {you && !isLoading && (
-          <TouchableOpacity
-            style={[styles.youBar, statusFrame(accent, 'full'), { backgroundColor: currentTheme.colors.background }]}
-            onPress={() => myUser && handleUserPress(myUser)}
-            activeOpacity={0.85}
-          >
-            <StatusFontContext.Provider value={true}>
-              <Text variant="title" weight="bold" style={[styles.youRank, { color: accent }]}>
-                {you.rank != null ? `#${you.rank}` : `${LEVEL_BOARD_LIMIT}+`}
-              </Text>
-            </StatusFontContext.Provider>
-            {myUser && renderAvatar(myUser, 30)}
-            <RNView style={styles.userInfo}>
-              <StatusFontContext.Provider value={true}>
-                <Text variant="meta" weight="bold" tone="primary" style={styles.caps}>YOUR STANDING</Text>
-              </StatusFontContext.Provider>
-              {you.rank === 1 ? (
-                <StatusTag tag="Champion">Top of the board</StatusTag>
-              ) : you.gap != null && you.aheadName ? (
-                <StatusTag tag="Quest">
-                  {isLevelSelected
-                    ? `+${you.gap} EXP to pass @${you.aheadName}`
-                    : `+${Math.max(1, Math.ceil(you.gap))}${unitSuffix} to pass @${you.aheadName}`}
-                </StatusTag>
-              ) : null}
-            </RNView>
-            {isLevelSelected ? (
-              <StatusLevelChip level={you.value} />
-            ) : (
-              <StatusFontContext.Provider value={true}>
-                <Text variant="body" weight="bold" tone="primary" style={styles.tabular}>{valueText(you.value)}</Text>
-              </StatusFontContext.Provider>
-            )}
-          </TouchableOpacity>
+      <ScrollView contentContainerStyle={styles.list}>
+        {isLoading ? (
+          [1, 2, 3, 4, 5, 6].map(i => <SkeletonCard key={i} variant="leaderboard-row" />)
+        ) : rows.length === 0 ? (
+          <EmptyState
+            art={require('@/assets/achievements/trophy.png')}
+            title={noFriends ? 'No friends yet' : 'No entries yet'}
+            subtitle={
+              noFriends
+                ? 'Add friends from your profile to compare strength.'
+                : filter === 'country'
+                  ? 'Be the first to post a lift from your country.'
+                  : 'Complete workouts to appear here.'
+            }
+          />
+        ) : (
+          rows.map(renderRow)
         )}
+      </ScrollView>
 
-        <UserProfileModal
-          visible={showUserProfile}
-          onClose={() => setShowUserProfile(false)}
-          user={selectedUser}
-        />
-      </SafeAreaView>
-    </Modal>
+      {you && !isLoading ? (
+        <TouchableOpacity
+          style={[styles.youBar, { borderTopColor: ink.hairline }]}
+          onPress={() => myUser && handleUserPress(myUser)}
+          activeOpacity={0.8}
+        >
+          <Text variant="title" weight="bold" tone="primary" style={styles.tabular}>
+            {you.rank != null ? `#${you.rank}` : `${LEVEL_BOARD_LIMIT}+`}
+          </Text>
+          <View style={styles.name}>
+            <Text variant="body" weight="medium" tone="primary">Your standing</Text>
+            {you.rank === 1 ? (
+              <Text variant="meta" tone="muted">Top of the board</Text>
+            ) : you.gap != null && you.aheadName ? (
+              <Text variant="meta" tone="muted">{formatGap(you.gap)} to pass @{you.aheadName}</Text>
+            ) : null}
+          </View>
+          <Text variant="body" weight="semiBold" tone="primary" style={styles.tabular}>{formatValue(you.value)}</Text>
+        </TouchableOpacity>
+      ) : null}
+
+      <UserProfileModal visible={showUserProfile} onClose={() => setShowUserProfile(false)} user={selectedUser} />
+    </ScreenModal>
   );
 }
 
 const styles = StyleSheet.create({
-  container: { flex: 1 },
-  header: {
+  scope: { paddingHorizontal: screenGutter, paddingTop: space.md },
+  chips: { gap: space.sm, paddingHorizontal: screenGutter, paddingVertical: space.md },
+  list: { paddingHorizontal: screenGutter, paddingBottom: space.section },
+  row: {
     flexDirection: 'row',
     alignItems: 'center',
-    justifyContent: 'space-between',
-    paddingHorizontal: screenGutter,
-    paddingTop: space.md,
-    paddingBottom: space.sm,
-  },
-  controls: { paddingHorizontal: screenGutter, paddingTop: space.sm, gap: space.md },
-  chipRow: { gap: space.sm, paddingBottom: space.xs },
-  scrollView: { flex: 1 },
-  scrollContent: { paddingHorizontal: screenGutter, paddingTop: space.xs, paddingBottom: space.section * 2 },
-  loading: { gap: space.xs, marginTop: space.lg },
-  podium: { flexDirection: 'row', alignItems: 'flex-end', gap: space.sm, marginTop: space.sm },
-  podiumSlot: { flex: 1 },
-  podiumCard: { paddingHorizontal: space.sm, paddingBottom: space.md, marginTop: space.lg },
-  podiumFirst: { paddingTop: space.xl + space.sm, paddingBottom: space.lg },
-  podiumBody: { alignItems: 'center', gap: space.xs },
-  podiumName: { maxWidth: '100%' },
-  board: { paddingHorizontal: space.sm, paddingTop: space.lg, paddingBottom: space.xs, marginTop: space.lg },
-  bandHeader: { flexDirection: 'row', alignItems: 'center', gap: space.sm, marginTop: space.md, marginBottom: space.xs, paddingHorizontal: space.sm },
-  bandRuleFill: { flex: 1, height: StyleSheet.hairlineWidth },
-  entryRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    paddingVertical: space.sm + 2,
-    paddingHorizontal: space.sm,
     gap: space.md,
-    overflow: 'hidden',
+    minHeight: 60,
+    paddingVertical: space.sm,
+    borderBottomWidth: StyleSheet.hairlineWidth,
   },
-  youRow: { marginVertical: space.xs },
-  relativeBar: { position: 'absolute', left: 0, top: 0, bottom: 0 },
-  rankCell: { width: 34, alignItems: 'center' },
-  userInfo: { flex: 1, gap: 2 },
-  usernameRow: { flexDirection: 'row', alignItems: 'center', gap: space.sm },
-  usernameText: { flexShrink: 1 },
-  valueCell: { alignItems: 'flex-end', gap: 2 },
+  // Your row: a neutral fill that reaches past the text on both sides.
+  youRow: { marginHorizontal: -space.sm, paddingHorizontal: space.sm, borderRadius: radius.control, borderBottomWidth: 0, backgroundColor: surface.raised },
+  rank: { width: 32, alignItems: 'center' },
+  movement: { flexDirection: 'row', alignItems: 'center' },
+  name: { flex: 1 },
+  value: { alignItems: 'flex-end' },
+  tier: { minWidth: 32, textAlign: 'right' },
   tabular: { fontVariant: ['tabular-nums'] },
-  caps: { letterSpacing: 1 },
   youBar: {
     flexDirection: 'row',
     alignItems: 'center',
     gap: space.md,
-    marginHorizontal: screenGutter,
-    marginBottom: space.sm,
-    paddingHorizontal: space.lg,
+    paddingHorizontal: screenGutter,
     paddingVertical: space.md,
+    borderTopWidth: StyleSheet.hairlineWidth,
   },
-  youRank: { minWidth: 44, fontVariant: ['tabular-nums'] },
 });

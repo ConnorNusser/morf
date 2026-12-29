@@ -1,44 +1,27 @@
+import Card from "@/components/Card";
 import { Text, useInk } from "@/components/Themed";
-import StatusPanel from "@/components/ui/StatusPanel";
 import WeeklyOverviewModal from "@/components/WeeklyOverviewModal";
-import { useTheme } from "@/contexts/ThemeContext";
-import { dominantPPL, PPL_COLORS } from "@/lib/data/pplCategories";
+import { dominantPPL, PPL_COLORS, PPL_LABELS, PPLCategory } from "@/lib/data/pplCategories";
 import { storageService } from "@/lib/storage/storage";
-import { space, trend } from "@/lib/ui/tokens";
+import { readableInkOn } from "@/lib/ui/contrast";
+import { plural } from "@/lib/ui/plural";
+import { surface } from "@/lib/ui/status";
+import { radius, space } from "@/lib/ui/tokens";
 import { formatVolume } from "@/lib/utils/utils";
-import {
-  DEFAULT_WEEKLY_GOAL,
-  getWeeklyLoad,
-  getWeekProgress,
-  WEEKLY_GOAL_MAX,
-  WEEKLY_GOAL_MIN,
-} from "@/lib/workout/weeklyGoal";
+import { getWeeklyLoad, getWeekProgress } from "@/lib/workout/weeklyGoal";
 import { LoggedWorkout, WeightUnit } from "@/types";
 import { Ionicons } from "@expo/vector-icons";
 import { useFocusEffect } from "@react-navigation/native";
 import React, { useCallback, useMemo, useState } from "react";
-import { Modal, StyleSheet, TouchableOpacity, View } from "react-native";
+import { StyleSheet, TouchableOpacity, View } from "react-native";
 
 const DAY_LABELS = ["M", "T", "W", "T", "F", "S", "S"]; // Monday-start
 
-// The same gold as a "legendary" Career badge, so a met goal reads as the same kind of win.
-const GOAL_MET_COLOR = "#F59E0B";
-
-const TREND_UP = trend.up;
-const TREND_DOWN = trend.down;
-
-const GOAL_OPTIONS = Array.from(
-  { length: WEEKLY_GOAL_MAX - WEEKLY_GOAL_MIN + 1 },
-  (_, i) => WEEKLY_GOAL_MIN + i,
-);
-
+/** The days you trained this week, colored by push, pull or legs. Tap for the week (and your goal). */
 export default function WeeklyGoalCard() {
-  const { currentTheme } = useTheme();
   const ink = useInk();
   const [history, setHistory] = useState<LoggedWorkout[] | null>(null);
-  const [goal, setGoal] = useState(DEFAULT_WEEKLY_GOAL);
   const [unit, setUnit] = useState<WeightUnit>("lbs");
-  const [picking, setPicking] = useState(false);
   const [overviewOpen, setOverviewOpen] = useState(false);
 
   useFocusEffect(
@@ -46,12 +29,10 @@ export default function WeeklyGoalCard() {
       let active = true;
       Promise.all([
         storageService.getWorkoutHistory(),
-        storageService.getWeeklyGoal(),
         storageService.getUserProfile(),
-      ]).then(([h, g, profile]) => {
+      ]).then(([h, profile]) => {
         if (!active) return;
         setHistory(h);
-        setGoal(g);
         setUnit(profile?.weightUnitPreference || "lbs");
       });
       return () => {
@@ -61,285 +42,96 @@ export default function WeeklyGoalCard() {
   );
 
   const progress = useMemo(
-    () => (history ? getWeekProgress(history, goal) : null),
-    [history, goal],
+    () => (history ? getWeekProgress(history) : null),
+    [history],
   );
-
   const load = useMemo(
     () => (history ? getWeeklyLoad(history) : null),
     [history],
   );
 
-  const selectGoal = useCallback((next: number) => {
-    setGoal(next);
-    storageService.saveWeeklyGoal(next);
-    setPicking(false);
-  }, []);
-
   if (!progress) return null;
 
-  const { daysTrained, metGoal, trainedDays, workoutsByDay, weekStart } =
-    progress;
+  const { daysTrained, trainedDays, workoutsByDay, weekStart } = progress;
+  const today = (new Date().getDay() + 6) % 7;
 
-  const thisWeekWorkouts = workoutsByDay.flat();
-
-  const accent = metGoal ? GOAL_MET_COLOR : currentTheme.colors.primary;
-
-  const dayColors = workoutsByDay.map((day) => {
-    const category = dominantPPL(day);
-    return category ? PPL_COLORS[category] : currentTheme.colors.primary;
-  });
+  const splits = workoutsByDay.map((day) => dominantPPL(day));
+  // The week's splits in the order you did them: the color key.
+  const done = splits.filter((s, i): s is PPLCategory => s !== null && splits.indexOf(s) === i);
 
   return (
     <>
-      <StatusPanel title="This week">
-      <TouchableOpacity
-        style={styles.card}
-        activeOpacity={0.7}
-        onPress={() => setOverviewOpen(true)}
-      >
-        <View style={styles.header}>
-
-          <TouchableOpacity
-            style={styles.goalButton}
-            activeOpacity={0.7}
-            // The row is only ~17pt tall; hitSlop brings the effective target ≥44pt.
-            hitSlop={14}
-            onPress={() => setPicking(true)}
-          >
-            {metGoal && <Ionicons name="checkmark" size={15} color={accent} />}
-            <Text
-              variant="emphasis"
-              tone="secondary"
-              weight="semiBold"
-              style={metGoal ? { color: accent } : undefined}
-            >
-              {daysTrained}/{goal}
-            </Text>
-            <Ionicons name="chevron-forward" size={16} color={ink.muted} />
-          </TouchableOpacity>
-        </View>
-
-        <View style={styles.dotRow}>
-          {trainedDays.map((trained, i) => (
-            <View key={i} style={styles.dayColumn}>
-              <View
-                style={[
-                  styles.dot,
-                  trained
-                    ? {
-                        backgroundColor: dayColors[i],
-                        borderColor: dayColors[i],
-                      }
-                    : { borderColor: ink.faint }, // ink ramp, not the surface border, so empty days read over the tier wash
-                ]}
-              />
-              <Text variant="meta" tone="secondary">
-                {DAY_LABELS[i]}
+      <TouchableOpacity activeOpacity={0.7} onPress={() => setOverviewOpen(true)} accessibilityRole="button">
+        <Card style={styles.card}>
+          <View style={styles.header}>
+            <View>
+              <Text variant="meta" weight="semiBold" tone="secondary">This week</Text>
+              <Text variant="title" weight="bold" tone="primary">
+                {daysTrained > 0 ? `${plural(daysTrained, "day")} trained` : "No workouts yet"}
               </Text>
             </View>
-          ))}
-        </View>
-
-        {load && load.sets > 0 && (
-          <View
-            style={[
-              styles.loadRow,
-              { borderBottomColor: currentTheme.colors.border },
-            ]}
-          >
-            <Text variant="meta" tone="secondary">
-              <Text tone="primary">{formatVolume(load.volumeLbs, unit)}</Text>
-              {" lifted · "}
-              <Text tone="primary">{load.sets}</Text>
-              {load.sets === 1 ? " set" : " sets"}
-            </Text>
-            {load.deltaPct !== null && (
-              <View style={styles.trendChip}>
-                <Text
-                  variant="meta"
-                  weight="semiBold"
-                  tone="secondary"
-                  style={
-                    load.deltaPct !== 0
-                      ? { color: load.deltaPct > 0 ? TREND_UP : TREND_DOWN }
-                      : undefined
-                  }
-                >
-                  {load.deltaPct > 0 ? "+" : ""}
-                  {load.deltaPct}% vs last week
-                </Text>
-              </View>
-            )}
+            <View style={styles.key}>
+              {done.map((s) => (
+                <View key={s} style={styles.keyItem}>
+                  <View style={[styles.keyDot, { backgroundColor: PPL_COLORS[s] }]} />
+                  <Text variant="meta" tone="secondary">{PPL_LABELS[s]}</Text>
+                </View>
+              ))}
+            </View>
           </View>
-        )}
+
+          <View style={styles.days}>
+            {trainedDays.map((trained, i) => {
+              const split = splits[i];
+              const fill = split ? PPL_COLORS[split] : ink.primary;
+              return (
+                <View key={i} style={styles.day}>
+                  <View style={[styles.dot, trained ? [styles.trained, { backgroundColor: fill, shadowColor: fill }] : { backgroundColor: surface.raised }]}>
+                    {trained && <Ionicons name="checkmark" size={16} color={readableInkOn(fill.slice(0, 7))} />}
+                  </View>
+                  <Text variant="meta" weight={i === today ? "bold" : "regular"} tone={i === today ? "primary" : "muted"}>
+                    {DAY_LABELS[i]}
+                  </Text>
+                </View>
+              );
+            })}
+          </View>
+
+          {load && load.sets > 0 && (
+            <Text variant="meta" tone="secondary">
+              {load.volumeLbs > 0 ? `${formatVolume(load.volumeLbs, unit)} lifted, ` : ""}
+              {plural(load.sets, "set")}
+            </Text>
+          )}
+        </Card>
       </TouchableOpacity>
-      </StatusPanel>
 
       <WeeklyOverviewModal
         visible={overviewOpen}
         onClose={() => setOverviewOpen(false)}
         invocationType="week"
-        workouts={thisWeekWorkouts}
+        workouts={workoutsByDay.flat()}
         weekStartDate={weekStart}
         allWorkouts={history ?? undefined}
-        onWeeklyGoalChange={setGoal}
       />
-
-      <Modal
-        visible={picking}
-        animationType="slide"
-        transparent
-        onRequestClose={() => setPicking(false)}
-      >
-        <TouchableOpacity
-          style={styles.backdrop}
-          activeOpacity={1}
-          onPress={() => setPicking(false)}
-        >
-          <TouchableOpacity
-            activeOpacity={1}
-            style={[
-              styles.sheet,
-              { backgroundColor: currentTheme.colors.background },
-            ]}
-          >
-            <View style={styles.sheetHeader}>
-              <Text variant="title" tone="primary" weight="semiBold">
-                Weekly goal
-              </Text>
-              <TouchableOpacity onPress={() => setPicking(false)} hitSlop={12}>
-                <Ionicons
-                  name="close"
-                  size={22}
-                  color={currentTheme.colors.text}
-                />
-              </TouchableOpacity>
-            </View>
-            <Text variant="meta" tone="secondary" style={styles.sheetSubtitle}>
-              How many days a week do you want to train?
-            </Text>
-
-            <View style={styles.optionsRow}>
-              {GOAL_OPTIONS.map((value) => {
-                const selected = value === goal;
-                return (
-                  <TouchableOpacity
-                    key={value}
-                    onPress={() => selectGoal(value)}
-                    activeOpacity={0.8}
-                    style={[
-                      styles.option,
-                      selected
-                        ? {
-                            backgroundColor: currentTheme.colors.primary,
-                            borderColor: currentTheme.colors.primary,
-                          }
-                        : {
-                            backgroundColor: currentTheme.colors.surface,
-                            borderColor: currentTheme.colors.border,
-                          },
-                    ]}
-                  >
-                    <Text
-                      variant="emphasis"
-                      tone="primary"
-                      weight="semiBold"
-                      style={
-                        selected
-                          ? { color: currentTheme.colors.surface }
-                          : undefined
-                      }
-                    >
-                      {value}
-                    </Text>
-                  </TouchableOpacity>
-                );
-              })}
-            </View>
-          </TouchableOpacity>
-        </TouchableOpacity>
-      </Modal>
     </>
   );
 }
 
 const styles = StyleSheet.create({
-  // Flat: no surface/border/radius — reads as inline content.
-  card: {
-    paddingHorizontal: 0,
-    paddingVertical: space.xs,
-  },
-  header: {
-    flexDirection: "row",
-    justifyContent: "flex-end",
-    alignItems: "center",
-    marginTop: -space.md,
-    marginBottom: space.xs,
-  },
-  title: {
-    marginBottom: 0,
-  },
-  goalButton: {
-    flexDirection: "row",
-    alignItems: "center",
-    gap: space.xs,
-  },
-  dotRow: {
-    flexDirection: "row",
-    justifyContent: "space-between",
-  },
-  dayColumn: {
-    alignItems: "center",
-    gap: space.sm,
-  },
+  card: { gap: space.md },
+  header: { flexDirection: "row", justifyContent: "space-between", alignItems: "center" },
+  // A soft halo in the split's color.
+  trained: { shadowOpacity: 0.55, shadowRadius: 9, shadowOffset: { width: 0, height: 0 } },
+  key: { flexDirection: "row", gap: space.md },
+  keyItem: { flexDirection: "row", alignItems: "center", gap: space.xs },
+  keyDot: { width: 8, height: 8, borderRadius: radius.pill },
+  days: { flexDirection: "row", justifyContent: "space-between" },
+  day: { alignItems: "center", gap: space.xs },
   dot: {
-    width: 22,
-    height: 22,
-    borderRadius: 11,
-    borderWidth: 2,
-  },
-  loadRow: {
-    flexDirection: "row",
-    justifyContent: "space-between",
-    alignItems: "center",
-    marginBottom: space.xs,
-    paddingTop: space.md,
-  },
-  trendChip: {
-    flexDirection: "row",
-    alignItems: "center",
-    gap: space.xs,
-  },
-  backdrop: {
-    flex: 1,
-    backgroundColor: "#00000066",
-    justifyContent: "flex-end",
-  },
-  sheet: {
-    borderTopLeftRadius: 20,
-    borderTopRightRadius: 20,
-    padding: space.xl,
-    paddingBottom: 34,
-  },
-  sheetHeader: {
-    flexDirection: "row",
-    justifyContent: "space-between",
-    alignItems: "center",
-  },
-  sheetSubtitle: {
-    marginTop: space.xs,
-    marginBottom: space.xl,
-  },
-  optionsRow: {
-    flexDirection: "row",
-    justifyContent: "space-between",
-  },
-  option: {
-    width: 40,
-    height: 40,
-    borderRadius: 20,
-    borderWidth: 1.5,
+    width: 28,
+    height: 28,
+    borderRadius: radius.pill,
     alignItems: "center",
     justifyContent: "center",
   },

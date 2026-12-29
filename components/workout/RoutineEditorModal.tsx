@@ -1,11 +1,18 @@
 import { useAlert } from '@/components/CustomAlert';
-import IconButton from '@/components/IconButton';
-import { Text, View, useInk } from '@/components/Themed';
+import Button from '@/components/Button';
+import Card from '@/components/Card';
+import { Text, useInk } from '@/components/Themed';
+import Divider from '@/components/ui/Divider';
+import ScreenModal from '@/components/ui/ScreenModal';
 import SectionLabel from '@/components/ui/SectionLabel';
+import ModalFooter from '@/components/workout/ModalFooter';
+import SearchField from '@/components/workout/SearchField';
 import { useCustomExercises } from '@/contexts/CustomExercisesContext';
 import { useTheme } from '@/contexts/ThemeContext';
 import { storageService } from '@/lib/storage/storage';
-import { radius, screenGutter, space, tint } from '@/lib/ui/tokens';
+import { plural } from '@/lib/ui/plural';
+import { surface } from '@/lib/ui/status';
+import { radius, screenGutter, space } from '@/lib/ui/tokens';
 import { type } from '@/lib/ui/typography';
 import { EXERCISE_CATALOG } from '@/lib/workout/exerciseCatalog';
 import { CustomExercise, Routine, RoutineExercise, RoutineSet, Exercise } from '@/types';
@@ -14,9 +21,7 @@ import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import {
   FlatList,
   KeyboardAvoidingView,
-  Modal,
   Platform,
-  SafeAreaView,
   ScrollView,
   StyleSheet,
   TextInput,
@@ -99,74 +104,33 @@ const ExercisePicker: React.FC<ExercisePickerProps> = ({
   }, [selectedIds, allExercises, onSelect, onClose]);
 
   return (
-    <Modal visible={visible} animationType="slide" presentationStyle="fullScreen">
-      <SafeAreaView style={[styles.modalContainer, { backgroundColor: currentTheme.colors.background }]}>
-        <RNView style={[styles.modalHeader, { borderBottomColor: currentTheme.colors.border }]}>
-          <IconButton icon="close" onPress={onClose} />
-          <Text variant="title" weight="semiBold" tone="primary">
-            Add Exercises
-          </Text>
-          <TouchableOpacity onPress={handleDone} disabled={selectedIds.size === 0} hitSlop={8}>
-            <Text
-              variant="emphasis"
-              weight="semiBold"
-              style={selectedIds.size === 0 && { opacity: 0.4 }}
-            >
-              Add{selectedIds.size > 0 ? ` (${selectedIds.size})` : ''}
-            </Text>
-          </TouchableOpacity>
-        </RNView>
-
-        <RNView style={[styles.searchContainer, { backgroundColor: currentTheme.colors.surface }]}>
-          <Ionicons name="search" size={18} color={ink.faint} />
-          <TextInput
-            style={[styles.searchInput, { color: currentTheme.colors.text }]}
-            placeholder="Search exercises..."
-            placeholderTextColor={ink.faint}
-            value={searchQuery}
-            onChangeText={setSearchQuery}
-            autoFocus
-          />
-          {searchQuery.length > 0 && (
-            <IconButton
-              icon="close-circle"
-              onPress={() => setSearchQuery('')}
-              iconColor={ink.faint}
-            />
-          )}
-        </RNView>
-
+    <ScreenModal visible={visible} onClose={onClose} title="Add exercises">
+      <KeyboardAvoidingView style={styles.flex1} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
+        <SearchField value={searchQuery} onChangeText={setSearchQuery} placeholder="Search exercises" autoFocus style={styles.search} />
         <FlatList
           data={filteredExercises}
           keyExtractor={(item) => item.id}
+          keyboardShouldPersistTaps="handled"
+          keyboardDismissMode="on-drag"
+          ItemSeparatorComponent={Divider}
           renderItem={({ item }) => {
             const isSelected = selectedIds.has(item.id);
             return (
               <TouchableOpacity
-                style={[
-                  styles.exerciseItem,
-                  {
-                    borderBottomColor: currentTheme.colors.border,
-                    backgroundColor: isSelected ? tint(currentTheme.colors.primary) : 'transparent',
-                    borderLeftWidth: isSelected ? 3 : 0,
-                    borderLeftColor: currentTheme.colors.primary,
-                  }
-                ]}
+                style={styles.exerciseItem}
                 onPress={() => toggleSelection(item.id)}
                 activeOpacity={0.6}
+                accessibilityRole="checkbox"
+                accessibilityState={{ checked: isSelected }}
               >
-                <RNView style={styles.exerciseItemContent}>
-                  <Text variant="body" weight="medium" tone="primary" style={styles.exerciseName}>
-                    {item.name}
-                  </Text>
-                  <Text variant="meta" tone="muted">
-                    {item.primaryMuscles.join(', ')}
-                  </Text>
+                <RNView style={styles.flex1}>
+                  <Text variant="body" weight="medium" tone="primary">{item.name}</Text>
+                  <Text variant="meta" tone="muted">{item.primaryMuscles.join(', ')}</Text>
                 </RNView>
                 <Ionicons
                   name={isSelected ? 'checkmark-circle' : 'ellipse-outline'}
-                  size={24}
-                  color={isSelected ? currentTheme.colors.primary : ink.ghost}
+                  size={26}
+                  color={isSelected ? currentTheme.colors.primary : ink.faint}
                 />
               </TouchableOpacity>
             );
@@ -174,8 +138,15 @@ const ExercisePicker: React.FC<ExercisePickerProps> = ({
           showsVerticalScrollIndicator={false}
           contentContainerStyle={styles.exerciseList}
         />
-      </SafeAreaView>
-    </Modal>
+        <ModalFooter>
+          <Button
+            title={selectedIds.size > 0 ? `Add ${plural(selectedIds.size, 'exercise')}` : 'Add exercises'}
+            onPress={handleDone}
+            disabled={selectedIds.size === 0}
+          />
+        </ModalFooter>
+      </KeyboardAvoidingView>
+    </ScreenModal>
   );
 };
 
@@ -186,7 +157,6 @@ const RoutineEditorModal: React.FC<RoutineEditorModalProps> = ({
   onClose,
   onSave,
 }) => {
-  const { currentTheme } = useTheme();
   const ink = useInk();
   const { showAlert } = useAlert();
   const { customExercises } = useCustomExercises();
@@ -256,7 +226,7 @@ const RoutineEditorModal: React.FC<RoutineEditorModalProps> = ({
   const handleSave = useCallback(async () => {
     if (!name.trim()) {
       showAlert({
-        title: 'Name Required',
+        title: 'Name required',
         message: 'Please enter a name for your routine.',
         type: 'warning',
       });
@@ -265,7 +235,7 @@ const RoutineEditorModal: React.FC<RoutineEditorModalProps> = ({
 
     if (exercises.length === 0) {
       showAlert({
-        title: 'Exercises Required',
+        title: 'Exercises required',
         message: 'Please add at least one exercise to your routine.',
         type: 'warning',
       });
@@ -296,8 +266,8 @@ const RoutineEditorModal: React.FC<RoutineEditorModalProps> = ({
     } catch (error) {
       console.error('Error saving routine:', error);
       showAlert({
-        title: 'Error',
-        message: 'Failed to save routine. Please try again.',
+        title: 'Could not save',
+        message: 'The routine was not saved. Please try again.',
         type: 'error',
       });
     } finally {
@@ -308,8 +278,8 @@ const RoutineEditorModal: React.FC<RoutineEditorModalProps> = ({
   const handleClose = useCallback(() => {
     if (name.trim() || exercises.length > 0) {
       showAlert({
-        title: 'Discard Changes?',
-        message: 'You have unsaved changes. Are you sure you want to discard them?',
+        title: 'Discard changes?',
+        message: 'Your unsaved changes will be lost.',
         type: 'confirm',
         buttons: [
           { text: 'Cancel', style: 'cancel' },
@@ -330,160 +300,91 @@ const RoutineEditorModal: React.FC<RoutineEditorModalProps> = ({
   const excludeIds = useMemo(() => exercises.map(e => e.exerciseId), [exercises]);
 
   return (
-    <Modal visible={visible} animationType="slide" presentationStyle="fullScreen">
-      <SafeAreaView style={[styles.modalContainer, { backgroundColor: currentTheme.colors.background }]}>
-        <KeyboardAvoidingView
-          style={styles.flex1}
-          behavior={Platform.OS === 'ios' ? 'padding' : undefined}
+    <ScreenModal visible={visible} onClose={handleClose} title={routine ? 'Edit routine' : programId ? 'New day' : 'New routine'}>
+      <KeyboardAvoidingView style={styles.flex1} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
+        <ScrollView
+          contentContainerStyle={styles.content}
+          showsVerticalScrollIndicator={false}
+          keyboardShouldPersistTaps="handled"
+          keyboardDismissMode="on-drag"
         >
-          <RNView style={[styles.modalHeader, { borderBottomColor: currentTheme.colors.border }]}>
-            <IconButton icon="close" onPress={handleClose} />
-            <Text variant="title" weight="semiBold" tone="primary">
-              {routine ? 'Edit Routine' : programId ? 'New Day' : 'New Routine'}
-            </Text>
-            <TouchableOpacity onPress={handleSave} disabled={isSaving} hitSlop={8}>
-              <Text variant="emphasis" weight="semiBold" style={isSaving && { opacity: 0.5 }}>
-                Save
-              </Text>
-            </TouchableOpacity>
-          </RNView>
-
-          <ScrollView style={styles.content} showsVerticalScrollIndicator={false}>
-            <SectionLabel>Routine Name</SectionLabel>
+          <RNView>
+            <SectionLabel>Name</SectionLabel>
             <TextInput
-              style={[styles.textInput, { backgroundColor: currentTheme.colors.surface, color: currentTheme.colors.text }]}
+              style={[styles.nameInput, { color: ink.primary }]}
               value={name}
               onChangeText={setName}
-              placeholder="e.g., Push Day, Leg Day"
+              placeholder="Push day"
               placeholderTextColor={ink.faint}
             />
+          </RNView>
 
-            <SectionLabel style={styles.exercisesLabel}>Exercises</SectionLabel>
+          {exercises.map((exercise, exerciseIndex) => (
+            <Card key={`${exercise.exerciseId}-${exerciseIndex}`} style={styles.card}>
+              <RNView style={styles.cardHeader}>
+                <Text variant="emphasis" weight="semiBold" tone="primary" style={styles.flex1}>
+                  {getExerciseName(exercise)}
+                </Text>
+                <TouchableOpacity
+                  style={styles.iconTap}
+                  onPress={() => handleRemoveExercise(exerciseIndex)}
+                  accessibilityRole="button"
+                  accessibilityLabel={`Remove ${getExerciseName(exercise)}`}
+                >
+                  <Ionicons name="trash-outline" size={20} color={ink.muted} />
+                </TouchableOpacity>
+              </RNView>
 
-            {exercises.map((exercise, exerciseIndex) => (
-              <View key={`${exercise.exerciseId}-${exerciseIndex}`} style={[styles.exerciseCard]}>
-                <RNView style={styles.exerciseCardHeader}>
-                  <Text variant="body" weight="medium" tone="primary" style={styles.exerciseCardName}>
-                    {getExerciseName(exercise)}
-                  </Text>
-                  <IconButton
-                    icon="trash-outline"
-                    onPress={() => handleRemoveExercise(exerciseIndex)}
-                    iconColor={ink.muted}
-                  />
-                </RNView>
-
-                <RNView style={styles.setsContainer}>
-                  {exercise.sets.map((set, setIndex) => (
-                    <RNView
-                      key={setIndex}
-                      style={[
-                        styles.setRow,
-                        { borderBottomColor: currentTheme.colors.border },
-                        setIndex === exercise.sets.length - 1 && { borderBottomWidth: 0 }
-                      ]}
+              {exercise.sets.map((set, setIndex) => {
+                const setReps = (reps: number) => handleUpdateSet(exerciseIndex, setIndex, { reps: Math.max(1, reps) });
+                const onlySet = exercise.sets.length <= 1;
+                return (
+                  <RNView key={setIndex} style={styles.setRow}>
+                    {/* Tapping the set type switches it between working and warm-up. */}
+                    <TouchableOpacity
+                      style={styles.setType}
+                      onPress={() => handleUpdateSet(exerciseIndex, setIndex, { isWarmup: !set.isWarmup })}
+                      accessibilityRole="button"
+                      accessibilityHint="Switches between a working set and a warm-up"
                     >
-                      <RNView style={styles.setLabelContainer}>
-                        <Text variant="meta" tone="muted" style={styles.setLabel}>
-                          {setIndex + 1}
-                        </Text>
-                        {set.isWarmup && (
-                          <RNView style={[styles.warmupBadge, { backgroundColor: tint(currentTheme.colors.primary) }]}>
-                            <Text weight="medium" style={styles.warmupBadgeText}>
-                              W
-                            </Text>
-                          </RNView>
-                        )}
-                      </RNView>
-
-                      {/* Compact 32pt geometry in the dense set row; hitSlop restores ≥44pt target. */}
-                      <TouchableOpacity
-                        style={[
-                          styles.warmupToggle,
-                          { backgroundColor: set.isWarmup ? tint(currentTheme.colors.primary) : currentTheme.colors.background }
-                        ]}
-                        onPress={() => handleUpdateSet(exerciseIndex, setIndex, { isWarmup: !set.isWarmup })}
-                        hitSlop={6}
-                      >
-                        <Ionicons
-                          name={set.isWarmup ? 'flame' : 'flame-outline'}
-                          size={16}
-                          color={set.isWarmup ? currentTheme.colors.primary : ink.faint}
-                        />
-                      </TouchableOpacity>
-
-                      {/* Steppers keep 28pt geometry (dense row); hitSlop widens the target. */}
-                      <RNView style={styles.repsControl}>
-                        <TouchableOpacity
-                          style={[styles.smallButton, { backgroundColor: currentTheme.colors.background }]}
-                          onPress={() => handleUpdateSet(exerciseIndex, setIndex, { reps: Math.max(1, set.reps - 1) })}
-                          hitSlop={8}
-                        >
-                          <Ionicons name="remove" size={14} color={currentTheme.colors.text} />
-                        </TouchableOpacity>
-                        <Text variant="body" weight="semiBold" tone="primary" style={styles.repsValue}>
-                          {set.reps}
-                        </Text>
-                        <TouchableOpacity
-                          style={[styles.smallButton, { backgroundColor: currentTheme.colors.background }]}
-                          onPress={() => handleUpdateSet(exerciseIndex, setIndex, { reps: set.reps + 1 })}
-                          hitSlop={8}
-                        >
-                          <Ionicons name="add" size={14} color={currentTheme.colors.text} />
-                        </TouchableOpacity>
-                      </RNView>
-
-                      <TouchableOpacity
-                        style={[styles.removeSetButton, { opacity: exercise.sets.length > 1 ? 1 : 0.3 }]}
-                        onPress={() => handleRemoveSet(exerciseIndex, setIndex)}
-                        disabled={exercise.sets.length <= 1}
-                        hitSlop={8}
-                      >
-                        <Ionicons name="close" size={16} color={ink.faint} />
-                      </TouchableOpacity>
-                    </RNView>
-                  ))}
-                </RNView>
-
-                <RNView style={styles.addSetRow}>
-                  <TouchableOpacity
-                    style={[styles.addSetButton, { backgroundColor: currentTheme.colors.background }]}
-                    onPress={() => handleAddSet(exerciseIndex, false)}
-                  >
-                    <Ionicons name="add" size={16} color={currentTheme.colors.text} />
-                    <Text variant="meta" weight="medium" tone="primary">
-                      Set
+                      <Text variant="body" tone={set.isWarmup ? 'muted' : 'primary'}>{set.isWarmup ? 'Warm-up' : `Set ${setIndex + 1}`}</Text>
+                      <Ionicons name="swap-vertical" size={14} color={ink.faint} />
+                    </TouchableOpacity>
+                    <TouchableOpacity style={styles.stepper} onPress={() => setReps(set.reps - 1)} accessibilityRole="button" accessibilityLabel="One rep fewer">
+                      <Ionicons name="remove" size={18} color={ink.primary} />
+                    </TouchableOpacity>
+                    <Text variant="body" weight="semiBold" tone="primary" style={styles.reps}>
+                      {set.reps} <Text variant="meta" tone="muted">reps</Text>
                     </Text>
-                  </TouchableOpacity>
-                  <TouchableOpacity
-                    style={[styles.addSetButton, { backgroundColor: tint(currentTheme.colors.primary) }]}
-                    onPress={() => handleAddSet(exerciseIndex, true)}
-                  >
-                    <Ionicons name="flame-outline" size={16} color={currentTheme.colors.primary} />
-                    <Text variant="meta" weight="medium">
-                      Warmup
-                    </Text>
-                  </TouchableOpacity>
-                </RNView>
-              </View>
-            ))}
+                    <TouchableOpacity style={styles.stepper} onPress={() => setReps(set.reps + 1)} accessibilityRole="button" accessibilityLabel="One rep more">
+                      <Ionicons name="add" size={18} color={ink.primary} />
+                    </TouchableOpacity>
+                    <TouchableOpacity
+                      style={styles.removeSet}
+                      onPress={() => handleRemoveSet(exerciseIndex, setIndex)}
+                      disabled={onlySet}
+                      accessibilityRole="button"
+                      accessibilityLabel={`Remove set ${setIndex + 1}`}
+                    >
+                      <Ionicons name="close" size={18} color={onlySet ? ink.ghost : ink.faint} />
+                    </TouchableOpacity>
+                  </RNView>
+                );
+              })}
 
-            {/* C1 primary CTA with icon+label, hand-pilled */}
-            <TouchableOpacity
-              style={[styles.addExerciseButton, { backgroundColor: currentTheme.colors.primary }]}
-              onPress={() => setShowExercisePicker(true)}
-              activeOpacity={0.8}
-            >
-              <Ionicons name="add" size={20} color="#fff" />
-              <Text variant="body" weight="semiBold" style={styles.addExerciseText}>
-                Add Exercise
-              </Text>
-            </TouchableOpacity>
+              <RNView style={styles.addSetRow}>
+                <Button title="Add set" size="small" variant="secondary" onPress={() => handleAddSet(exerciseIndex, false)} style={styles.addSet} />
+                <Button title="Add warm-up" size="small" variant="secondary" onPress={() => handleAddSet(exerciseIndex, true)} style={styles.addSet} />
+              </RNView>
+            </Card>
+          ))}
 
-            <RNView style={{ height: 100 }} />
-          </ScrollView>
-        </KeyboardAvoidingView>
-      </SafeAreaView>
+          <Button title={exercises.length ? 'Add more exercises' : 'Add exercises'} icon="add" variant="secondary" onPress={() => setShowExercisePicker(true)} />
+        </ScrollView>
+        <ModalFooter>
+          <Button title="Save routine" onPress={handleSave} disabled={isSaving} />
+        </ModalFooter>
+      </KeyboardAvoidingView>
 
       <ExercisePicker
         visible={showExercisePicker}
@@ -492,170 +393,40 @@ const RoutineEditorModal: React.FC<RoutineEditorModalProps> = ({
         excludeIds={excludeIds}
         customExercises={customExercises}
       />
-    </Modal>
+    </ScreenModal>
   );
 };
 
 const styles = StyleSheet.create({
-  flex1: {
-    flex: 1,
-  },
-  modalContainer: {
-    flex: 1,
-  },
-  modalHeader: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-    paddingHorizontal: screenGutter,
-    paddingVertical: space.lg,
-    borderBottomWidth: StyleSheet.hairlineWidth,
-  },
-  content: {
-    flex: 1,
-    padding: screenGutter,
-  },
-  exercisesLabel: {
-    marginTop: space.lg,
-  },
-  textInput: {
+  flex1: { flex: 1 },
+  content: { padding: screenGutter, gap: space.lg },
+  nameInput: {
+    minHeight: 52,
     borderRadius: radius.control,
     paddingHorizontal: space.lg,
-    paddingVertical: space.lg,
+    backgroundColor: surface.card,
     fontSize: type.body,
-    marginBottom: space.lg,
   },
-  exerciseCard: {
-    paddingVertical: space.lg,
-    marginBottom: space.md,
-    borderBottomWidth: StyleSheet.hairlineWidth
-  },
-  exerciseCardHeader: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-    marginBottom: space.md,
-  },
-  exerciseCardName: {
-    flex: 1,
-  },
-  setsContainer: {
-    marginTop: space.sm,
-  },
-  setRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    paddingVertical: space.md,
-    borderBottomWidth: StyleSheet.hairlineWidth,
-    gap: space.sm,
-  },
-  setLabelContainer: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    width: 40,
-    gap: space.xs,
-  },
-  setLabel: {
-    width: 18,
-  },
-  warmupBadge: {
-    width: 18,
-    height: 18,
-    borderRadius: radius.pill,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  // Named exception: micro-glyph in a fixed 18pt badge — the 14pt floor doesn't fit.
-  warmupBadgeText: {
-    fontSize: 10,
-  },
-  warmupToggle: {
-    width: 32,
-    height: 32,
-    borderRadius: radius.control,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  repsControl: {
-    flex: 1,
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'center',
-    gap: space.sm,
-  },
-  smallButton: {
-    width: 28,
-    height: 28,
-    borderRadius: radius.badge,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  repsValue: {
-    minWidth: 28,
-    textAlign: 'center',
-  },
-  removeSetButton: {
-    width: 28,
-    height: 28,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  addSetRow: {
-    flexDirection: 'row',
-    gap: space.sm,
-    marginTop: space.md,
-  },
-  addSetButton: {
-    flex: 1,
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'center',
-    gap: space.xs,
-    paddingVertical: space.sm,
-    borderRadius: radius.control,
-  },
-  addExerciseButton: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'center',
-    gap: space.sm,
-    paddingVertical: space.lg,
-    borderRadius: radius.pill,
-  },
-  addExerciseText: {
-    color: '#fff',
-  },
-  searchContainer: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: space.sm,
-    paddingHorizontal: space.lg,
+  card: { marginVertical: 0 },
+  cardHeader: { flexDirection: 'row', alignItems: 'center', gap: space.sm, marginBottom: space.xs },
+  iconTap: { width: 44, height: 44, alignItems: 'flex-end', justifyContent: 'center' },
+  setRow: { flexDirection: 'row', alignItems: 'center', gap: space.xs, paddingVertical: space.xs },
+  setType: { flex: 1, height: 44, flexDirection: 'row', alignItems: 'center', gap: space.xs },
+  stepper: {
+    width: 44,
     height: 44,
     borderRadius: radius.control,
-    marginHorizontal: screenGutter,
-    marginVertical: space.md,
-  },
-  searchInput: {
-    flex: 1,
-    fontSize: type.body,
-    paddingVertical: 0,
-  },
-  exerciseList: {
-    paddingHorizontal: screenGutter,
-    paddingBottom: 40,
-  },
-  exerciseItem: {
-    flexDirection: 'row',
+    backgroundColor: surface.raised,
     alignItems: 'center',
-    paddingVertical: space.lg,
-    borderBottomWidth: StyleSheet.hairlineWidth,
+    justifyContent: 'center',
   },
-  exerciseItemContent: {
-    flex: 1,
-  },
-  exerciseName: {
-    marginBottom: 2,
-  },
+  reps: { minWidth: 64, textAlign: 'center', fontVariant: ['tabular-nums'] },
+  removeSet: { width: 32, height: 44, alignItems: 'flex-end', justifyContent: 'center' },
+  addSetRow: { flexDirection: 'row', gap: space.sm, marginTop: space.sm },
+  addSet: { flex: 1, minHeight: 44 },
+  search: { marginHorizontal: screenGutter, marginVertical: space.md },
+  exerciseList: { paddingHorizontal: screenGutter, paddingBottom: space.section },
+  exerciseItem: { flexDirection: 'row', alignItems: 'center', gap: space.md, paddingVertical: space.md },
 });
 
 export default RoutineEditorModal;

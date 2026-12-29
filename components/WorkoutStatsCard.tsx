@@ -1,44 +1,42 @@
-import Card from '@/components/Card';
+// One logged lift as a compact row: name and 1RM in neutral text, the rank mark
+// and its bar in tier color. Tap opens the lift's progression.
+import AnimatedBar from '@/components/AnimatedBar';
 import LiftProgressionModal from '@/components/LiftProgressionModal';
 import { Text, useInk } from '@/components/Themed';
 import TierBadge from '@/components/TierBadge';
-import { useSound } from '@/hooks/useSound';
 import { useUser } from '@/contexts/UserContext';
-import playHapticFeedback from '@/lib/utils/haptic';
-import { getPercentileColor, getTierColor } from '@/lib/data/strengthStandards';
-import { gradeE1rm } from '@/lib/history/liftProgress';
+import { useSound } from '@/hooks/useSound';
 import { getTierBandProgress } from '@/lib/gamification/tierTimeline';
+import { gradeE1rm } from '@/lib/history/liftProgress';
+import { tierFoil } from '@/lib/ui/tierFoil';
 import { space } from '@/lib/ui/tokens';
-import { convertWeightForPreference, getPercentileSuffix } from '@/lib/utils/utils';
+import playHapticFeedback from '@/lib/utils/haptic';
+import { convertWeightForPreference } from '@/lib/utils/utils';
 import { getCatalogExercise } from '@/lib/workout/exerciseCatalog';
 import { convertWeight, FeaturedLiftType, isFeaturedLift, UserProgress } from '@/types';
-import React, { useEffect, useRef, useState } from 'react';
-import { Animated, StyleSheet, TouchableOpacity, View } from 'react-native';
+import React, { useState } from 'react';
+import { StyleSheet, TouchableOpacity, View } from 'react-native';
 
 interface WorkoutStatsCardProps {
   stats: UserProgress;
-  // Stagger offset (ms) so a list of cards sweeps in sequence, career-style.
+  /** Stagger (ms) so a list of bars fills in sequence. */
   delay?: number;
 }
 
 export default function WorkoutStatsCard({ stats, delay = 0 }: WorkoutStatsCardProps) {
   const ink = useInk();
   const { userProfile } = useUser();
+  const { play: playForwardMinimal } = useSound('forwardMinimal');
   const { workoutId, personalRecord, percentileRanking } = stats;
   const [modalVisible, setModalVisible] = useState(false);
 
   const weightUnit = userProfile?.weightUnitPreference || 'lbs';
+  const name = getCatalogExercise(workoutId)?.name ?? 'Lift';
+  const featured = isFeaturedLift(workoutId);
+  const ranked = percentileRanking > 0;
 
-
-  const { play: playForwardMinimal } = useSound('forwardMinimal');
-
-  const workout = getCatalogExercise(workoutId);
-  const accentColor = getPercentileColor(percentileRanking);
-  const band = getTierBandProgress(percentileRanking);
-
-  // Lifters think in weight, not percentile points: show the lbs/kg still
-  // to lift for the next tier when the profile can grade it (bodyweight +
-  // gender known); otherwise fall back to the percentile phrasing.
+  // The next rank as weight still to lift, or as percentile points when the
+  // profile can't grade it (no body weight or gender).
   const grade =
     userProfile?.weight && userProfile.gender
       ? gradeE1rm(workoutId, personalRecord, weightUnit, {
@@ -47,104 +45,64 @@ export default function WorkoutStatsCard({ stats, delay = 0 }: WorkoutStatsCardP
           age: userProfile.age,
         })
       : undefined;
+  const band = getTierBandProgress(percentileRanking);
+  const next =
+    grade?.nextTier && grade.gapWeight != null
+      ? `${grade.gapWeight} ${weightUnit} to ${grade.nextTier}`
+      : ranked && band.nextTier
+        ? `${band.toNext} more percentile ${band.toNext === 1 ? 'point' : 'points'} to ${band.nextTier}`
+        : null;
 
-  // Sweep the fill from 0 on mount so post-workout arrival (remount) animates instead of snapping.
-  const fill = useRef(new Animated.Value(0)).current;
-  useEffect(() => {
-    Animated.timing(fill, {
-      toValue: Math.max(3, Math.min(100, percentileRanking)),
-      duration: 800,
-      delay,
-      useNativeDriver: false,
-    }).start();
-  }, [percentileRanking, fill, delay]);
-  const fillWidth = fill.interpolate({
-    inputRange: [0, 100],
-    outputRange: ['0%', '100%'],
-    extrapolate: 'clamp',
-  });
-
-  const handleCardPress = () => {
+  const handlePress = () => {
     playHapticFeedback('medium', false);
     playForwardMinimal();
-    if (isFeaturedLift(workoutId)) {
-      setModalVisible(true);
-    }
+    setModalVisible(true);
   };
 
   return (
     <>
-      <TouchableOpacity onPress={handleCardPress} activeOpacity={isFeaturedLift(workoutId) ? 0.7 : 1}>
-        <Card>
-          <View style={styles.header}>
-            <Text
-              variant="emphasis"
-              weight="semiBold"
-              style={[styles.workoutName, { color: accentColor }]}
-            >
-              {workout?.name}
-            </Text>
-            <TierBadge percentile={percentileRanking} size="medium" variant="text" />
-          </View>
-
-          <View style={styles.statRow}>
-            <Text variant="statHero" weight="bold" style={{ color: accentColor }}>
-              {convertWeightForPreference(personalRecord, 'lbs', weightUnit)}
-              <Text variant="meta" weight="medium" style={{ color: accentColor }}> {weightUnit}</Text>
-            </Text>
-            <Text variant="meta" weight="medium" tone="secondary">
-              {percentileRanking}
-              {getPercentileSuffix(percentileRanking)} percentile
-            </Text>
-          </View>
-
-          <View style={[styles.track, { backgroundColor: ink.hairline }]}>
-            <Animated.View
-              style={[
-                styles.trackFill,
-                { width: fillWidth, backgroundColor: accentColor },
-              ]}
-            />
-          </View>
-
-          {grade?.nextTier && grade.gapWeight != null ? (
-            <View style={styles.nextRow}>
-              <Text variant="meta" tone="muted">
-                +{grade.gapWeight} {weightUnit}
-                {' to '}
-                <Text
-                  variant="meta"
-                  weight="semiBold"
-                  style={{ color: getTierColor(grade.nextTier) }}
-                >
-                  {grade.nextTier}
-                </Text>
-              </Text>
-            </View>
-          ) : band.nextTier ? (
-            <View style={styles.nextRow}>
-              <Text variant="meta" tone="muted">
-                {band.toNext}
-                {' to '}
-                <Text
-                  variant="meta"
-                  weight="semiBold"
-                  style={{ color: getTierColor(band.nextTier) }}
-                >
-                  {band.nextTier}
-                </Text>
-              </Text>
+      <TouchableOpacity
+        onPress={handlePress}
+        disabled={!featured}
+        activeOpacity={0.7}
+        accessibilityRole="button"
+        style={[styles.row, { borderBottomColor: ink.hairline }]}
+      >
+        <View style={styles.line}>
+          <Text variant="body" tone="primary" weight="medium" numberOfLines={1} style={styles.name}>
+            {name}
+          </Text>
+          <Text variant="body" tone="primary" weight="semiBold" style={styles.tabular}>
+            {Math.round(convertWeightForPreference(personalRecord, 'lbs', weightUnit))} {weightUnit}
+          </Text>
+          {ranked ? (
+            <View style={styles.mark}>
+              <TierBadge percentile={percentileRanking} size="medium" variant="text" showTooltip={false} />
             </View>
           ) : null}
-        </Card>
+        </View>
+        {ranked ? (
+          <AnimatedBar
+            progress={Math.max(0.03, percentileRanking / 100)}
+            color={tierFoil(percentileRanking).light}
+            trackColor={ink.ghost}
+            height={4}
+            delay={delay}
+          />
+        ) : null}
+        {next ? (
+          <Text variant="meta" tone="muted">
+            {next.replace(/-$/, '−')}
+          </Text>
+        ) : null}
       </TouchableOpacity>
 
-      {isFeaturedLift(workoutId) && (
+      {featured && (
         <LiftProgressionModal
           visible={modalVisible}
           onClose={() => setModalVisible(false)}
           liftId={workoutId as FeaturedLiftType}
-          workoutName={workout?.name || 'Lift'}
+          workoutName={name}
         />
       )}
     </>
@@ -152,32 +110,9 @@ export default function WorkoutStatsCard({ stats, delay = 0 }: WorkoutStatsCardP
 }
 
 const styles = StyleSheet.create({
-  header: {
-    flexDirection: 'row',
-    justifyContent: 'space-between',
-    alignItems: 'center',
-    marginBottom: space.md,
-  },
-  workoutName: {
-    flex: 1,
-  },
-  statRow: {
-    flexDirection: 'row',
-    justifyContent: 'space-between',
-    alignItems: 'baseline',
-    marginBottom: space.md,
-  },
-  track: {
-    height: 9,
-    borderRadius: 5,
-    overflow: 'hidden',
-  },
-  trackFill: {
-    height: '100%',
-    borderRadius: 5,
-  },
-  nextRow: {
-    alignItems: 'flex-end',
-    marginTop: space.sm,
-  },
+  row: { paddingVertical: space.md, gap: space.sm, borderBottomWidth: StyleSheet.hairlineWidth },
+  line: { flexDirection: 'row', alignItems: 'center', gap: space.md },
+  name: { flex: 1 },
+  tabular: { fontVariant: ['tabular-nums'] },
+  mark: { minWidth: 48, alignItems: 'flex-end' },
 });

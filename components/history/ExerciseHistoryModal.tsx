@@ -1,20 +1,24 @@
-import SoftBar from '@/components/ui/SoftBar';
-import IconButton from '@/components/IconButton';
-import { Text, View, useInk } from '@/components/Themed';
+// Every session of one exercise, newest first, with its best 1RM and sets.
+import LiftRankCard from '@/components/history/LiftRankCard';
+import { dayKeyOf } from '@/components/history/liftSeries';
+import { Text, useInk } from '@/components/Themed';
+import Badge from '@/components/ui/Badge';
+import ScreenModal from '@/components/ui/ScreenModal';
 import SectionLabel from '@/components/ui/SectionLabel';
 import StatStrip from '@/components/ui/StatStrip';
-import { useTheme } from '@/contexts/ThemeContext';
 import { OneRMCalculator } from '@/lib/data/strengthStandards';
-import { layout } from '@/lib/ui/styles';
-import { radius, screenGutter, space, tint, trend as trendColor, withAlpha } from '@/lib/ui/tokens';
+import { rankLift, RankProfile } from '@/lib/history/liftRank';
+import { formatFullDate } from '@/lib/ui/formatters';
+import { screenGutter, space, trend as trendColor } from '@/lib/ui/tokens';
+import { formatSet } from '@/lib/utils/utils';
 import { convertWeight, ExerciseWithMax, WeightUnit } from '@/types';
-import { Ionicons } from '@expo/vector-icons';
 import React, { useMemo } from 'react';
-import { Modal, SafeAreaView, ScrollView, StyleSheet } from 'react-native';
+import { ScrollView, StyleSheet, View } from 'react-native';
 
 interface ExerciseHistoryModalProps {
   exercise: ExerciseWithMax | null;
   weightUnit: WeightUnit;
+  grading?: RankProfile | null;
   onClose: () => void;
 }
 
@@ -30,14 +34,10 @@ interface Session {
   sets: SessionSet[];
   bestOneRMLbs: number;
   bestOneRMDisplay: number;
-  volume: number; // in preferred unit
-  isPR: boolean;
+  isBest: boolean;
 }
 
-const dayKeyOf = (d: Date) => `${d.getFullYear()}-${d.getMonth()}-${d.getDate()}`;
-
-function ExerciseHistoryModal({ exercise, weightUnit, onClose }: ExerciseHistoryModalProps) {
-  const { currentTheme } = useTheme();
+function ExerciseHistoryModal({ exercise, weightUnit, grading = null, onClose }: ExerciseHistoryModalProps) {
   const ink = useInk();
 
   const sessions = useMemo<Session[]>(() => {
@@ -61,14 +61,12 @@ function ExerciseHistoryModal({ exercise, weightUnit, onClose }: ExerciseHistory
           sets: [],
           bestOneRMLbs: 0,
           bestOneRMDisplay: 0,
-          volume: 0,
-          isPR: false,
+          isBest: false,
         };
         byDay.set(key, session);
       }
 
       session.sets.push({ displayWeight, reps: entry.reps, oneRMLbs });
-      session.volume += convertWeight(entry.weight, unit, weightUnit) * entry.reps;
       if (oneRMLbs > session.bestOneRMLbs) session.bestOneRMLbs = oneRMLbs;
     }
 
@@ -82,221 +80,101 @@ function ExerciseHistoryModal({ exercise, weightUnit, onClose }: ExerciseHistory
       s.sets.sort((a, b) => b.oneRMLbs - a.oneRMLbs);
     }
 
-    const prSession = list.reduce<Session | null>(
-      (best, s) => (!best || s.bestOneRMLbs > best.bestOneRMLbs ? s : best),
-      null
-    );
-    if (prSession) prSession.isPR = true;
+    const best = Math.max(0, ...list.map(s => s.bestOneRMLbs));
+    const bestSession = best > 0 ? list.find(s => s.bestOneRMLbs === best) : undefined;
+    if (bestSession) bestSession.isBest = true;
 
     list.sort((a, b) => b.date.getTime() - a.date.getTime());
     return list;
   }, [exercise, weightUnit]);
 
-  const maxOneRMLbs = useMemo(
-    () => sessions.reduce((m, s) => Math.max(m, s.bestOneRMLbs), 0),
-    [sessions]
-  );
-
   // Est-1RM change from first to most recent session, in display unit; null when nothing to compare.
   const trend = useMemo(() => {
-    if (sessions.length < 2) return null;
     const first = sessions[sessions.length - 1];
+    if (sessions.length < 2 || first.bestOneRMLbs <= 0) return null;
     // Best of the last 3 vs the first, so a single deload day can't flip the indicator negative after a PR.
     const recentBest = Math.max(...sessions.slice(0, 3).map(s => s.bestOneRMDisplay));
     const change = recentBest - first.bestOneRMDisplay;
-    return { change, firstDate: first.date, sessionCount: sessions.length };
+    return { change, firstDate: first.date };
   }, [sessions]);
+
+  const rank = useMemo(
+    () => (exercise && grading ? rankLift(exercise.id, exercise.history, grading) : null),
+    [exercise, grading],
+  );
 
   if (!exercise) return null;
 
   return (
-    <Modal visible={!!exercise} animationType="slide" presentationStyle="fullScreen" onRequestClose={onClose}>
-      <SafeAreaView style={[layout.flex1, { backgroundColor: currentTheme.colors.background }]}>
-        <View style={[styles.modalHeader, { borderBottomColor: currentTheme.colors.border }]}>
-          {/* Spacer mirrors the close button so the title stays centered. */}
-          <View style={{ width: 40 }} />
-          <Text variant="title" tone="primary" weight="semiBold" style={styles.modalTitle} numberOfLines={1}>
-            {exercise.name}
+    <ScreenModal visible onClose={onClose} title={exercise.name}>
+      <ScrollView contentContainerStyle={styles.content} showsVerticalScrollIndicator={false}>
+        <LiftRankCard exerciseId={exercise.id} rank={rank} profile={grading} unit={weightUnit} />
+
+        {exercise.estimated1RM > 0 && (
+          <StatStrip
+            style={styles.stats}
+            items={[
+              { value: `${exercise.estimated1RM} ${weightUnit}`, label: 'Estimated 1RM' },
+              { value: `${exercise.maxWeight} ${weightUnit} × ${exercise.maxReps}`, label: 'Best set' },
+            ]}
+          />
+        )}
+
+        {trend && (
+          <Text variant="meta" tone="muted" style={styles.trend}>
+            {trend.change === 0 ? (
+              'No change in 1RM'
+            ) : (
+              <Text variant="meta" weight="semiBold" style={{ color: trend.change > 0 ? trendColor.up : trendColor.down }}>
+                {trend.change > 0 ? '+' : '−'}
+                {Math.abs(trend.change)} {weightUnit}
+              </Text>
+            )}
+            {' since '}
+            {trend.firstDate.toLocaleDateString('en-US', { month: 'short', year: 'numeric' })}
           </Text>
-          <IconButton icon="close" onPress={onClose} />
-        </View>
+        )}
 
-        <ScrollView style={styles.modalContent} showsVerticalScrollIndicator={false}>
-          {exercise.estimated1RM > 0 && (
-            <StatStrip
-              style={styles.statsBanner}
-              items={[
-                { value: exercise.estimated1RM, label: 'Est. 1RM', accent: true },
-                { value: exercise.maxWeight, label: 'Best Weight' },
-                { value: sessions.length, label: `Session${sessions.length !== 1 ? 's' : ''}` },
-              ]}
-            />
-          )}
+        <SectionLabel style={styles.heading}>
+          {sessions.length > 0 ? `${sessions.length} ${sessions.length === 1 ? 'session' : 'sessions'}` : 'Sessions'}
+        </SectionLabel>
 
-          {trend && (
-            <View style={styles.trendRow}>
-              <Ionicons
-                name={trend.change > 0 ? 'trending-up' : trend.change < 0 ? 'trending-down' : 'remove'}
-                size={16}
-                color={trend.change > 0 ? trendColor.up : trend.change < 0 ? trendColor.down : ink.muted}
-              />
-              <Text variant="meta" tone="secondary" weight="medium">
-                {trend.change === 0
-                  ? 'No 1RM change'
-                  : `${trend.change > 0 ? '+' : '−'}${Math.abs(trend.change)} ${weightUnit} 1RM`}
-                {' '}since {trend.firstDate.toLocaleDateString('en-US', { month: 'short', year: 'numeric' })}
+        {sessions.length === 0 ? (
+          <Text variant="body" tone="muted">
+            Not logged yet
+          </Text>
+        ) : (
+          sessions.map(session => (
+            <View key={session.dayKey} style={[styles.row, { borderBottomColor: ink.hairline }]}>
+              <View style={styles.line}>
+                <Text variant="body" tone="primary" weight="medium">
+                  {formatFullDate(session.date)}
+                </Text>
+                {session.isBest && <Badge label="Best" color={ink.primary} />}
+                <Text variant="body" tone="primary" weight="semiBold" style={styles.value}>
+                  {session.bestOneRMDisplay > 0 ? `${session.bestOneRMDisplay} ${weightUnit} 1RM` : ''}
+                </Text>
+              </View>
+              <Text variant="meta" tone="muted" style={styles.tabular}>
+                {session.sets.map(set => formatSet({ weight: set.displayWeight, reps: set.reps, unit: weightUnit })).join(', ')}
               </Text>
             </View>
-          )}
-
-          <SectionLabel style={styles.sectionHeader}>Session History</SectionLabel>
-
-          {sessions.length === 0 ? (
-            <Text variant="body" tone="faint" style={styles.noHistoryText}>
-              No history recorded yet
-            </Text>
-          ) : (
-            sessions.map((session) => {
-              const barPct = maxOneRMLbs > 0 ? Math.max(0.04, session.bestOneRMLbs / maxOneRMLbs) : 0;
-              return (
-                <View
-                  key={session.dayKey}
-                  style={[styles.sessionCard, { borderColor: currentTheme.colors.border }]}
-                >
-                  <View style={styles.sessionTop}>
-                    <View style={styles.sessionDateRow}>
-                      <Text variant="body" tone="primary" weight="semiBold">
-                        {session.date.toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' })}
-                      </Text>
-                      {session.isPR && (
-                        <View style={[styles.prChip, { backgroundColor: tint(currentTheme.colors.primary) }]}>
-                          <Ionicons name="trophy" size={10} color={currentTheme.colors.primary} />
-                          <Text variant="meta" weight="bold" style={styles.prChipText}>
-                            BEST
-                          </Text>
-                        </View>
-                      )}
-                    </View>
-                    <Text variant="emphasis" tone="primary" weight="bold">
-                      {session.bestOneRMDisplay}
-                      <Text variant="meta" tone="faint">
-                        {' '}1RM
-                      </Text>
-                    </Text>
-                  </View>
-
-                  <SoftBar progress={(barPct * 100) / 100} color={session.isPR ? currentTheme.colors.primary : withAlpha(currentTheme.colors.primary, 'secondary')} />
-
-                  <View style={styles.sessionSets}>
-                    {session.sets.map((set, i) => (
-                      <View key={i} style={[styles.setPill, { backgroundColor: currentTheme.colors.background }]}>
-                        <Text variant="meta" tone="secondary" weight="medium">
-                          {set.displayWeight > 0 ? `${set.displayWeight}×${set.reps}` : `${set.reps} reps`}
-                        </Text>
-                      </View>
-                    ))}
-                  </View>
-
-                  <Text variant="meta" tone="faint" style={styles.sessionVolume}>
-                    {session.sets.length} set{session.sets.length !== 1 ? 's' : ''} · {Math.round(session.volume).toLocaleString()} {weightUnit} volume
-                  </Text>
-                </View>
-              );
-            })
-          )}
-          <View style={{ height: 40 }} />
-        </ScrollView>
-      </SafeAreaView>
-    </Modal>
+          ))
+        )}
+      </ScrollView>
+    </ScreenModal>
   );
 }
 
 export default React.memo(ExerciseHistoryModal);
 
 const styles = StyleSheet.create({
-  modalHeader: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-    paddingHorizontal: screenGutter,
-    paddingVertical: space.lg,
-    borderBottomWidth: StyleSheet.hairlineWidth,
-  },
-  modalTitle: {
-    flex: 1,
-    textAlign: 'center',
-    marginHorizontal: space.sm,
-  },
-  modalContent: {
-    flex: 1,
-    paddingHorizontal: screenGutter,
-    paddingTop: space.xl,
-  },
-  statsBanner: {
-    marginBottom: space.section,
-  },
-  trendRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: space.sm,
-    marginBottom: space.xl,
-    marginTop: -space.sm,
-  },
-  sectionHeader: {
-    marginBottom: space.md,
-  },
-  noHistoryText: {
-    textAlign: 'center',
-    paddingVertical: space.xl,
-  },
-  sessionCard: {
-    borderBottomWidth: StyleSheet.hairlineWidth,
-    paddingVertical: space.lg,
-    marginBottom: space.md,
-  },
-  sessionTop: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-  },
-  sessionDateRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: space.sm,
-  },
-  prChip: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: space.xs,
-    paddingHorizontal: space.sm,
-    paddingVertical: 2,
-    borderRadius: radius.badge,
-  },
-  prChipText: {
-    letterSpacing: 0.5,
-  },
-  barTrack: {
-    height: 4,
-    borderRadius: 2,
-    marginTop: space.md,
-    marginBottom: space.md,
-    overflow: 'hidden',
-  },
-  barFill: {
-    height: 4,
-    borderRadius: 2,
-  },
-  sessionSets: {
-    flexDirection: 'row',
-    flexWrap: 'wrap',
-    gap: space.sm,
-  },
-  setPill: {
-    paddingHorizontal: space.sm,
-    paddingVertical: space.xs,
-    borderRadius: radius.badge,
-  },
-  sessionVolume: {
-    marginTop: space.md,
-  },
+  content: { paddingHorizontal: screenGutter, paddingTop: space.lg, paddingBottom: space.section },
+  stats: { marginTop: space.section },
+  trend: { marginTop: space.md },
+  heading: { marginTop: space.section, marginBottom: space.xs },
+  row: { gap: space.xs, paddingVertical: space.md, borderBottomWidth: StyleSheet.hairlineWidth },
+  line: { flexDirection: 'row', alignItems: 'center', gap: space.sm },
+  value: { flex: 1, textAlign: 'right', fontVariant: ['tabular-nums'] },
+  tabular: { fontVariant: ['tabular-nums'] },
 });

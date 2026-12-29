@@ -1,157 +1,41 @@
 import Button from '@/components/Button';
-import Card from '@/components/Card';
 import { useAlert } from '@/components/CustomAlert';
 import GenderInput from '@/components/inputs/GenderInput';
 import HeightInput from '@/components/inputs/HeightInput';
 import WeightInput from '@/components/inputs/WeightInput';
-import { Text, View } from '@/components/Themed';
-import { useTheme } from '@/contexts/ThemeContext';
+import { SettingsRow } from '@/components/profile/SettingsList';
 import { useUser } from '@/contexts/UserContext';
-import { space } from '@/lib/ui/tokens';
-import { UserProfile } from '@/types';
-import { Ionicons } from '@expo/vector-icons';
-import React, { useState } from 'react';
-import { StyleSheet, TouchableOpacity } from 'react-native';
+import { formatHeight, UserProfile } from '@/types';
+import React, { useEffect, useState } from 'react';
 
-interface PersonalInformationSectionProps {
-  userProfile: UserProfile | null;
-}
+const summaryOf = (profile: UserProfile): string =>
+  [
+    profile.gender ? profile.gender.charAt(0).toUpperCase() + profile.gender.slice(1) : null,
+    profile.height ? formatHeight(profile.height) : null,
+    profile.weight ? `${profile.weight.value} ${profile.weight.unit}` : null,
+  ].filter(Boolean).join(' · ') || 'Not set';
 
-export default function PersonalInformationSection({
-  userProfile
-}: PersonalInformationSectionProps) {
-  const { currentTheme } = useTheme();
+export default function PersonalInformationSection({ userProfile }: { userProfile: UserProfile | null }) {
   const { showAlert } = useAlert();
   const { updateProfile } = useUser();
-  const [isExpanded, setIsExpanded] = useState(false);
-  const [localProfile, setLocalProfile] = useState(userProfile);
+  const [draft, setDraft] = useState(userProfile);
 
-  const toggleExpanded = () => {
-    setIsExpanded(!isExpanded);
+  useEffect(() => setDraft(userProfile), [userProfile]);
+
+  const update = (patch: Partial<UserProfile>) => setDraft(prev => (prev ? { ...prev, ...patch } : prev));
+
+  const save = async () => {
+    if (!draft) return;
+    await updateProfile({ ...draft, age: draft.age || 28 });
+    showAlert({ title: 'Changes saved', message: 'Your profile is up to date.', type: 'success' });
   };
-
-  const getPersonalInfoSummary = () => {
-    if (!localProfile) return '';
-    
-    const heightStr = localProfile.height?.unit === 'feet' 
-      ? `${Math.floor(localProfile.height.value)}'${Math.round((localProfile.height.value % 1) * 12)}"`
-      : `${localProfile.height?.value || 180}cm`;
-    
-    const weightStr = `${localProfile.weight?.value || 185}${localProfile.weight?.unit || 'lbs'}`;
-    const gender = localProfile.gender ? localProfile.gender.charAt(0).toUpperCase() + localProfile.gender.slice(1) : 'Not set';
-    
-    return `${gender} • ${heightStr} • ${weightStr}`;
-  };
-
-  const handleSaveChanges = async () => {
-    if (!localProfile) return;
-    await updateProfile({
-      ...localProfile,
-      age: localProfile.age || 28,
-    });
-    showAlert({
-      title: 'Changes Saved',
-      message: 'Your profile has been updated',
-      type: 'success',
-    });
-  };
-
-  const handleHeightChange = async (height: UserProfile['height']) => {
-    if (!localProfile) return;
-    const updatedProfile = { ...localProfile, height };
-    setLocalProfile(updatedProfile);
-  };
-
-  const handleWeightChange = async (weight: UserProfile['weight']) => {
-    if (!localProfile) return;
-    const updatedProfile = { ...localProfile, weight };
-    setLocalProfile(updatedProfile);
-  };
-
-  const handleGenderChange = async (gender: UserProfile['gender']) => {
-    if (!localProfile) return;
-    const updatedProfile = { ...localProfile, gender };
-    setLocalProfile(updatedProfile);
-  };
-
-  React.useEffect(() => {
-    setLocalProfile(userProfile);
-  }, [userProfile]);
 
   return (
-    <Card style={styles.profileCard}>
-      <TouchableOpacity 
-        style={styles.sectionHeader}
-        onPress={toggleExpanded}
-        activeOpacity={0.7}
-      >
-        <View style={styles.sectionHeaderContent}>
-          <Text variant="title" weight="bold" tone="primary" style={styles.sectionTitle}>
-            Personal Information
-          </Text>
-          {!isExpanded && (
-            <Text variant="meta" style={styles.personalInfoSubtitle}>
-              {getPersonalInfoSummary()}
-            </Text>
-          )}
-        </View>
-        <Ionicons 
-          name={isExpanded ? 'chevron-up' : 'chevron-down'} 
-          size={20} 
-          color={currentTheme.colors.text} 
-        />
-      </TouchableOpacity>
-      
-      {isExpanded && (
-        <View style={styles.profileInputs}>
-          <HeightInput
-            value={localProfile?.height ?? { value: 5.9, unit: 'feet' }}
-            onChange={handleHeightChange}
-          />
-
-          <WeightInput
-            value={localProfile?.weight ?? { value: 185, unit: 'lbs' }}
-            onChange={handleWeightChange}
-          />
-
-          <GenderInput
-            value={localProfile?.gender ?? 'male'}
-            onChange={handleGenderChange}
-          />
-          <Button
-            title="Save Changes"
-            onPress={handleSaveChanges}
-            variant="primary"
-            size="large"
-            hapticType="heavy"
-            soundName="notification"
-          />
-        </View>
-      )}
-    </Card>
+    <SettingsRow label="Body details" value={userProfile ? summaryOf(userProfile) : 'Not set'}>
+      <HeightInput value={draft?.height ?? { value: 5.9, unit: 'feet' }} onChange={height => update({ height })} />
+      <WeightInput value={draft?.weight ?? { value: 185, unit: 'lbs' }} onChange={weight => update({ weight })} />
+      <GenderInput value={draft?.gender ?? 'male'} onChange={gender => update({ gender })} />
+      <Button title="Save changes" onPress={save} hapticType="heavy" soundName="notification" />
+    </SettingsRow>
   );
 }
-
-const styles = StyleSheet.create({
-  profileCard: {
-    gap: space.lg,
-  },
-  sectionHeader: {
-    flexDirection: 'row',
-    justifyContent: 'space-between',
-    alignItems: 'center',
-    paddingVertical: space.xs,
-  },
-  sectionHeaderContent: {
-    flex: 1,
-  },
-  sectionTitle: {
-  },
-  personalInfoSubtitle: {
-    marginTop: space.xs,
-  },
-  profileInputs: {
-    paddingTop: space.lg,
-    gap: space.lg,
-  },
-});

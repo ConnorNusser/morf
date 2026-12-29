@@ -1,3 +1,4 @@
+import { ActiveTheme } from '@/lib/ui/theme';
 import { tierFloorPercentile } from '@/lib/data/strengthStandards';
 import {
   Gender,
@@ -24,83 +25,24 @@ export interface OverallStats {
   improvementTrend: 'improving' | 'stable' | 'declining';
 }
 
-export const THEME_CONFIG: Record<ThemeLevel, {
+export const THEME_CONFIG: Record<ActiveTheme, {
   displayName: string;
   requiredPercentile: number;
   description: string;
 }> = {
-  beginner: {
-    displayName: 'E Tier · Ember',
-    requiredPercentile: 0,
-    description: 'Available to everyone',
-  },
-  beginner_dark: {
-    displayName: 'E Tier · Neon',
-    requiredPercentile: 0,
-    description: 'Available to everyone',
-  },
-  intermediate: {
-    displayName: 'C Tier',
-    requiredPercentile: tierFloorPercentile('C'),
-    description: `Requires ${tierFloorPercentile('C')}rd percentile`,
-  },
-  advanced: {
-    displayName: 'B Tier',
-    requiredPercentile: tierFloorPercentile('B'),
-    description: `Requires ${tierFloorPercentile('B')}th percentile`,
-  },
-  elite: {
-    displayName: 'A Tier',
-    requiredPercentile: tierFloorPercentile('A'),
-    description: `Requires ${tierFloorPercentile('A')}th percentile`,
-  },
-  god: {
-    displayName: 'S Tier',
-    requiredPercentile: tierFloorPercentile('S'),
-    description: `Requires ${tierFloorPercentile('S')}th percentile`,
-  },
-  share_warm: {
-    displayName: 'Rose',
-    requiredPercentile: -1, // -1 marks shareable themes
-    description: 'Share Morf once to unlock',
-  },
-  share_cool: {
-    displayName: 'Cyber',
-    requiredPercentile: -1,
-    description: 'Share Morf 3 times to unlock',
-  },
-  winter_2026: {
-    displayName: 'Winter 2026',
-    requiredPercentile: -2, // -2 marks seasonal themes
-    description: 'Seasonal · Dec 1 – Mar 20',
-  },
+  dark: { displayName: 'Dark', requiredPercentile: 0, description: 'Available to everyone' },
+  beginner: { displayName: 'Ember', requiredPercentile: 0, description: 'Available to everyone' },
+  intermediate: { displayName: 'Grove', requiredPercentile: tierFloorPercentile('C'), description: 'Reach C strength' },
+  advanced: { displayName: 'Tide', requiredPercentile: tierFloorPercentile('B'), description: 'Reach B strength' },
+  elite: { displayName: 'Nocturne', requiredPercentile: tierFloorPercentile('A'), description: 'Reach A strength' },
+  god: { displayName: 'Champion', requiredPercentile: tierFloorPercentile('S'), description: 'Reach S strength' },
 };
 
-export const getThemeDisplayName = (level: ThemeLevel): string => {
-  return THEME_CONFIG[level]?.displayName ?? 'Unknown';
-};
+export const getThemeDisplayName = (level: ActiveTheme): string => THEME_CONFIG[level].displayName;
 
-export const getThemeRequirement = (level: ThemeLevel): string => {
-  return THEME_CONFIG[level]?.description ?? '';
-};
+export const getThemeRequirement = (level: ActiveTheme): string => THEME_CONFIG[level].description;
 
-export const getThemeRequiredPercentile = (level: ThemeLevel): number => {
-  return THEME_CONFIG[level]?.requiredPercentile ?? 0;
-};
+export const getThemeRequiredPercentile = (level: ActiveTheme): number => THEME_CONFIG[level].requiredPercentile;
 
-export const isThemeUnlocked = (level: ThemeLevel, userPercentile: number, shareCount: number = 0): boolean => {
-  if (level === 'share_warm') {
-    return shareCount >= 1;
-  }
-  if (level === 'share_cool') {
-    return shareCount >= 3;
-  }
-  if (level === 'winter_2026') {
-    const now = new Date();
-    const month = now.getMonth();
-    const day = now.getDate();
-    // Available Dec 1 - Mar 20
-    return month === 11 || month === 0 || month === 1 || (month === 2 && day <= 20);
-  }
-  return userPercentile >= getThemeRequiredPercentile(level);
-};
+export const isThemeUnlocked = (level: ActiveTheme, userPercentile: number): boolean =>
+  userPercentile >= getThemeRequiredPercentile(level);

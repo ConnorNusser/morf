@@ -1,12 +1,12 @@
-// Overall strength, shown the same way everywhere (Home, Profile, Career): the
-// History tab's OverallStatsCard — one component, one look.
+// Overall strength from just a percentile: the OverallStatsCard used on
+// Profile and Career.
 import OverallStatsCard from '@/components/OverallStatsCard';
 import { getStrengthTier } from '@/lib/data/strengthStandards';
 import React from 'react';
 
 interface Props {
   percentile: number; // 0 = unranked
-  /** Kept for API compatibility with earlier headline designs; ignored. */
+  /** Ignored; kept for callers of earlier designs. */
   letterSize?: number;
 }
 
@@ -15,7 +15,7 @@ export default function StrengthHeadline({ percentile }: Props) {
     <OverallStatsCard
       stats={{
         overallPercentile: percentile,
-        strengthLevel: percentile > 0 ? getStrengthTier(percentile) : 'E-',
+        strengthLevel: getStrengthTier(percentile),
         improvementTrend: 'improving',
       }}
     />

@@ -53,7 +53,6 @@ export function getWeekProgress(
 export interface WeeklyLoad {
   volumeLbs: number; // Σ weight×reps over completed sets this week
   sets: number; // completed sets this week
-  deltaPct: number | null; // % volume change vs last week; null if no prior data
 }
 
 export function workoutLoad(workout: LoggedWorkout): { volumeLbs: number; sets: number } {
@@ -74,24 +73,16 @@ export function getWeeklyLoad(
   now: Date = new Date()
 ): WeeklyLoad {
   const thisWeekStart = mondayOf(now);
-  const lastWeekStart = new Date(thisWeekStart);
-  lastWeekStart.setDate(lastWeekStart.getDate() - 7);
 
   let volumeLbs = 0;
   let sets = 0;
-  let prevVolumeLbs = 0;
   for (const workout of workouts) {
     const created = new Date(workout.createdAt);
     if (created >= thisWeekStart) {
       const load = workoutLoad(workout);
       volumeLbs += load.volumeLbs;
       sets += load.sets;
-    } else if (created >= lastWeekStart) {
-      prevVolumeLbs += workoutLoad(workout).volumeLbs;
     }
   }
-
-  const deltaPct =
-    prevVolumeLbs > 0 ? Math.round(((volumeLbs - prevVolumeLbs) / prevVolumeLbs) * 100) : null;
-  return { volumeLbs: Math.round(volumeLbs), sets, deltaPct };
+  return { volumeLbs: Math.round(volumeLbs), sets };
 }

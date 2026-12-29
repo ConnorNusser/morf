@@ -1,7 +1,6 @@
 import { Text, useInk } from "@/components/Themed";
 import { useTheme } from "@/contexts/ThemeContext";
-import { StatusFontContext } from "@/components/ui/StatusPanel";
-import { statusAccent, statusFrame } from "@/lib/ui/status";
+import { cardSurface } from "@/lib/ui/status";
 import { space } from "@/lib/ui/tokens";
 import { Ionicons } from "@expo/vector-icons";
 import React, { ComponentProps } from "react";
@@ -23,8 +22,7 @@ function NavRow({ label, onPress, icon, variant = "plain", style }: NavRowProps)
     <TouchableOpacity
       style={[
         styles.row,
-        // Swiss: a "card" row is a ruled row (hairline above and below), not a filled box.
-        variant === "card" && [styles.card, statusFrame(statusAccent(currentTheme), "soft")],
+        variant === "card" && [styles.card, cardSurface],
         style,
       ]}
       onPress={onPress}
@@ -34,13 +32,11 @@ function NavRow({ label, onPress, icon, variant = "plain", style }: NavRowProps)
         {icon && (
           <Ionicons name={icon} size={18} color={currentTheme.colors.primary} />
         )}
-        <StatusFontContext.Provider value={variant === "card"}>
           <Text variant="body" tone="primary" weight="medium">
             {label}
           </Text>
-        </StatusFontContext.Provider>
       </View>
-      <Ionicons name="caret-forward" size={16} color={statusAccent(currentTheme)} />
+      <Ionicons name="chevron-forward" size={16} color={ink.muted} />
     </TouchableOpacity>
   );
 }

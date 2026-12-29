@@ -1,5 +1,6 @@
-// Pending-set preview below the composer: a "reading…" skeleton while typing, resolving to a plain card of what will be added. Local parse first (no tokens while typing).
+// Pending-set preview below the composer: a "Reading…" skeleton while typing, resolving to a plain card of what will be added. Local parse first (no tokens while typing).
 import { Text, useInk } from '@/components/Themed';
+import { surface } from '@/lib/ui/status';
 import { useTheme } from '@/contexts/ThemeContext';
 import playHapticFeedback from '@/lib/utils/haptic';
 import { radius, screenGutter, space } from '@/lib/ui/tokens';
@@ -125,12 +126,12 @@ export default function PredictiveCard({ text, weightUnit, onCommit, lastExercis
   if (loading) {
     return (
       <RNView style={styles.wrap}>
-        <RNView style={[styles.card, { borderColor: colors.border }]}>
+        <RNView style={[styles.card, { backgroundColor: colors.surface }]}>
           <RNView style={styles.body}>
             <Animated.View style={[styles.barWide, { backgroundColor: ink.ghost, opacity: pulse }]} />
             <Animated.View style={[styles.barNarrow, { backgroundColor: ink.ghost, opacity: pulse }]} />
           </RNView>
-          <Text variant="meta" tone="muted">reading…</Text>
+          <Text variant="meta" tone="muted">Reading…</Text>
         </RNView>
       </RNView>
     );
@@ -143,17 +144,17 @@ export default function PredictiveCard({ text, weightUnit, onCommit, lastExercis
       <TouchableOpacity
         activeOpacity={0.85}
         onPress={() => { playHapticFeedback('medium', false); onCommit(); }}
-        style={[styles.card, { borderColor: colors.border }]}
+        style={[styles.card, { backgroundColor: colors.surface }]}
       >
         <RNView style={styles.body}>
           {lines.map((line, i) => (
             <Text key={i} variant="body" tone="primary" numberOfLines={1}>
-              {line.name}  <Text tone={line.summary ? 'secondary' : 'muted'}>{line.summary || 'add exercise'}</Text>
+              {line.name}  <Text tone={line.summary ? 'secondary' : 'muted'}>{line.summary || 'Add exercise'}</Text>
             </Text>
           ))}
         </RNView>
-        <RNView style={[styles.addBtn, { backgroundColor: colors.primary }]}>
-          <Ionicons name="add" size={20} color="#fff" />
+        <RNView style={styles.addBtn}>
+          <Ionicons name="add" size={20} color={ink.primary} />
         </RNView>
       </TouchableOpacity>
     </RNView>
@@ -162,17 +163,18 @@ export default function PredictiveCard({ text, weightUnit, onCommit, lastExercis
 
 const styles = StyleSheet.create({
   wrap: { paddingHorizontal: screenGutter, paddingBottom: space.sm },
+  // Opaque: it floats over the workout list.
   card: {
     flexDirection: 'row',
     alignItems: 'center',
     gap: space.md,
-    borderBottomWidth: StyleSheet.hairlineWidth,
+    borderRadius: radius.card,
+    paddingHorizontal: space.lg,
     paddingVertical: space.md,
     minHeight: 56,
   },
   body: { flex: 1, gap: space.xs, justifyContent: 'center' },
-  // Skeleton bars + the add glyph keep their decorative geometry.
-  barWide: { height: 11, borderRadius: 6, width: '70%' },
-  barNarrow: { height: 9, borderRadius: 5, width: '45%' },
-  addBtn: { width: 34, height: 34, borderRadius: 17, alignItems: 'center', justifyContent: 'center' },
+  barWide: { height: 10, borderRadius: radius.pill, width: '70%' },
+  barNarrow: { height: 10, borderRadius: radius.pill, width: '45%' },
+  addBtn: { width: 36, height: 36, borderRadius: radius.pill, alignItems: 'center', justifyContent: 'center', backgroundColor: surface.raised },
 });

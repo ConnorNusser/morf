@@ -1,7 +1,7 @@
 import { useTheme } from '@/contexts/ThemeContext';
 import { Ink, InkTone, inkColor, inkRamp } from '@/lib/ui/tokens';
 import { type as typeScale } from '@/lib/ui/typography';
-import { StatusFontContext } from '@/components/ui/StatusPanel';
+import { StatusFontContext } from '@/components/ui/statusFontContext';
 import { STATUS_FONT, STATUS_FONT_SCALE } from '@/lib/ui/status';
 import React, { useContext, useMemo } from 'react';
 import { Text as DefaultText, View as DefaultView } from 'react-native';
@@ -9,7 +9,6 @@ import { Text as DefaultText, View as DefaultView } from 'react-native';
 export type TextWeight = 'regular' | 'medium' | 'semiBold' | 'bold';
 const WEIGHTS = { regular: '400', medium: '500', semiBold: '600', bold: '700' } as const;
 export type TextVariant = keyof typeof typeScale;
-const DISPLAY = new Set<TextVariant>(['title', 'heading', 'statHero', 'screenTitle', 'hero', 'header']);
 export type TextProps = DefaultText['props'] & {
   weight?: TextWeight;
   /** Type-scale role → fontSize. Named `variant` because RN reserves `role` for accessibility. */
@@ -28,10 +27,8 @@ export function useInk(): Ink {
 export const Text = React.memo(function Text(props: TextProps) {
   const { style, weight, variant, tone, ...otherProps } = props;
   const { currentTheme } = useTheme();
-  // Status-window type: Orbitron for display roles everywhere, and for all text
-  // inside a StatusPanel/StatusButton. Body copy outside panels stays system.
-  const inPanel = useContext(StatusFontContext);
-  const status = inPanel || (variant != null && DISPLAY.has(variant));
+  // System type everywhere; the display face only inside reward moments.
+  const status = useContext(StatusFontContext);
 
   // Variant/tone/weight tokens + theme color so callers don't repeat them. `style` still
   // wins (backward-compatible); without a tone the color stays the legacy primary default.

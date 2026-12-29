@@ -51,6 +51,15 @@ export const BODY_REGIONS: BodyRegionMeta[] = [
   { id: 'calves', label: 'Calves', group: 'legs', view: 'both' },
 ];
 
+/** The five muscles the app ranks on screen, each made of finer regions. */
+export const RANK_GROUPS: { label: string; regions: BodyRegion[] }[] = [
+  { label: 'Chest', regions: ['chest'] },
+  { label: 'Back', regions: ['lats', 'upper-back', 'traps', 'lower-back'] },
+  { label: 'Shoulders', regions: ['shoulders', 'rear-delts'] },
+  { label: 'Arms', regions: ['biceps', 'triceps', 'forearms'] },
+  { label: 'Legs', regions: ['quads', 'hamstrings', 'glutes', 'calves'] },
+];
+
 export const ALL_BODY_REGIONS: BodyRegion[] = BODY_REGIONS.map(r => r.id);
 
 const META = new Map(BODY_REGIONS.map(r => [r.id, r]));

@@ -1,14 +1,15 @@
-// Completion-screen row for regions that ranked up this session: a compact body
-// graph with those regions lit, plus "Chest B → B+" / "Quads ranked: C" lines.
+// Muscles that ranked up this session: a small body graph with those regions
+// lit, and "Chest B → B+" beside it.
+import Card from '@/components/Card';
 import BodyGraph from '@/components/gamification/BodyGraph';
 import { Text } from '@/components/Themed';
-import { getTierColor } from '@/lib/data/strengthStandards';
-import { formatTierUp, tierUpGraphStates } from '@/lib/gamification/bodyGraphDisplay';
+import { regionMeta } from '@/lib/data/bodyRegions';
+import TierBadge from '@/components/TierBadge';
+import { tierUpGraphStates } from '@/lib/gamification/bodyGraphDisplay';
 import { RegionTierUp } from '@/lib/gamification/sessionRewards';
-import { space, track } from '@/lib/ui/tokens';
+import { space } from '@/lib/ui/tokens';
 import React, { useMemo } from 'react';
 import { StyleSheet, View } from 'react-native';
-import Animated, { FadeIn } from 'react-native-reanimated';
 
 export default function MuscleTierUpRow({ tierUps }: { tierUps: RegionTierUp[] }) {
   const states = useMemo(() => tierUpGraphStates(tierUps), [tierUps]);
@@ -16,25 +17,27 @@ export default function MuscleTierUpRow({ tierUps }: { tierUps: RegionTierUp[] }
   if (tierUps.length === 0) return null;
 
   return (
-    <Animated.View entering={FadeIn.delay(320)} style={styles.row}>
-      <BodyGraph regions={states} highlight={highlight} compact surface="dark" />
-      <View style={styles.text}>
-        <Text variant="meta" weight="bold" style={styles.label}>
-          {tierUps.length === 1 ? 'MUSCLE TIER-UP' : 'MUSCLE TIER-UPS'}
-        </Text>
-        {tierUps.map(t => (
-          <Text key={t.region} variant="body" weight="semiBold" style={{ color: getTierColor(t.to) }}>
-            {formatTierUp(t)}
-          </Text>
-        ))}
+    <Card title={tierUps.length === 1 ? 'Muscle rank up' : 'Muscle rank ups'}>
+      <View style={styles.row}>
+        <BodyGraph regions={states} highlight={highlight} compact />
+        <View style={styles.list}>
+          {tierUps.map(t => (
+            <View key={t.region} style={styles.line}>
+              <Text variant="body" tone="primary" style={styles.name}>
+                {regionMeta(t.region).label}
+              </Text>
+              <TierBadge tier={t.to} variant="text" showTooltip={false} />
+            </View>
+          ))}
+        </View>
       </View>
-    </Animated.View>
+    </Card>
   );
 }
 
-// White-alpha label matches WorkoutCompleteScreen's always-dark palette (named exception).
 const styles = StyleSheet.create({
-  row: { flexDirection: 'row', alignItems: 'center', gap: space.lg, width: '100%', marginBottom: space.section },
-  text: { flex: 1, gap: space.xs },
-  label: { color: 'rgba(255,255,255,0.4)', letterSpacing: track.caps },
+  row: { flexDirection: 'row', alignItems: 'center', gap: space.lg },
+  list: { flex: 1, gap: space.sm },
+  line: { flexDirection: 'row', alignItems: 'center', gap: space.sm },
+  name: { flex: 1 },
 });

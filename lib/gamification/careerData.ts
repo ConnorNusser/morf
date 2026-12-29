@@ -3,10 +3,10 @@ import { getStrengthTier, StrengthTier } from '@/lib/data/strengthStandards';
 import { userService } from '@/lib/services/userService';
 import { storageService } from '@/lib/storage/storage';
 import { calculateOverallPercentile } from '@/lib/utils/utils';
-import { convertWeight, UserProfile, UserProgress, WeightUnit } from '@/types';
+import { convertWeight, LoggedWorkout, UserProfile, UserProgress, WeightUnit } from '@/types';
 import { Achievement, newlyUnlocked, unlockedIds } from './achievements';
 import { CareerStats } from './careerStats';
-import { computeBodyGraph, findLaggingRegion, RegionState } from './bodyGraph';
+import { BodyGraphProfile, computeBodyGraph, findLaggingRegion, RegionState } from './bodyGraph';
 import { LevelProgress } from './levelCurve';
 import { XpLedger } from './xp';
 import { iconUnlockContext, resolveProfileIconId } from './profileIcons';
@@ -30,6 +30,8 @@ export interface CareerData {
   level: LevelProgress;
   xp: XpLedger;
   bodyGraph: RegionState[]; // empty until bodyweight is set
+  bodyProfile: BodyGraphProfile | null; // null until bodyweight is set
+  history: LoggedWorkout[];
   laggingRegion: RegionState | null;
 }
 
@@ -104,6 +106,7 @@ export async function loadCareerData(): Promise<CareerData> {
 
   const bodyGraph =
     bodyWeightLbs > 0 ? computeBodyGraph(history, { bodyWeightLbs, gender: profile.gender, age: profile.age }) : [];
+  const bodyProfile = bodyWeightLbs > 0 ? { bodyWeightLbs, gender: profile.gender, age: profile.age } : null;
 
   const timeline = computeTierTimeline(
     history,
@@ -133,6 +136,8 @@ export async function loadCareerData(): Promise<CareerData> {
     level,
     xp,
     bodyGraph,
+    bodyProfile,
+    history,
     laggingRegion: findLaggingRegion(bodyGraph, overall),
   };
 }

@@ -1,11 +1,13 @@
-import { useTheme } from '@/contexts/ThemeContext';
+import SectionLabel from '@/components/ui/SectionLabel';
+import UnitToggle from '@/components/ui/UnitToggle';
 import { useSound } from '@/hooks/useSound';
 import playHapticFeedback from '@/lib/utils/haptic';
 import { WeightUnit, convertWeight } from '@/lib/storage/userProfile';
+import { space } from '@/lib/ui/tokens';
 import React, { useEffect, useState } from 'react';
-import { StyleSheet, Text, TextInput, TouchableOpacity, View, ViewStyle } from 'react-native';
-import UnitToggle from '@/components/ui/UnitToggle';
+import { StyleSheet, View, ViewStyle } from 'react-native';
 import CustomNumberKeyboard from './CustomNumberKeyboard';
+import ValueField from './ValueField';
 
 interface WeightInputProps {
   value: {
@@ -17,7 +19,6 @@ interface WeightInputProps {
 }
 
 export default function WeightInput({ value, onChange, style }: WeightInputProps) {
-  const { currentTheme } = useTheme();
   const [inputValue, setInputValue] = useState(value.value.toString());
 
   const { play: playNotification } = useSound('notification');
@@ -63,22 +64,11 @@ export default function WeightInput({ value, onChange, style }: WeightInputProps
     setKeyboardVisible(false);
   };
 
-  const placeholder = value.unit === 'lbs' ? '185' : '84';
-
   return (
     <>
       <View style={[styles.container, style]}>
-        <Text style={[
-          styles.label, 
-          { 
-            color: currentTheme.colors.text,
-          }
-        ]}>
-          Weight
-        </Text>
-        
+        <SectionLabel style={styles.label}>Weight</SectionLabel>
         <UnitToggle
-          style={styles.unitToggle}
           value={value.unit}
           onChange={handleUnitChange}
           options={[
@@ -86,41 +76,8 @@ export default function WeightInput({ value, onChange, style }: WeightInputProps
             { label: 'kg', value: 'kg' },
           ]}
         />
-
-        <View style={styles.inputContainer}>
-          <TouchableOpacity
-            style={[
-              styles.input,
-              {
-                backgroundColor: currentTheme.colors.surface,
-                borderColor: currentTheme.colors.border,
-              },
-            ]}
-            onPress={handleInputPress}
-            activeOpacity={0.7}
-          >
-            <TextInput
-              style={[
-                styles.inputText,
-                {
-                  color: currentTheme.colors.text,
-                },
-              ]}
-              value={inputValue}
-              editable={false}
-              pointerEvents="none"
-              placeholder={placeholder}
-              placeholderTextColor={currentTheme.colors.text + '60'}
-            />
-          </TouchableOpacity>
-          <Text style={[
-            styles.inputLabel, 
-            { 
-              color: currentTheme.colors.text,
-            }
-          ]}>
-            {value.unit}
-          </Text>
+        <View style={styles.fields}>
+          <ValueField value={inputValue || '0'} unit={value.unit} onPress={handleInputPress} />
         </View>
       </View>
 
@@ -130,47 +87,14 @@ export default function WeightInput({ value, onChange, style }: WeightInputProps
         onValueChange={setTempValue}
         onDone={handleKeyboardDone}
         onCancel={handleKeyboardCancel}
-        title="Enter Weight"
-        allowDecimal={true}
-        maxLength={6}
+        title="Weight"
       />
     </>
   );
 }
 
 const styles = StyleSheet.create({
-  container: {
-    marginBottom: 20,
-  },
-  label: {
-    fontSize: 16,
-    fontWeight: '600',
-    marginBottom: 12,
-  },
-  unitToggle: {
-    marginBottom: 12,
-  },
-  inputContainer: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    marginBottom: 8,
-  },
-  input: {
-    flex: 1,
-    height: 44,
-    borderWidth: 1,
-    borderRadius: 8,
-    paddingHorizontal: 12,
-    marginRight: 8,
-    justifyContent: 'center',
-  },
-  inputText: {
-    fontSize: 16,
-    minHeight: 20,
-  },
-  inputLabel: {
-    fontSize: 14,
-    fontWeight: '500',
-    minWidth: 30,
-  },
-}); 
+  container: { marginBottom: space.section, gap: space.md },
+  label: { marginBottom: 0 },
+  fields: { flexDirection: 'row' },
+});

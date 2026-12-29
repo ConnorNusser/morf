@@ -1,5 +1,6 @@
-import { useTheme } from '@/contexts/ThemeContext';
+import { useInk } from '@/components/Themed';
 import { Rarity, RARITY_META } from '@/lib/gamification/rarity';
+import { tint } from '@/lib/ui/tokens';
 import { Ionicons } from '@expo/vector-icons';
 import React from 'react';
 import { Image, ImageSourcePropType, StyleSheet, View } from 'react-native';
@@ -22,13 +23,13 @@ export default function AchievementBadge({
   unlocked = true,
   isNew = false,
 }: Props) {
-  const { currentTheme } = useTheme();
+  const ink = useInk();
   const accent = RARITY_META[rarity].accent;
   const glyphSize = Math.round(size * 0.46);
 
-  const backgroundColor = unlocked ? accent + '1A' : 'transparent';
-  const borderColor = unlocked ? accent : currentTheme.colors.border;
-  const glyphColor = unlocked ? accent : currentTheme.colors.text + '40';
+  const backgroundColor = unlocked ? tint(accent) : 'transparent';
+  const borderColor = unlocked ? accent : ink.ghost;
+  const glyphColor = unlocked ? accent : ink.ghost;
 
   return (
     <View

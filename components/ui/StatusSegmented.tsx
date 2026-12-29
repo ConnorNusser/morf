@@ -1,11 +1,8 @@
-// Status-window segmented control: one framed bar, the active segment filled in
-// the accent with Orbitron caps. Generic over the key type like SegmentedTabs.
+// Segmented control: a neutral bar with the active segment raised. Generic over
+// the key type like SegmentedTabs.
 import { Text } from "@/components/Themed";
-import { StatusFontContext } from "@/components/ui/StatusPanel";
-import { useTheme } from "@/contexts/ThemeContext";
-import { readableInkOn } from "@/lib/ui/contrast";
-import { statusAccent, statusFrame, statusRadius } from "@/lib/ui/status";
-import { space } from "@/lib/ui/tokens";
+import { surface } from "@/lib/ui/status";
+import { radius, space } from "@/lib/ui/tokens";
 import playHapticFeedback from "@/lib/utils/haptic";
 import React from "react";
 import { StyleSheet, TouchableOpacity, View } from "react-native";
@@ -17,17 +14,14 @@ interface Props<K extends string> {
 }
 
 export default function StatusSegmented<K extends string>({ tabs, active, onChange }: Props<K>) {
-  const { currentTheme } = useTheme();
-  const c = statusAccent(currentTheme);
   return (
-    <View style={[styles.bar, statusFrame(c, "soft")]}>
-      <StatusFontContext.Provider value={true}>
+    <View style={[styles.bar]}>
         {tabs.map((t) => {
           const on = t.key === active;
           return (
             <TouchableOpacity
               key={t.key}
-              style={[styles.seg, on && { backgroundColor: c }]}
+              style={[styles.seg, on && styles.on]}
               onPress={() => {
                 if (!on) playHapticFeedback("selection", false);
                 onChange(t.key);
@@ -36,19 +30,18 @@ export default function StatusSegmented<K extends string>({ tabs, active, onChan
               accessibilityRole="tab"
               accessibilityState={{ selected: on }}
             >
-              <Text variant="meta" weight="bold" numberOfLines={1} style={[styles.label, { color: on ? readableInkOn(c) : currentTheme.colors.text + "B3" }]}>
-                {t.label.toUpperCase()}
+              <Text variant="meta" weight="semiBold" numberOfLines={1} tone={on ? "primary" : "muted"}>
+                {t.label}
               </Text>
             </TouchableOpacity>
           );
         })}
-      </StatusFontContext.Provider>
     </View>
   );
 }
 
 const styles = StyleSheet.create({
-  bar: { flexDirection: "row", padding: 3, gap: 3 },
-  seg: { flex: 1, alignItems: "center", justifyContent: "center", paddingVertical: space.sm, borderRadius: statusRadius - 2 },
-  label: { letterSpacing: 1 },
+  bar: { flexDirection: "row", padding: 3, gap: 3, backgroundColor: surface.card, borderRadius: radius.control },
+  seg: { flex: 1, alignItems: "center", justifyContent: "center", paddingVertical: space.sm, borderRadius: radius.control - 3 },
+  on: { backgroundColor: surface.raised },
 });

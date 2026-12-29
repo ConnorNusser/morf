@@ -1,11 +1,13 @@
-import { useTheme } from '@/contexts/ThemeContext';
+import SectionLabel from '@/components/ui/SectionLabel';
+import UnitToggle from '@/components/ui/UnitToggle';
 import { useSound } from '@/hooks/useSound';
 import playHapticFeedback from '@/lib/utils/haptic';
-import { HeightUnit, convertHeight, formatHeight } from '@/lib/storage/userProfile';
+import { HeightUnit, convertHeight } from '@/lib/storage/userProfile';
+import { space } from '@/lib/ui/tokens';
 import React, { useState } from 'react';
-import { StyleSheet, Text, TextInput, TouchableOpacity, View, ViewStyle } from 'react-native';
-import UnitToggle from '@/components/ui/UnitToggle';
+import { StyleSheet, View, ViewStyle } from 'react-native';
 import CustomNumberKeyboard from './CustomNumberKeyboard';
+import ValueField from './ValueField';
 
 interface HeightInputProps {
   value: {
@@ -17,7 +19,6 @@ interface HeightInputProps {
 }
 
 export default function HeightInput({ value, onChange, style }: HeightInputProps) {
-  const { currentTheme } = useTheme();
   const [feet, setFeet] = useState(Math.floor(value.value));
   const [inches, setInches] = useState(Math.round((value.value - Math.floor(value.value)) * 12));
   const [cm, setCm] = useState(value.unit === 'cm' ? value.value : convertHeight(value.value, 'feet', 'cm'));
@@ -94,27 +95,13 @@ export default function HeightInput({ value, onChange, style }: HeightInputProps
     setTempValue('');
   };
 
-  const getKeyboardTitle = () => {
-    if (activeInput === 'feet') return 'Enter Feet';
-    if (activeInput === 'inches') return 'Enter Inches';
-    if (activeInput === 'cm') return 'Enter Height (cm)';
-    return 'Enter Height';
-  };
+  const titles = { feet: 'Feet', inches: 'Inches', cm: 'Height in cm' };
 
   return (
     <>
       <View style={[styles.container, style]}>
-        <Text style={[
-          styles.label, 
-          { 
-            color: currentTheme.colors.text,
-          }
-        ]}>
-          Height
-        </Text>
-        
+        <SectionLabel style={styles.label}>Height</SectionLabel>
         <UnitToggle
-          style={styles.unitToggle}
           value={value.unit}
           onChange={handleUnitChange}
           options={[
@@ -122,123 +109,15 @@ export default function HeightInput({ value, onChange, style }: HeightInputProps
             { label: 'cm', value: 'cm' },
           ]}
         />
-
-        {value.unit === 'feet' ? (
-          <View style={styles.feetInputContainer}>
-            <View style={styles.inputGroup}>
-              <TouchableOpacity
-                style={[
-                  styles.input,
-                  {
-                    backgroundColor: currentTheme.colors.surface,
-                    borderColor: currentTheme.colors.border,
-                  },
-                ]}
-                onPress={() => handleInputPress('feet')}
-                activeOpacity={0.7}
-              >
-                <TextInput
-                  style={[
-                    styles.inputText,
-                    {
-                      color: currentTheme.colors.text,
-                    },
-                  ]}
-                  value={feet.toString()}
-                  editable={false}
-                  pointerEvents="none"
-                  placeholder="5"
-                  placeholderTextColor={currentTheme.colors.text + '60'}
-                />
-              </TouchableOpacity>
-              <Text style={[
-                styles.inputLabel, 
-                { 
-                  color: currentTheme.colors.text,
-                }
-              ]}>ft</Text>
-            </View>
-            
-            <View style={styles.inputGroup}>
-              <TouchableOpacity
-                style={[
-                  styles.input,
-                  {
-                    backgroundColor: currentTheme.colors.surface,
-                    borderColor: currentTheme.colors.border,
-                  },
-                ]}
-                onPress={() => handleInputPress('inches')}
-                activeOpacity={0.7}
-              >
-                <TextInput
-                  style={[
-                    styles.inputText,
-                    {
-                      color: currentTheme.colors.text,
-                    },
-                  ]}
-                  value={inches.toString()}
-                  editable={false}
-                  pointerEvents="none"
-                  placeholder="11"
-                  placeholderTextColor={currentTheme.colors.text + '60'}
-                />
-              </TouchableOpacity>
-              <Text style={[
-                styles.inputLabel, 
-                { 
-                  color: currentTheme.colors.text,
-                }
-              ]}>in</Text>
-            </View>
-          </View>
-        ) : (
-          <View style={styles.cmInputContainer}>
-            <TouchableOpacity
-              style={[
-                styles.input,
-                styles.cmInput,
-                {
-                  backgroundColor: currentTheme.colors.surface,
-                  borderColor: currentTheme.colors.border,
-                },
-              ]}
-              onPress={() => handleInputPress('cm')}
-              activeOpacity={0.7}
-            >
-              <TextInput
-                style={[
-                  styles.inputText,
-                  {
-                    color: currentTheme.colors.text,
-                  },
-                ]}
-                value={cm.toString()}
-                editable={false}
-                pointerEvents="none"
-                placeholder="180"
-                placeholderTextColor={currentTheme.colors.text + '60'}
-              />
-            </TouchableOpacity>
-            <Text style={[
-              styles.inputLabel, 
-              { 
-                color: currentTheme.colors.text,
-              }
-            ]}>cm</Text>
-          </View>
-        )}
-
-        <View style={styles.heightDisplay}>
-          <Text style={[
-            styles.heightText, 
-            { 
-              color: currentTheme.colors.text + '80',
-            }
-          ]}>
-            {formatHeight(value)}
-          </Text>
+        <View style={styles.fields}>
+          {value.unit === 'feet' ? (
+            <>
+              <ValueField value={feet.toString()} unit="ft" onPress={() => handleInputPress('feet')} />
+              <ValueField value={inches.toString()} unit="in" onPress={() => handleInputPress('inches')} />
+            </>
+          ) : (
+            <ValueField value={cm.toString()} unit="cm" onPress={() => handleInputPress('cm')} />
+          )}
         </View>
       </View>
 
@@ -248,7 +127,7 @@ export default function HeightInput({ value, onChange, style }: HeightInputProps
         onValueChange={setTempValue}
         onDone={handleKeyboardDone}
         onCancel={handleKeyboardCancel}
-        title={getKeyboardTitle()}
+        title={activeInput ? titles[activeInput] : 'Height'}
         allowDecimal={false}
         maxLength={3}
       />
@@ -257,58 +136,7 @@ export default function HeightInput({ value, onChange, style }: HeightInputProps
 }
 
 const styles = StyleSheet.create({
-  container: {
-    marginBottom: 20,
-  },
-  label: {
-    fontSize: 16,
-    fontWeight: '600',
-    marginBottom: 12,
-  },
-  unitToggle: {
-    marginBottom: 12,
-  },
-  feetInputContainer: {
-    flexDirection: 'row',
-    gap: 12,
-    marginBottom: 8,
-  },
-  cmInputContainer: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    marginBottom: 8,
-  },
-  inputGroup: {
-    flex: 1,
-    flexDirection: 'row',
-    alignItems: 'center',
-  },
-  input: {
-    flex: 1,
-    height: 44,
-    borderWidth: 1,
-    borderRadius: 8,
-    paddingHorizontal: 12,
-    marginRight: 8,
-    justifyContent: 'center',
-  },
-  inputText: {
-    fontSize: 16,
-    minHeight: 20,
-  },
-  cmInput: {
-    flex: 1,
-  },
-  inputLabel: {
-    fontSize: 14,
-    fontWeight: '500',
-    minWidth: 24,
-  },
-  heightDisplay: {
-    alignItems: 'center',
-    marginTop: 8,
-  },
-  heightText: {
-    fontSize: 14,
-  },
-}); 
+  container: { marginBottom: space.section, gap: space.md },
+  label: { marginBottom: 0 },
+  fields: { flexDirection: 'row', gap: space.md },
+});

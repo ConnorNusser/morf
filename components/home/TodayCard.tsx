@@ -1,15 +1,15 @@
 import Card from "@/components/Card";
-import StatusButton from "@/components/ui/StatusButton";
+import Button from "@/components/Button";
 import StartButton from "@/components/home/StartButton";
 import TodayOverviewModal from "@/components/home/TodayOverviewModal";
 import IconButton from "@/components/IconButton";
 import { Text, useInk } from "@/components/Themed";
-import SectionLabel from "@/components/ui/SectionLabel";
 import RecentWorkoutRow from "@/components/workout/RecentWorkoutRow";
 import { useTheme } from "@/contexts/ThemeContext";
 import { useUser } from "@/contexts/UserContext";
 import { useWorkoutLaunch } from "@/contexts/WorkoutLaunchContext";
 import { storageService } from "@/lib/storage/storage";
+import { plural } from "@/lib/ui/plural";
 import { radius, space } from "@/lib/ui/tokens";
 import {
   getUpNextCandidates,
@@ -34,14 +34,13 @@ import {
   TouchableOpacity,
   View,
 } from "react-native";
-import Spacer from "../Spacer";
 
 const ROUTINE_ADVICE_COOLDOWN_MS = 5 * 24 * 60 * 60 * 1000;
 
 const CARD_MIN_HEIGHT = 200;
 
-const EXERCISE_ROW_HEIGHT = 16;
-const EXERCISE_ROW_GAP = space.md;
+// Longer routines collapse to these plus "+N more", so Start stays on screen.
+const MAX_EXERCISES = 4;
 
 function splitLabel(splitType?: string): string | null {
   if (!splitType || splitType === "custom") return null;
@@ -146,7 +145,7 @@ export default function TodayCard() {
     const sets = calculated.exercises.reduce((n, ex) => n + ex.sets.length, 0);
     launch({
       routineName: calculated.name,
-      subtitle: `${calculated.exercises.length} exercises · ${sets} sets`,
+      subtitle: `${plural(calculated.exercises.length, "exercise")} · ${plural(sets, "set")}`,
       exercises: calculated.exercises.map((ex) => cleanName(ex.exerciseName)),
       onArrive: () => {
         setPendingRoutine(calculated);
@@ -157,8 +156,8 @@ export default function TodayCard() {
 
   const startFreestyle = useCallback(() => {
     launch({
-      routineName: "Empty Workout",
-      subtitle: "Freestyle — log as you go",
+      routineName: "Empty workout",
+      subtitle: "Log as you go",
       onArrive: () => {
         // Start the session on arrival, not just navigate: the workout tab consumes this on focus and opens the composer.
         setPendingQuickStart();
@@ -170,7 +169,7 @@ export default function TodayCard() {
   const repeatWorkout = useCallback(
     (w: LoggedWorkout) => {
       launch({
-        routineName: w.title || "Repeat Workout",
+        routineName: w.title || "Repeat workout",
         exercises: (w.exercises || []).map((e) =>
           cleanName(getExercise(e.id)?.name || e.id),
         ),
@@ -194,50 +193,30 @@ export default function TodayCard() {
   if (!calculated) {
     return (
       <Card style={styles.card}>
-        <View>
-          <SectionLabel style={styles.eyebrow}>TODAY</SectionLabel>
-          <Text
-            variant="heading"
-            tone="primary"
-            weight="bold"
-            style={styles.emptyTitle}
-          >
-            Ready to train?
-          </Text>
-        </View>
-
-        <View>
-          <StartButton
-            label="Start a workout"
-            onPress={startFreestyle}
-            style={styles.primaryButton}
-          />
-          {!adviceDismissed && (
-            <>
-              <StatusButton
-                title="Build a routine"
-                variant="secondary"
-                size="large"
-                onPress={() => router.push("/routines")}
-                style={styles.secondaryButton}
-              />
-              <TouchableOpacity
-                onPress={dismissAdvice}
-                // Single line of meta text; hitSlop keeps the target ≥44pt.
-                hitSlop={16}
-                activeOpacity={0.6}
-              >
-                <Text variant="meta" tone="muted" style={styles.dismissText}>
-                  Don&apos;t suggest routines
-                </Text>
-              </TouchableOpacity>
-            </>
-          )}
-        </View>
-
+        <Text variant="heading" tone="primary" weight="bold">
+          Ready to train?
+        </Text>
+        <StartButton label="Start workout" onPress={startFreestyle} />
+        {!adviceDismissed && (
+          <>
+            <Button
+              title="Build a routine"
+              variant="secondary"
+              size="large"
+              onPress={() => router.push("/routines")}
+            />
+            <TouchableOpacity onPress={dismissAdvice} hitSlop={16} activeOpacity={0.7}>
+              <Text variant="meta" tone="muted" style={styles.dismissText}>
+                Don&apos;t suggest routines
+              </Text>
+            </TouchableOpacity>
+          </>
+        )}
         {recent.length > 0 && (
-          <View style={styles.recentBlock}>
-            <SectionLabel>Recent</SectionLabel>
+          <View>
+            <Text variant="meta" weight="semiBold" tone="secondary">
+              Recent
+            </Text>
             {recent.map((w, i) => (
               <RecentWorkoutRow
                 key={w.id}
@@ -253,107 +232,74 @@ export default function TodayCard() {
     );
   }
 
-  const label = splitLabel(calculated.splitType);
-  const totalSets = calculated.exercises.reduce(
-    (sum, ex) => sum + ex.sets.length,
-    0,
-  );
-  const exercises = calculated.exercises;
+  const { exercises } = calculated;
+  const totalSets = exercises.reduce((sum, ex) => sum + ex.sets.length, 0);
+  const hidden = exercises.length - MAX_EXERCISES;
 
   return (
     <>
-      <TouchableOpacity
-        activeOpacity={0.9}
-        onPress={() => setShowOverview(true)}
-      >
-        <Card padding={0} style={styles.pagerCard}>
+      <TouchableOpacity activeOpacity={0.9} onPress={() => setShowOverview(true)}>
+        <Card style={styles.card}>
           <View style={styles.headerRow}>
-            <Text
-              numberOfLines={1}
-              variant="heading"
-              tone="primary"
-              weight="bold"
-              style={styles.routineName}
-            >
-              {calculated.name}
-            </Text>
+            <View style={styles.flex}>
+              <Text numberOfLines={1} variant="heading" tone="primary" weight="bold">
+                {calculated.name}
+              </Text>
+              <Text variant="meta" tone="secondary">
+                {plural(exercises.length, "exercise")} · {plural(totalSets, "set")}
+              </Text>
+            </View>
             {days.length > 1 && (
-              <View style={styles.navRow}>
-                {/* Hairline background keeps the pager quieter than the default surface square. */}
-                <IconButton
-                  icon="chevron-back"
-                  onPress={() => flip(-1)}
-                  style={{ backgroundColor: ink.hairline }}
-                />
-                <IconButton
-                  icon="chevron-forward"
-                  onPress={() => flip(1)}
-                  style={{ backgroundColor: ink.hairline }}
-                />
-              </View>
-            )}
-          </View>
-          <View style={styles.subRow}>
-            <Text variant="meta" tone="secondary">
-              {calculated.exercises.length} exercises · {totalSets} sets
-            </Text>
-            {days.length > 1 && (
-              <View style={styles.dots}>
-                {days.map((d) => (
-                  <View
-                    key={d.id}
-                    style={[
-                      styles.dot,
-                      {
-                        backgroundColor:
-                          d.id === calculated.id
-                            ? currentTheme.colors.primary
-                            : ink.ghost,
-                      },
-                    ]}
-                  />
-                ))}
-              </View>
+              <>
+                <IconButton icon="chevron-back" onPress={() => flip(-1)} />
+                <IconButton icon="chevron-forward" onPress={() => flip(1)} />
+              </>
             )}
           </View>
 
-          {/* Natural height — the home screen itself scrolls now, so a fixed
-              7-row inner scroll window would only fight it (and waste space
-              on short routines / trap long ones). */}
-          <View style={[styles.exerciseList, styles.exerciseListContent]}>
-            {exercises.map((ex, i) => {
+          <View style={styles.exerciseList}>
+            {exercises.slice(0, MAX_EXERCISES).map((ex, i) => {
               const workingSets = ex.sets.filter((s) => !s.isWarmup);
               const setCount = workingSets.length || ex.sets.length;
               const reps = (workingSets[0] ?? ex.sets[0])?.reps;
-              const detail =
-                ex.workingWeight > 0
-                  ? `${setCount}×${reps} · ${ex.workingWeight} ${ex.unit}`
-                  : `${setCount}×${reps}`;
               return (
                 <View key={`${ex.exerciseId}-${i}`} style={styles.exerciseRow}>
-                  <Text
-                    variant="body"
-                    tone="primary"
-                    weight="medium"
-                    style={styles.exerciseName}
-                    numberOfLines={1}
-                  >
+                  <Text variant="body" tone="primary" style={styles.flex} numberOfLines={1}>
                     {cleanName(ex.exerciseName)}
                   </Text>
                   <Text variant="meta" tone="secondary">
-                    {detail}
+                    {setCount}×{reps}
+                    {ex.workingWeight > 0 ? ` · ${ex.workingWeight} ${ex.unit}` : ""}
                   </Text>
                 </View>
               );
             })}
+            {hidden > 0 && (
+              <Text variant="meta" tone="muted">
+                +{hidden} more
+              </Text>
+            )}
           </View>
-          <Spacer height={12} />
+
           <StartButton
             label={trainedToday ? "Train again" : "Start workout"}
             variant={trainedToday ? "outlined" : "solid"}
             onPress={handleStart}
-            style={styles.primaryButton}
           />
+
+          {days.length > 1 && (
+            <View style={styles.dots}>
+              {days.map((d) => (
+                <View
+                  key={d.id}
+                  style={[
+                    styles.dot,
+                    { backgroundColor: d.id === calculated.id ? ink.primary : ink.ghost },
+                  ]}
+                />
+              ))}
+            </View>
+          )}
         </Card>
       </TouchableOpacity>
 
@@ -361,7 +307,7 @@ export default function TodayCard() {
         visible={showOverview}
         onClose={() => setShowOverview(false)}
         routine={calculated}
-        splitLabel={label}
+        splitLabel={splitLabel(calculated.splitType)}
         onStart={() => {
           setShowOverview(false);
           handleStart();
@@ -372,81 +318,17 @@ export default function TodayCard() {
 }
 
 const styles = StyleSheet.create({
-  card: {
-    minHeight: CARD_MIN_HEIGHT,
-  },
+  card: { gap: space.lg },
   loadingCard: {
     alignItems: "center",
     justifyContent: "center",
     minHeight: CARD_MIN_HEIGHT,
   },
-  eyebrow: {
-    marginBottom: 0,
-  },
-  routineName: {
-    flex: 1,
-  },
-  // Pager card owns its vertical padding (Card's default is zeroed out).
-  pagerCard: {
-    paddingBottom: space.sm,
-  },
-  headerRow: {
-    flexDirection: "row",
-    alignItems: "center",
-    gap: space.sm,
-    marginBottom: space.md,
-  },
-  navRow: {
-    flexDirection: "row",
-    alignItems: "center",
-    gap: space.lg,
-  },
-  subRow: {
-    flexDirection: "row",
-    alignItems: "center",
-    justifyContent: "space-between",
-    marginTop: space.xs,
-  },
-  dots: {
-    flexDirection: "row",
-    gap: space.sm,
-  },
-  dot: {
-    width: 6,
-    height: 6,
-    borderRadius: 3,
-  },
-  emptyTitle: {
-    marginTop: space.sm,
-    marginBottom: space.xs,
-  },
-  exerciseList: {
-    marginTop: space.lg,
-  },
-  exerciseListContent: {
-    gap: EXERCISE_ROW_GAP,
-  },
-  exerciseRow: {
-    flexDirection: "row",
-    justifyContent: "space-between",
-    alignItems: "center",
-    height: EXERCISE_ROW_HEIGHT,
-  },
-  exerciseName: {
-    flex: 1,
-    marginRight: space.md,
-  },
-  primaryButton: {
-    marginTop: space.lg,
-  },
-  dismissText: {
-    textAlign: "center",
-    marginTop: space.md,
-  },
-  recentBlock: {
-    marginTop: space.section,
-  },
-  secondaryButton: {
-    marginTop: space.md,
-  },
+  flex: { flex: 1 },
+  headerRow: { flexDirection: "row", alignItems: "center", gap: space.sm },
+  exerciseList: { gap: space.sm },
+  exerciseRow: { flexDirection: "row", alignItems: "center", gap: space.md },
+  dots: { flexDirection: "row", justifyContent: "center", gap: space.sm },
+  dot: { width: 6, height: 6, borderRadius: radius.pill },
+  dismissText: { textAlign: "center" },
 });

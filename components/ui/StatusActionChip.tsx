@@ -1,9 +1,7 @@
-// Status-window action chip: a small framed icon + Orbitron count (comments,
-// shares, …). StatusLikeButton builds on it with the "+1" burst animation.
-import { Text } from "@/components/Themed";
-import { StatusFontContext } from "@/components/ui/StatusPanel";
+// Quiet icon + count action (comments, likes). No fill until it's active.
+import { Text, useInk } from "@/components/Themed";
 import { useTheme } from "@/contexts/ThemeContext";
-import { statusAccent, statusFrame } from "@/lib/ui/status";
+import { statusAccent } from "@/lib/ui/status";
 import { space } from "@/lib/ui/tokens";
 import { Ionicons } from "@expo/vector-icons";
 import React from "react";
@@ -12,19 +10,19 @@ import { StyleProp, StyleSheet, TouchableOpacity, ViewStyle } from "react-native
 export interface StatusActionChipProps {
   icon: keyof typeof Ionicons.glyphMap;
   count?: number;
-  /** Lit = full accent frame + glow (e.g. you've liked it). */
+  /** Lit = accent color (e.g. you've liked it). */
   active?: boolean;
   onPress?: () => void;
   accessibilityLabel?: string;
-  /** Rendered inside the chip (animated icon/overlays). Replaces the plain icon. */
+  /** Replaces the plain icon (e.g. an animated heart). */
   iconSlot?: React.ReactNode;
   style?: StyleProp<ViewStyle>;
 }
 
 function StatusActionChip({ icon, count, active, onPress, accessibilityLabel, iconSlot, style }: StatusActionChipProps) {
   const { currentTheme } = useTheme();
-  const c = statusAccent(currentTheme);
-  const fg = active ? c : currentTheme.colors.text + "B3";
+  const ink = useInk();
+  const color = active ? statusAccent(currentTheme) : ink.muted;
   return (
     <TouchableOpacity
       onPress={onPress}
@@ -32,15 +30,14 @@ function StatusActionChip({ icon, count, active, onPress, accessibilityLabel, ic
       hitSlop={6}
       accessibilityRole="button"
       accessibilityLabel={accessibilityLabel}
-      style={[styles.chip, statusFrame(c, active ? "full" : "soft"), !active && styles.quiet, style]}
+      accessibilityState={{ selected: !!active }}
+      style={[styles.chip, style]}
     >
-      {iconSlot ?? <Ionicons name={icon} size={18} color={fg} />}
-      {count != null && count > 0 ? (
-        <StatusFontContext.Provider value={true}>
-          <Text variant="meta" weight="bold" style={[styles.count, { color: fg }]}>
-            {count}
-          </Text>
-        </StatusFontContext.Provider>
+      {iconSlot ?? <Ionicons name={icon} size={20} color={color} />}
+      {count ? (
+        <Text variant="meta" weight="medium" style={[styles.count, { color }]}>
+          {count}
+        </Text>
       ) : null}
     </TouchableOpacity>
   );
@@ -49,14 +46,6 @@ function StatusActionChip({ icon, count, active, onPress, accessibilityLabel, ic
 export default React.memo(StatusActionChip);
 
 const styles = StyleSheet.create({
-  chip: {
-    flexDirection: "row",
-    alignItems: "center",
-    gap: space.xs + 2,
-    paddingHorizontal: space.md,
-    paddingVertical: space.xs + 2,
-    minHeight: 34,
-  },
-  quiet: { shadowOpacity: 0 },
+  chip: { flexDirection: "row", alignItems: "center", gap: space.sm, minHeight: 36, minWidth: 36 },
   count: { fontVariant: ["tabular-nums"] },
 });

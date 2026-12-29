@@ -1,5 +1,4 @@
-// The one "big" progress bar, status-window style: squared, faint accent
-// track, glowing solid or gradient fill. Use for goal/rank/band progress in heroes and blocks.
+// The one "big" progress bar: rounded, neutral track, solid or gradient fill.
 // Inline/secondary progress uses ProgressHairline (2px). Nothing else.
 import { useInk } from "@/components/Themed";
 import { LinearGradient } from "expo-linear-gradient";
@@ -23,18 +22,17 @@ function SoftBar({ progress, color, ghost = 0, height = 6, style }: Props) {
   const g = Math.max(0, Math.min(1 - p, ghost));
   const fillW = `${p > 0 ? Math.max(3, p * 100) : 0}%` as const;
   const solid = typeof color === "string" ? color : color[1];
-  const r = 1;
-  const glow = { shadowColor: solid, shadowOpacity: 0.4, shadowRadius: 5, shadowOffset: { width: 0, height: 0 } };
+  const r = height / 2;
   return (
-    <View style={[styles.track, { height, borderRadius: r, backgroundColor: solid.slice(0, 7) + "26" }, style]}>
+    <View style={[styles.track, { height, borderRadius: r, backgroundColor: ink.ghost }, style]}>
       {typeof color === "string" ? (
-        <View style={[styles.fill, { width: fillW, borderRadius: r, backgroundColor: color }, glow]} />
+        <View style={[styles.fill, { width: fillW, borderRadius: r, backgroundColor: color }]} />
       ) : (
         <LinearGradient
           colors={color}
           start={{ x: 0, y: 0.5 }}
           end={{ x: 1, y: 0.5 }}
-          style={[styles.fill, { width: fillW, borderRadius: r }, glow]}
+          style={[styles.fill, { width: fillW, borderRadius: r }]}
         />
       )}
       {g > 0 ? (

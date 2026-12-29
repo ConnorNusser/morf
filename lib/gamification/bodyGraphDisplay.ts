@@ -1,16 +1,19 @@
-// Presentation helpers for the body graph UI (BodyGraph, MuscleDetailSheet,
-// LaggingMuscleCard, MuscleTierUpRow). Pure, so the copy and fill rules are
+// Presentation helpers for the body graph UI (BodyGraph, MuscleMap,
+// MuscleTierUpRow). Pure, so the copy and fill rules are
 // unit-tested without rendering.
 import { BodyRegion, regionMeta } from '@/lib/data/bodyRegions';
 import { StrengthTier } from '@/lib/data/strengthStandards';
+import { prettyTier } from './strengthDisplay';
+import { RankMetric } from '@/lib/history/liftRank';
 import { convertWeight, WeightUnit } from '@/types';
-import { NextTierTarget, RegionState, TrainingLevel } from './bodyGraph';
+import { getExercise } from '@/lib/workout/exerciseCatalog';
+import { MuscleRank, NextTierTarget, RegionState, TrainingLevel } from './bodyGraph';
 
 // ---- Fill state ----
 
 export type RegionFill =
   | { kind: 'tier'; tier: StrengthTier }
-  | { kind: 'volume'; intensity: number } // 0..1 stripe strength
+  | { kind: 'volume'; intensity: number } // 0..1
   | { kind: 'untrained' };
 
 const VOLUME_INTENSITY: Record<Exclude<TrainingLevel, 'none'>, number> = {
@@ -19,7 +22,7 @@ const VOLUME_INTENSITY: Record<Exclude<TrainingLevel, 'none'>, number> = {
   high: 1,
 };
 
-// Ranked → tier color; unranked with recent volume → hatch scaled by volume;
+// Ranked → tier color; unranked with recent volume → neutral wash scaled by volume;
 // otherwise dim neutral.
 export function regionFill(state: Pick<RegionState, 'tier' | 'training'> | undefined): RegionFill {
   if (!state) return { kind: 'untrained' };
@@ -29,6 +32,23 @@ export function regionFill(state: Pick<RegionState, 'tier' | 'training'> | undef
 }
 
 // ---- Next tier ----
+
+// A gain bigger than this share of the current best isn't useful advice.
+const REALISTIC_GAIN = 0.25;
+export const isRealistic = (next: NextTierTarget): boolean =>
+  next.delta <= Math.max(1, (next.target - next.delta) * REALISTIC_GAIN);
+
+/** "5 lb more on Bench Press 1RM for B+", or the weak spot when no one lift gets there soon. */
+export function muscleHint(muscle: MuscleRank, unit: WeightUnit): string | null {
+  const { next, regions } = muscle;
+  if (next && isRealistic(next)) {
+    const lift = (getExercise(next.exerciseId)?.name ?? next.exerciseId).replace(/\s*\([^)]*\)$/, '');
+    const suffix = next.metric === 'reps' ? '' : ' 1RM';
+    return `${formatGain(next.metric, next.delta, unit)} more on ${lift}${suffix} for ${prettyTier(next.tier)}`;
+  }
+  const ranked = regions.filter(r => r.percentile !== null).sort((a, b) => a.percentile! - b.percentile!);
+  return ranked.length > 1 ? `Weakest spot: ${regionMeta(ranked[0].region).label.toLowerCase()}` : null;
+}
 
 // Weight to add, in the user's unit, rounded up so the number is enough:
 // whole lb, or 0.5 kg.
@@ -41,35 +61,21 @@ export function unitLabel(unit: WeightUnit): string {
   return unit === 'kg' ? 'kg' : 'lb';
 }
 
-// "+12 lb on Bench Press (Barbell) → A-"
-export function formatNextTierLine(next: NextTierTarget, exerciseName: string, unit: WeightUnit): string {
-  return `+${roundDelta(next.deltaLbs, unit)} ${unitLabel(unit)} on ${exerciseName} → ${next.tier}`;
+const countReps = (n: number): string => `${n} ${n === 1 ? 'rep' : 'reps'}`;
+
+/** "12 lb" / "5.5 kg" / "2 reps": how much more a lift needs. */
+export function formatGain(metric: RankMetric, delta: number, unit: WeightUnit): string {
+  return metric === 'reps' ? countReps(Math.max(1, Math.ceil(delta))) : `${roundDelta(delta, unit)} ${unitLabel(unit)}`;
 }
 
-// ---- Weekly sets vs. the 10–20 hypertrophy band ----
+/** "225 lb 1RM" / "14 reps" / "245 lb with bodyweight". */
+export function formatBest(metric: RankMetric, best: number, unit: WeightUnit): string {
+  if (metric === 'reps') return countReps(best);
+  return `${formatE1rm(best, unit)} ${metric === 'total' ? '1RM with bodyweight' : '1RM'}`;
+}
 
+// Weekly sets per muscle that build it best.
 export const SETS_TARGET = { min: 10, max: 20 } as const;
-const SETS_SCALE_MIN = 25;
-
-export interface SetsBar {
-  scale: number; // bar's full-width value
-  fill: number; // 0..1
-  bandStart: number; // 0..1
-  bandEnd: number; // 0..1
-  status: 'below' | 'in' | 'above';
-}
-
-export function setsBar(setsPerWeek: number): SetsBar {
-  const scale = Math.max(SETS_SCALE_MIN, Math.ceil(setsPerWeek));
-  const sets = Math.max(0, setsPerWeek);
-  return {
-    scale,
-    fill: Math.min(1, sets / scale),
-    bandStart: SETS_TARGET.min / scale,
-    bandEnd: SETS_TARGET.max / scale,
-    status: sets < SETS_TARGET.min ? 'below' : sets > SETS_TARGET.max ? 'above' : 'in',
-  };
-}
 
 // 4.5 stays 4.5; 12.3 → 12; whole numbers drop the decimal.
 export function formatSetsPerWeek(sets: number): string {
@@ -95,14 +101,6 @@ export function laggingLine(state: Pick<RegionState, 'region' | 'tier' | 'setsPe
 export function formatTierUp(up: { region: BodyRegion; from: StrengthTier | null; to: StrengthTier }): string {
   const label = regionMeta(up.region).label;
   return up.from === null ? `${label} ranked: ${up.to}` : `${label} ${up.from} → ${up.to}`;
-}
-
-// Free-text request for the AI generator (the PlanBuilder's customRequest):
-// the parent MuscleGroup drives exercise selection, the region sets the emphasis.
-export function trainRegionRequest(region: BodyRegion): string {
-  const meta = regionMeta(region);
-  const group = meta.group === 'full-body' ? 'full-body' : meta.group;
-  return `A ${group} workout that prioritizes my ${meta.label.toLowerCase()}`;
 }
 
 // 1 → "1st", 12 → "12th", 62 → "62nd".

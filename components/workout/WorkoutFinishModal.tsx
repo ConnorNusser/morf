@@ -1,48 +1,35 @@
+// Finishing a workout: review what was logged, save it, then hand over to the
+// reward screen (WorkoutCompleteScreen).
 import Button from '@/components/Button';
-import { FEATURE_FLAGS } from '@/lib/config/featureFlags';
-import { BonusKind, nextGoalLine, rankSessionWins, Win } from '@/lib/gamification/sessionWins';
-import { getExercise , getCatalogExercise } from '@/lib/workout/exerciseCatalog';
-import { getWeekProgress } from '@/lib/workout/weeklyGoal';
+import Card from '@/components/Card';
 import IconButton from '@/components/IconButton';
-import { Text, View } from '@/components/Themed';
-import TierBadge from '@/components/TierBadge';
-import ExerciseBadge, { getExerciseBadgeInfo } from '@/components/workout/ExerciseBadge';
+import { Text } from '@/components/Themed';
+import Stat from '@/components/ui/Stat';
+import ExerciseBadge from '@/components/workout/ExerciseBadge';
 import WorkoutCompleteScreen, { PercentileMove } from '@/components/workout/WorkoutCompleteScreen';
 import { useTheme } from '@/contexts/ThemeContext';
 import { useSound } from '@/hooks/useSound';
+import { FEATURE_FLAGS } from '@/lib/config/featureFlags';
+import { e1rmLbs } from '@/lib/data/strengthStandards';
 import { unlockedIds } from '@/lib/gamification/achievements';
-import { maybeAskForReview } from '@/lib/services/appReview';
 import {
   buildRewardSnapshot,
   computeSessionRewards,
   SessionRewards,
 } from '@/lib/gamification/sessionRewards';
-import { e1rmLbs, getStrengthTier, getTierColor } from '@/lib/data/strengthStandards';
+import { BonusKind, rankSessionWins, Win } from '@/lib/gamification/sessionWins';
+import { maybeAskForReview } from '@/lib/services/appReview';
 import { userService } from '@/lib/services/userService';
 import { storageService } from '@/lib/storage/storage';
-import { radius, screenGutter, space, track, trend } from '@/lib/ui/tokens';
+import { screenGutter, space, trend } from '@/lib/ui/tokens';
 import playHapticFeedback from '@/lib/utils/haptic';
-import { calculateOverallPercentile, calculateWorkoutStats, convertWeightToLbs, formatDistance, formatDuration, formatSet, WorkoutStats } from '@/lib/utils/utils';
-import { ParsedWorkout } from '@/lib/workout/workoutTextParser';
+import { calculateOverallPercentile, calculateWorkoutStats, convertWeightToLbs, formatDistance, formatDuration, formatSet } from '@/lib/utils/utils';
+import { getCatalogExercise, getExercise } from '@/lib/workout/exerciseCatalog';
+import { getWeekProgress } from '@/lib/workout/weeklyGoal';
+import { ParsedExercise, ParsedWorkout } from '@/lib/workout/workoutTextParser';
 import { convertWeight, UserProfile, UserProgress, WeightUnit } from '@/types';
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
-import {
-  Image,
-  Modal,
-  ScrollView,
-  StyleSheet,
-  useWindowDimensions,
-} from 'react-native';
-import Animated, {
-  Easing,
-  FadeIn,
-  useAnimatedStyle,
-  useSharedValue,
-  withDelay,
-  withRepeat,
-  withSequence,
-  withTiming,
-} from 'react-native-reanimated';
+import { ActivityIndicator, Modal, ScrollView, StyleSheet, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 type ModalState = 'parsing' | 'confirmation' | 'celebration';
@@ -60,29 +47,12 @@ interface WorkoutFinishModalProps {
   onComplete?: (strengthWin: boolean) => void;
 }
 
-// Arcane hourglass that flips over while the parse runs — the in-theme spinner.
-const PixelHourglass = () => {
-  const rotate = useSharedValue(0);
-  useEffect(() => {
-    rotate.value = withRepeat(
-      withSequence(
-        withDelay(700, withTiming(180, { duration: 550, easing: Easing.inOut(Easing.cubic) })),
-        withDelay(700, withTiming(360, { duration: 550, easing: Easing.inOut(Easing.cubic) })),
-      ),
-      -1,
-      false,
-    );
-  // eslint-disable-next-line react-hooks/exhaustive-deps -- runs for the screen's lifetime
-  }, []);
-  const style = useAnimatedStyle(() => ({ transform: [{ rotate: `${rotate.value}deg` }] }));
-  return (
-    <Animated.Image
-      source={require('@/assets/achievements/hourglass.png')}
-      style={[styles.hourglass, style]}
-      resizeMode="contain"
-    />
-  );
-};
+// The strength card carries the percentile goal, so this line is only the week.
+function weeklyGoalLine(daysTrained: number, weeklyGoal: number): string | null {
+  const left = weeklyGoal - daysTrained;
+  if (left <= 0) return null;
+  return `${left} more ${left === 1 ? 'session' : 'sessions'} to hit your weekly goal`;
+}
 
 const WorkoutFinishModal: React.FC<WorkoutFinishModalProps> = ({
   visible,
@@ -96,8 +66,6 @@ const WorkoutFinishModal: React.FC<WorkoutFinishModalProps> = ({
 }) => {
   const { currentTheme } = useTheme();
   const insets = useSafeAreaInsets();
-  const { width: screenWidth } = useWindowDimensions();
-  const isSmallScreen = screenWidth < 380; // iPhone SE, iPhone 12/13 mini
 
   const { play: playTap } = useSound('tapVariant1');
   const { play: playUnlock } = useSound('unlock');
@@ -124,6 +92,9 @@ const WorkoutFinishModal: React.FC<WorkoutFinishModalProps> = ({
       setSessionRewards(null);
       setStrengthWin(false);
       setPercentileMove(null);
+      setSessionWins(null);
+      setSessionBonus(null);
+      setNextGoal(null);
       setSavedTitle(null);
 
       const parseWorkout = async () => {
@@ -139,7 +110,7 @@ const WorkoutFinishModal: React.FC<WorkoutFinishModalProps> = ({
           setModalState('confirmation');
         } catch (err) {
           console.error('Error parsing workout:', err);
-          setError('Failed to parse workout. Please try again.');
+          setError('Your workout could not be loaded. Go back and try again.');
         }
       };
 
@@ -151,6 +122,7 @@ const WorkoutFinishModal: React.FC<WorkoutFinishModalProps> = ({
     if (!parsedWorkout || !onSave) return;
 
     playHapticFeedback('light', false);
+    setError(null);
     setIsSaving(true);
     try {
       // Snapshot the career before saving so we can diff what this session earned.
@@ -197,13 +169,7 @@ const WorkoutFinishModal: React.FC<WorkoutFinishModalProps> = ({
             }),
           );
           setSessionBonus(rewards.sessionXp?.bonusKind ?? null);
-          setNextGoal(
-            nextGoalLine({
-              percentile: overallAfter,
-              daysThisWeek: getWeekProgress(afterHistory, weeklyGoal).daysTrained,
-              weeklyGoal,
-            }),
-          );
+          setNextGoal(weeklyGoalLine(getWeekProgress(afterHistory, weeklyGoal).daysTrained, weeklyGoal));
         }
         // The completion screen shows this level, so Home's one-time intro won't re-announce it.
         storageService.setLastSeenLevel(after.level.level);
@@ -233,7 +199,7 @@ const WorkoutFinishModal: React.FC<WorkoutFinishModalProps> = ({
       }
     } catch (err) {
       console.error('Error saving workout:', err);
-      setError('Failed to save workout. Please try again.');
+      setError('Your workout was not saved. Please try again.');
       playHapticFeedback('error', false);
     } finally {
       setIsSaving(false);
@@ -252,48 +218,12 @@ const WorkoutFinishModal: React.FC<WorkoutFinishModalProps> = ({
     onComplete?.(strengthWin);
   }, [onComplete, playTap, strengthWin]);
 
-  const displayExercises = useMemo(() => {
-    return parsedWorkout?.exercises || [];
-  }, [parsedWorkout]);
-
-  // Uses the same per-session percentile as the exercise badges (this workout's 1RM),
-  // not the all-time career ranking, so the headline tier stays consistent with the badges.
-  const overallTierInfo = useMemo(() => {
-    if (displayExercises.length === 0) return null;
-
-    const bodyWeightLbs = userProfile
-      ? convertWeightToLbs(userProfile.weight.value, userProfile.weight.unit)
-      : undefined;
-
-    const sessionPercentiles: number[] = [];
-    for (const exercise of displayExercises) {
-      const badgeInfo = getExerciseBadgeInfo(
-        exercise.matchedExerciseId,
-        exercise.isCustom,
-        exercise.sets || [],
-        userLifts,
-        bodyWeightLbs,
-        userProfile?.gender,
-        userProfile?.age
-      );
-      if (badgeInfo?.type === 'tier') {
-        sessionPercentiles.push(badgeInfo.percentile);
-      }
-    }
-
-    if (sessionPercentiles.length === 0) return null;
-
-    const avgPercentile = Math.round(
-      sessionPercentiles.reduce((sum, p) => sum + p, 0) / sessionPercentiles.length
-    );
-    const tier = getStrengthTier(avgPercentile);
-    const tierColor = getTierColor(tier);
-    return { tier, tierColor, percentile: avgPercentile };
-  }, [displayExercises, userLifts, userProfile]);
+  const displayExercises = useMemo(() => parsedWorkout?.exercises ?? [], [parsedWorkout]);
+  const bodyWeightLbs = userProfile
+    ? convertWeightToLbs(userProfile.weight.value, userProfile.weight.unit)
+    : undefined;
 
   const stats = useMemo(() => {
-    const exerciseCount = displayExercises.length;
-
     const exercisesForStats = displayExercises.map(ex => ({
       id: ex.matchedExerciseId || ex.name,
       trackingType: ex.trackingType,
@@ -309,396 +239,167 @@ const WorkoutFinishModal: React.FC<WorkoutFinishModalProps> = ({
       })),
     }));
 
-    const workoutStats: WorkoutStats = calculateWorkoutStats(exercisesForStats);
+    const workoutStats = calculateWorkoutStats(exercisesForStats);
 
     const hrs = Math.floor(duration / 3600);
     const mins = Math.floor((duration % 3600) / 60);
     const durationStr = hrs > 0 ? `${hrs}h ${mins}m` : `${mins}m`;
 
     return {
-      exercises: exerciseCount,
+      exercises: displayExercises.length,
       sets: workoutStats.totalSets,
       volume: workoutStats.totalVolumeLbs,
       durationStr,
-      hasCardio: workoutStats.hasCardioExercises,
       totalDistanceMeters: workoutStats.totalDistanceMeters,
       totalCardioDurationSeconds: workoutStats.totalCardioDurationSeconds,
     };
   }, [displayExercises, duration]);
 
-  const renderParsing = () => (
-    <View style={styles.centerContainer}>
-      <PixelHourglass />
-      <Text variant="title" weight="semiBold" style={styles.parsingText}>
-        Analyzing your workout…
-      </Text>
-      {error && (
-        <Animated.View entering={FadeIn} style={styles.errorContainer}>
-          <Text variant="meta" weight="medium" style={styles.errorText}>
-            {error}
-          </Text>
-          <Button title="Go Back" onPress={() => onCancel?.()} variant="primary" />
-        </Animated.View>
-      )}
-    </View>
-  );
+  const formStats = [
+    { label: 'Time', value: stats.durationStr },
+    { label: stats.exercises === 1 ? 'Exercise' : 'Exercises', value: String(stats.exercises) },
+    { label: stats.sets === 1 ? 'Set' : 'Sets', value: String(stats.sets) },
+  ];
+  if (stats.totalDistanceMeters > 0) formStats.push({ label: 'Distance', value: formatDistance(stats.totalDistanceMeters) });
+  if (stats.totalCardioDurationSeconds > 0) formStats.push({ label: 'Cardio', value: formatDuration(stats.totalCardioDurationSeconds) });
 
-  const renderConfirmation = () => {
+  const errorText = error ? (
+    <Text variant="meta" weight="medium" style={styles.error} accessibilityRole="alert">
+      {error}
+    </Text>
+  ) : null;
+
+  const renderExercise = (exercise: ParsedExercise, index: number) => {
+    const info = exercise.matchedExerciseId ? getCatalogExercise(exercise.matchedExerciseId) : null;
+    const sets = exercise.sets ?? [];
+    const bestLbs = Math.max(0, ...sets.map(s => (s.weight > 0 && s.reps > 0 ? e1rmLbs(s.weight, s.reps, s.unit) : 0)));
+
     return (
-      <View style={[styles.confirmationContainer, { backgroundColor: currentTheme.colors.background }]}>
-        <View style={[styles.header,{ borderBottomColor: currentTheme.colors.border, paddingTop: Math.max(space.lg, insets.top) }]}>
-          <View style={styles.headerLeft}>
-            <Image
-              source={require('@/assets/images/icon-original.png')}
-              style={styles.headerLogo}
-              resizeMode="contain"
-            />
-            <Text variant="meta" weight="semiBold" tone="primary">
-              morf
+      <Card key={index} style={styles.exercise}>
+        <View style={styles.exerciseHeader}>
+          <View style={styles.flex}>
+            <Text variant="body" weight="semiBold" tone="primary">
+              {info?.name || exercise.name}
+            </Text>
+            {bestLbs > 0 && (
+              <Text variant="meta" tone="muted">
+                Estimated max {Math.round(convertWeight(bestLbs, 'lbs', weightUnit))} {weightUnit}
+              </Text>
+            )}
+          </View>
+          <ExerciseBadge
+            matchedExerciseId={exercise.matchedExerciseId}
+            isCustom={exercise.isCustom}
+            sets={sets}
+            userLifts={userLifts}
+            weightUnit={weightUnit}
+            bodyWeightLbs={bodyWeightLbs}
+            gender={userProfile?.gender}
+          />
+        </View>
+        {sets.map((set, i) => (
+          <View key={i} style={styles.setRow}>
+            <Text variant="meta" tone="muted" style={styles.setNumber}>
+              Set {i + 1}
+            </Text>
+            <Text variant="meta" tone="primary" style={styles.setValue}>
+              {formatSet(set, { trackingType: exercise.trackingType, showUnit: true })}
             </Text>
           </View>
-          <Text variant="emphasis" weight="semiBold" tone="primary" style={styles.headerTitle}>
-            {''}
+        ))}
+      </Card>
+    );
+  };
+
+  const renderContent = () => {
+    if (modalState === 'celebration') {
+      return (
+        <WorkoutCompleteScreen
+          stats={stats}
+          exercises={displayExercises}
+          userLifts={userLifts}
+          weightUnit={weightUnit}
+          onDone={handleDone}
+          rewards={sessionRewards}
+          title={savedTitle}
+          percentileMove={percentileMove}
+          wins={sessionWins}
+          bonus={sessionBonus}
+          nextGoal={nextGoal}
+        />
+      );
+    }
+
+    if (modalState === 'parsing') {
+      return (
+        <View style={styles.loading}>
+          {error ? (
+            <>
+              {errorText}
+              <Button title="Go back" onPress={() => onCancel?.()} />
+            </>
+          ) : (
+            <ActivityIndicator color={currentTheme.colors.primary} accessibilityLabel="Loading your workout" />
+          )}
+        </View>
+      );
+    }
+
+    return (
+      <>
+        <View style={[styles.header, { paddingTop: Math.max(space.lg, insets.top) }]}>
+          <Text variant="screenTitle" weight="bold" tone="primary">
+            Review workout
           </Text>
           <IconButton icon="close" onPress={handleCancel} />
         </View>
 
-        <>
-            <View style={[styles.statsContainer]}>
-              <View style={styles.statsRow}>
-                <View style={styles.statItem}>
-                  <Text variant="statHero" weight="bold" tone="primary" style={styles.statValue}>
-                    {stats.durationStr || '--'}
-                  </Text>
-                  <Text variant="meta" tone="secondary" style={styles.statLabel}>
-                    Duration
-                  </Text>
-                </View>
-                <View style={[styles.statDivider, { backgroundColor: currentTheme.colors.border }]} />
-                <View style={styles.statItem}>
-                  <Text variant="statHero" weight="bold" tone="primary" style={styles.statValue}>
-                    {stats.exercises}
-                  </Text>
-                  <Text variant="meta" tone="secondary" style={styles.statLabel}>
-                    Exercises
-                  </Text>
-                </View>
-              </View>
-              <View style={[styles.statsRowDivider, { backgroundColor: currentTheme.colors.border }]} />
-              <View style={styles.statsRow}>
-                <View style={styles.statItem}>
-                  <Text variant="statHero" weight="bold" tone="primary" style={styles.statValue}>
-                    {stats.sets}
-                  </Text>
-                  <Text variant="meta" tone="secondary" style={styles.statLabel}>
-                    Sets
-                  </Text>
-                </View>
-                <View style={[styles.statDivider, { backgroundColor: currentTheme.colors.border }]} />
-                <View style={styles.statItem}>
-                  {overallTierInfo ? (
-                    <TierBadge tier={overallTierInfo.tier} size="medium" variant="text" />
-                  ) : (
-                    <Text variant="statHero" weight="bold" tone="primary" style={styles.statValue}>
-                      --
-                    </Text>
-                  )}
-                  <Text variant="meta" tone="secondary" style={styles.statLabel}>
-                    Overall Tier
-                  </Text>
-                </View>
-              </View>
+        <ScrollView style={styles.flex} contentContainerStyle={styles.content} showsVerticalScrollIndicator={false}>
+          <View style={styles.stats}>
+            {formStats.map(s => (
+              <Stat key={s.label} value={s.value} label={s.label} style={styles.stat} />
+            ))}
+          </View>
+          {displayExercises.map(renderExercise)}
+        </ScrollView>
 
-              {stats.hasCardio &&(stats.totalDistanceMeters > 0 || stats.totalCardioDurationSeconds > 0) && (
-                <>
-                  <View style={[styles.statsRowDivider, { backgroundColor: currentTheme.colors.border }]} />
-                  <View style={styles.statsRow}>
-                    {stats.totalDistanceMeters > 0 && (
-                      <>
-                        <View style={styles.statItem}>
-                          <Text variant="statHero" weight="bold" tone="primary" style={styles.statValue}>
-                            {formatDistance(stats.totalDistanceMeters)}
-                          </Text>
-                          <Text variant="meta" tone="secondary" style={styles.statLabel}>
-                            Distance
-                          </Text>
-                        </View>
-                        {stats.totalCardioDurationSeconds > 0 && (
-                          <View style={[styles.statDivider, { backgroundColor: currentTheme.colors.border }]} />
-                        )}
-                      </>
-                    )}
-                    {stats.totalCardioDurationSeconds > 0 && (
-                      <View style={styles.statItem}>
-                        <Text variant="statHero" weight="bold" tone="primary" style={styles.statValue}>
-                          {formatDuration(stats.totalCardioDurationSeconds)}
-                        </Text>
-                        <Text variant="meta" tone="secondary" style={styles.statLabel}>
-                          Cardio Time
-                        </Text>
-                      </View>
-                    )}
-                  </View>
-                </>
-              )}
-            </View>
-
-            <ScrollView style={styles.exercisesList}contentContainerStyle={styles.exercisesContent} showsVerticalScrollIndicator={false}>
-              {displayExercises.map((exercise, index) => {
-                const exerciseInfo = exercise.matchedExerciseId
-                  ? getCatalogExercise(exercise.matchedExerciseId)
-                  : null;
-
-                const best1RMLbs = exercise.sets ? Math.max(
-                  ...exercise.sets.map(set =>
-                    set.weight > 0 && set.reps > 0
-                      ? e1rmLbs(set.weight, set.reps, set.unit)
-                      : 0
-                  ),
-                  0
-                ) : 0;
-                const best1RM = weightUnit === 'kg' ? convertWeight(best1RMLbs, 'lbs', 'kg') : best1RMLbs;
-
-                return (
-                  <View
-                    key={index}
-                    style={[styles.exerciseCard, { borderColor: currentTheme.colors.border }]}
-                  >
-                    <View style={styles.exerciseHeader}>
-                      <View style={styles.exerciseNameContainer}>
-                        <Text variant="body" weight="semiBold" tone="primary">
-                          {exerciseInfo?.name || exercise.name}
-                        </Text>
-                        {best1RM > 0 && (
-                          <Text variant="meta" weight="semiBold">
-                            ~{Math.round(best1RM)} {weightUnit} 1RM
-                          </Text>
-                        )}
-                      </View>
-                      <ExerciseBadge
-                        matchedExerciseId={exercise.matchedExerciseId}
-                        isCustom={exercise.isCustom}
-                        sets={exercise.sets || []}
-                        userLifts={userLifts}
-                        weightUnit={weightUnit}
-                        bodyWeightLbs={userProfile ? convertWeightToLbs(userProfile.weight.value, userProfile.weight.unit) : undefined}
-                        gender={userProfile?.gender}
-                      />
-                    </View>
-
-                    <View style={styles.setsContainer}>
-                      {exercise.sets && exercise.sets.length > 0 && (
-                        <View style={styles.setsSection}>
-                          {exercise.sets.map((set, setIndex) => (
-                            <View key={setIndex} style={styles.setRow}>
-                              <Text variant="meta" weight="medium" tone="muted" style={styles.setNumber}>
-                                Set {setIndex + 1}
-                              </Text>
-                              <Text variant="meta" weight="medium" tone="primary">
-                                {formatSet(set, { trackingType: exercise.trackingType, showUnit: true })}
-                              </Text>
-                            </View>
-                          ))}
-                        </View>
-                      )}
-                    </View>
-                  </View>
-                );
-              })}
-
-            </ScrollView>
-
-            <View style={[
-              styles.actionsContainer,
-              { backgroundColor: currentTheme.colors.background, borderTopColor: currentTheme.colors.border, paddingBottom: Math.max(space.lg, insets.bottom) }
-            ]}>
-              <Button
-                title={isSaving ? "Saving..." : "Finish Workout"}
-                onPress={handleSave}
-                variant="primary"
-                size="large"
-                style={styles.confirmButton}
-                disabled={isSaving}
-              />
-            </View>
-          </>
-      </View>
+        <View style={[styles.footer, { paddingBottom: Math.max(space.lg, insets.bottom) }]}>
+          {errorText}
+          <Button title={isSaving ? 'Saving…' : 'Finish workout'} onPress={handleSave} size="large" disabled={isSaving} />
+        </View>
+      </>
     );
   };
 
-  const renderCelebration = () => (
-    <WorkoutCompleteScreen
-      stats={stats}
-      exercises={displayExercises}
-      userLifts={userLifts}
-      userProfile={userProfile}
-      weightUnit={weightUnit}
-      onDone={handleDone}
-      isSmallScreen={isSmallScreen}
-      rewards={sessionRewards}
-      title={savedTitle}
-      percentileMove={percentileMove}
-      wins={sessionWins}
-      bonus={sessionBonus}
-      nextGoal={nextGoal}
-    />
-  );
-
   if (!visible) return null;
 
-  const showDarkBackground = modalState === 'parsing' || modalState === 'celebration';
-
-  const renderContent = () => {
-    if (modalState === 'parsing') return renderParsing();
-    if (modalState === 'celebration') return renderCelebration();
-    return renderConfirmation();
-  };
-
   return (
-    <Modal
-      visible={visible}
-      animationType="fade"
-      presentationStyle="fullScreen"
-      onRequestClose={onCancel}
-    >
-      <View style={[styles.modalContainer, { backgroundColor: showDarkBackground ? 'rgba(0,0,0,0.95)' : currentTheme.colors.background }]}>
-        {renderContent()}
-      </View>
+    <Modal visible={visible} animationType="fade" presentationStyle="fullScreen" onRequestClose={onCancel}>
+      <View style={[styles.flex, { backgroundColor: currentTheme.colors.background }]}>{renderContent()}</View>
     </Modal>
   );
 };
 
 const styles = StyleSheet.create({
-  modalContainer: {
-    flex: 1,
-  },
-  centerContainer: {
-    flex: 1,
-    justifyContent: 'center',
-    alignItems: 'center',
-    // Extra-wide gutter is structural to the centered parsing composition.
-    paddingHorizontal: 32,
-  },
-  // Dark parsing overlay keeps its white text (named palette exception).
-  parsingText: {
-    color: '#fff',
-    textAlign: 'center',
-  },
-  errorContainer: {
-    marginTop: space.section,
-    alignItems: 'center',
-  },
-  errorText: {
-    color: trend.down,
-    textAlign: 'center',
-    marginBottom: space.lg,
-  },
-  confirmationContainer: {
-    flex: 1,
-  },
+  flex: { flex: 1 },
+  loading: { flex: 1, justifyContent: 'center', alignItems: 'center', gap: space.lg, paddingHorizontal: screenGutter },
+  error: { color: trend.down, textAlign: 'center' },
   header: {
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
     paddingHorizontal: screenGutter,
-    paddingTop: space.lg,
     paddingBottom: space.md,
-    borderBottomWidth: StyleSheet.hairlineWidth,
   },
-  headerLeft: {
-    flexDirection: 'column',
-    alignItems: 'center',
-    gap: 2,
-    minWidth: 50,
-  },
-  headerLogo: {
-    width: 32,
-    height: 32,
-    borderRadius: 8,
-  },
-  headerTitle: {
-    flex: 1,
-    textAlign: 'center',
-  },
-  statsContainer: {
-    marginHorizontal: space.lg,
-    marginTop: space.lg,
-    paddingVertical: space.lg,
-    borderBottomWidth: StyleSheet.hairlineWidth
-  },
-  statsRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-around',
-  },
-  statsRowDivider: {
-    height: 1,
-    marginVertical: space.md,
-    marginHorizontal: space.xl,
-  },
-  statItem: {
-    alignItems: 'center',
-    flex: 1,
-  },
-  statValue: {
-    letterSpacing: track.display,
-  },
-  statLabel: {
-    marginTop: space.xs,
-  },
-  statDivider: {
-    width: 1,
-    height: 36,
-  },
-  exercisesList: {
-    flex: 1,
-  },
-  exercisesContent: {
-    padding: space.lg,
-    paddingBottom: 32,
-  },
-  exerciseCard: {
-    borderBottomWidth: StyleSheet.hairlineWidth,
-    paddingVertical: space.lg,
-    marginBottom: space.md,
-  },
-  exerciseHeader: {
-    flexDirection: 'row',
-    alignItems: 'flex-start',
-    justifyContent: 'space-between',
-    marginBottom: space.md,
-    gap: space.md,
-  },
-  exerciseNameContainer: {
-    flex: 1,
-    gap: 2,
-  },
-  setsContainer: {
-    gap: space.sm,
-  },
-  setRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-  },
-  setNumber: {
-    width: 50,
-  },
-  actionsContainer: {
-    padding: space.lg,
-    paddingBottom: 32,
-    borderTopWidth: StyleSheet.hairlineWidth,
-  },
-  confirmButton: {
-    width: '100%',
-  },
-  hourglass: {
-    width: 72,
-    height: 72,
-    marginBottom: space.section,
-  },
-  setsSection: {
-    gap: space.xs,
-  },
+  content: { paddingHorizontal: screenGutter, paddingBottom: space.section },
+  stats: { flexDirection: 'row', flexWrap: 'wrap', rowGap: space.md, paddingVertical: space.md },
+  stat: { width: '33.3%' },
+  exercise: { gap: space.sm },
+  exerciseHeader: { flexDirection: 'row', alignItems: 'flex-start', gap: space.md, marginBottom: space.xs },
+  setRow: { flexDirection: 'row', alignItems: 'center' },
+  setNumber: { width: 56 },
+  setValue: { flex: 1, fontVariant: ['tabular-nums'] },
+  footer: { paddingHorizontal: screenGutter, paddingTop: space.md, gap: space.md },
 });
 
 export default WorkoutFinishModal;

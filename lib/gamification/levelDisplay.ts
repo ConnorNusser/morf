@@ -1,5 +1,5 @@
-// Presentation helpers for the account level (header pill, XP card, level-up
-// banner, Career hero) plus the one-time "You're Level N" intro gate. Pure, so
+// Presentation helpers for the account level (level rows, level-up banner,
+// Career hero) plus the one-time "You're level N" intro gate. Pure, so
 // the copy and gating are unit-testable without RN.
 import { LevelProgress, LevelTitle, nextLevelTitle } from './levelCurve';
 import { WorkoutXp, XP_RULES, XpLedger } from './xp';
@@ -8,20 +8,6 @@ import { WorkoutXp, XP_RULES, XpLedger } from './xp';
 export function formatXp(n: number): string {
   const v = Math.max(0, Math.round(n));
   return String(v).replace(/\B(?=(\d{3})+(?!\d))/g, ',');
-}
-
-export interface LevelPillParts {
-  levelLabel: string; // "Lv 23"
-  title: string; // "Gold II"
-  toNextLabel: string; // "370 to 24"
-}
-
-export function levelPillParts(lp: LevelProgress): LevelPillParts {
-  return {
-    levelLabel: `Lv ${lp.level}`,
-    title: lp.title,
-    toNextLabel: `${formatXp(lp.xpToNext)} to ${lp.level + 1}`,
-  };
 }
 
 // "50 workout · 90 sets · 40 PR · ×1.05 streak · +100 goal". Zero parts are
@@ -47,7 +33,7 @@ function trimMultiplier(m: number): string {
   return m.toFixed(2).replace(/0+$/, '').replace(/\.$/, '');
 }
 
-// The next rank, only when it's within `within` levels — "close enough
+// The next milestone level, only when it's within `within` levels — "close enough
 // to be a carrot". Null at the top or when it's still far off.
 export function upcomingTitle(level: number, within = 5): LevelTitle | null {
   const next = nextLevelTitle(level);
@@ -55,9 +41,9 @@ export function upcomingTitle(level: number, within = 5): LevelTitle | null {
   return next.minLevel - level <= within ? next : null;
 }
 
-// "Next rank at 20: Gold III"
+// "Next milestone: level 20"
 export function nextRankLine(next: LevelTitle): string {
-  return `Next rank at ${next.minLevel}: ${next.title}`;
+  return `Next milestone: level ${next.minLevel}`;
 }
 
 // How the XP bar should sweep on the completion screen. When the session
@@ -79,7 +65,7 @@ export function xpBarSweep(before: LevelProgress, after: LevelProgress): XpBarSw
 
 const clamp01 = (n: number) => Math.max(0, Math.min(1, n));
 
-// ---- One-time "You're Level N" intro ----
+// ---- One-time "You're level N" intro ----
 // Existing users get retroactive XP on update, so instead of a chain of
 // level-up toasts they see one intro card. `lastSeenLevel` is the last level
 // the user was shown (intro dismissed, or a completion screen); once any level
@@ -130,4 +116,48 @@ function median(xs: number[]): number {
   const s = [...xs].sort((a, b) => a - b);
   const m = Math.floor(s.length / 2);
   return s.length % 2 ? s[m] : (s[m - 1] + s[m]) / 2;
+}
+
+// ---- Where XP comes from ----
+export interface XpLine {
+  label: string;
+  xp: number;
+}
+
+export interface XpTip {
+  label: string;
+  reward: string;
+}
+
+const pluralize = (n: number, word: string) => `${n} ${word}${n === 1 ? '' : 's'}`;
+
+/** One session's XP, line by line. The lines always add up to `w.total`. */
+export function xpLines(w: WorkoutXp): XpLine[] {
+  const raw = w.base + w.sets + w.prs;
+  return [
+    { label: 'Finished a workout', xp: w.base },
+    { label: pluralize(w.sets / XP_RULES.perSet, 'set'), xp: w.sets },
+    { label: pluralize(w.prCount, 'personal record'), xp: w.prs },
+    { label: 'Weekly streak boost', xp: Math.round(raw * w.multiplier) - raw },
+    { label: 'Hit your weekly goal', xp: w.weeklyGoal },
+    { label: 'Strength rank up', xp: w.tierUp },
+    { label: 'Surprise bonus', xp: w.bonus },
+  ].filter(line => line.xp > 0);
+}
+
+/** The ways to earn that this session didn't use, best first. */
+export function xpTips(w: WorkoutXp | undefined): XpTip[] {
+  const tips = [
+    { used: w?.tierUp, label: 'Move up a strength rank', reward: `+${XP_RULES.tierUp}` },
+    { used: w?.weeklyGoal, label: 'Hit your weekly goal', reward: `+${XP_RULES.weeklyGoal}` },
+    { used: w?.base, label: 'Finish a workout', reward: `+${XP_RULES.workout}` },
+    { used: w?.prs, label: 'Beat a personal record', reward: `+${XP_RULES.pr}` },
+    { used: w?.sets, label: 'Log a set', reward: `+${XP_RULES.perSet}` },
+    {
+      used: w && w.multiplier > 1 ? 1 : 0,
+      label: 'Train every week',
+      reward: `up to +${Math.round((XP_RULES.streakCap - 1) * 100)}%`,
+    },
+  ];
+  return tips.filter(t => !t.used).map(({ label, reward }) => ({ label, reward }));
 }

@@ -1,13 +1,13 @@
-// Per-session analysis: KPI row, standout lift, muscle-focus breakdown, and every exercise's volume share + sets.
-import AnimatedBar from "@/components/AnimatedBar";
+// One session in full: totals, muscles worked, then every exercise with its sets.
 import { prExerciseIdsForWorkout } from "@/components/history/prSessions";
 import { Text, useInk } from "@/components/Themed";
 import Badge from "@/components/ui/Badge";
 import SectionLabel from "@/components/ui/SectionLabel";
+import SoftBar from "@/components/ui/SoftBar";
 import StatStrip from "@/components/ui/StatStrip";
-import { useTheme } from "@/contexts/ThemeContext";
+import { MUSCLE_TO_PPL, PPL_COLORS } from "@/lib/data/pplCategories";
 import { OneRMCalculator } from "@/lib/data/strengthStandards";
-import { space, trend } from "@/lib/ui/tokens";
+import { space } from "@/lib/ui/tokens";
 import {
   calculateWorkoutStats,
   convertWeightForPreference,
@@ -18,6 +18,7 @@ import { getExercise } from "@/lib/workout/exerciseCatalog";
 import {
   convertWeight,
   LoggedWorkout,
+  MuscleGroup,
   TrackingType,
   WeightUnit,
 } from "@/types";
@@ -41,7 +42,6 @@ export default function SessionAnalysis({
   weightUnit,
   prDays,
 }: SessionAnalysisProps) {
-  const { currentTheme } = useTheme();
   const ink = useInk();
 
   const toDisplay = (weight: number, unit: WeightUnit) =>
@@ -69,46 +69,29 @@ export default function SessionAnalysis({
       const info = getExercise(ex.id);
       const isReps = (info?.trackingType || "reps") === "reps";
       const sets = ex.completedSets || [];
-      let volLbs = 0;
-      let best = { e1rm: 0, weight: 0, reps: 0, unit: "lbs" as WeightUnit };
-      for (const s of sets) {
-        const unit = s.unit || "lbs";
-        const lbs =
-          unit === "kg" ? convertWeight(s.weight, "kg", "lbs") : s.weight;
-        volLbs += lbs * s.reps;
-        if (isReps) {
-          const e = e1rmDisplay(s.weight, s.reps, unit);
-          if (e > best.e1rm)
-            best = { e1rm: e, weight: s.weight, reps: s.reps, unit };
-        }
-      }
+      const best = isReps
+        ? Math.max(0, ...sets.map((s) => e1rmDisplay(s.weight, s.reps, s.unit || "lbs")))
+        : 0;
       return {
         id: ex.id,
         name: nameOf(ex.id, info),
         sets,
         trackingType: (info?.trackingType || "reps") as TrackingType,
-        volLbs,
-        best: best.e1rm > 0 ? best : null,
+        best,
         isPR: prIds.has(ex.id),
         muscles: info?.primaryMuscles ?? [],
       };
     });
 
-    const maxVol = Math.max(1, ...rows.map((r) => r.volLbs));
-    const topLift = rows.reduce<(typeof rows)[number] | null>(
-      (b, r) => (r.best && (!b?.best || r.best.e1rm > b.best.e1rm) ? r : b),
-      null,
-    );
-
     const muscle: Record<string, number> = {};
     for (const r of rows)
       for (const m of r.muscles) muscle[m] = (muscle[m] ?? 0) + r.sets.length;
-    const muscleRows = Object.entries(muscle)
+    const muscles = Object.entries(muscle)
       .filter(([, n]) => n > 0)
-      .sort((a, b) => b[1] - a[1]);
-    const maxMuscle = Math.max(1, ...muscleRows.map(([, n]) => n));
+      .sort((a, b) => b[1] - a[1])
+      .map(([m, n]) => ({ name: cap(m), sets: n, color: PPL_COLORS[MUSCLE_TO_PPL[m as MuscleGroup]] }));
 
-    return { rows, maxVol, topLift, muscleRows, maxMuscle };
+    return { rows, muscles };
     // eslint-disable-next-line react-hooks/exhaustive-deps -- toDisplay/e1rmDisplay are pure, keyed by weightUnit
   }, [workout, prDays, weightUnit]);
 
@@ -121,7 +104,9 @@ export default function SessionAnalysis({
       <StatStrip
         style={styles.kpis}
         items={[
-          { value: formatCompact(volDisplay), label: `Volume ${weightUnit}` },
+          ...(volDisplay > 0
+            ? [{ value: formatCompact(volDisplay), label: `Volume (${weightUnit})` }]
+            : []),
           { value: stats.totalSets, label: stats.totalSets === 1 ? "Set" : "Sets" },
           {
             value: analysis.rows.length,
@@ -130,76 +115,37 @@ export default function SessionAnalysis({
         ]}
       />
 
-      {analysis.topLift?.best && (
-        <View style={styles.standout}>
-          <SectionLabel style={styles.blockLabel}>Standout</SectionLabel>
-          <View style={styles.standoutRow}>
-            <Text variant="emphasis" tone="primary" weight="semiBold" numberOfLines={1} style={styles.standoutName}>
-              {shortName(analysis.topLift.name)}
-            </Text>
-            <Text variant="emphasis" tone="primary" weight="bold" style={styles.tabular}>
-              {toDisplay(analysis.topLift.best.weight, analysis.topLift.best.unit)} × {analysis.topLift.best.reps}
-              <Text variant="meta" tone="muted" weight="medium">
-                {"  "}1RM {analysis.topLift.best.e1rm}
-              </Text>
-            </Text>
-          </View>
-        </View>
-      )}
-
-      {analysis.muscleRows.length > 0 && (
+      {analysis.muscles.length > 0 ? (
         <View style={styles.block}>
-          <SectionLabel style={styles.blockLabel}>Muscle focus</SectionLabel>
-          {analysis.muscleRows.map(([m, n]) => (
-            <View key={m} style={styles.mRow}>
-              <Text variant="meta" tone="secondary" weight="medium" style={styles.mName}>
-                {cap(m)}
-              </Text>
-              <AnimatedBar
-                progress={n / analysis.maxMuscle}
-                color={currentTheme.colors.primary}
-                trackColor={ink.hairline}
-                height={6}
-                style={styles.flex}
-              />
-              <Text variant="meta" tone="muted" weight="semiBold" style={styles.mVal}>
-                {n} {n === 1 ? "set" : "sets"}
-              </Text>
+          <SectionLabel>Sets per muscle</SectionLabel>
+          {analysis.muscles.map((m) => (
+            <View key={m.name} style={styles.muscle}>
+              <Text variant="meta" tone="secondary" numberOfLines={1} style={styles.muscleName}>{m.name}</Text>
+              <SoftBar progress={m.sets / analysis.muscles[0].sets} color={m.color} height={8} style={styles.muscleBar} />
+              <Text variant="meta" tone="primary" style={[styles.muscleSets, styles.tabular]}>{m.sets}</Text>
             </View>
           ))}
         </View>
-      )}
+      ) : null}
 
       <View style={styles.block}>
-        <SectionLabel style={styles.blockLabel}>Exercises</SectionLabel>
+        <SectionLabel>Exercises</SectionLabel>
         {analysis.rows.map((r) => (
-          <View key={r.id} style={[styles.exRow, { borderTopColor: ink.hairline }]}>
+          <View key={r.id} style={[styles.exRow, { borderBottomColor: ink.hairline }]}>
             <View style={styles.exHead}>
               <View style={styles.exNameRow}>
                 <Text variant="body" tone="primary" weight="semiBold" numberOfLines={1} style={styles.flexShrink}>
                   {shortName(r.name)}
                 </Text>
-                {r.isPR && <Badge label="PR" color={trend.up} />}
+                {r.isPR && <Badge label="PR" color={ink.primary} />}
               </View>
-              {r.best && (
-                <Text variant="meta" tone="muted" style={styles.tabular}>
-                  1RM{" "}
-                  <Text variant="meta" tone="primary" weight="semiBold">
-                    {r.best.e1rm}
-                  </Text>
+              {r.best > 0 && (
+                <Text variant="meta" tone="secondary" style={styles.tabular}>
+                  {r.best} {weightUnit} 1RM
                 </Text>
               )}
             </View>
-            {analysis.rows.length > 1 && (
-              <AnimatedBar
-                progress={r.volLbs / analysis.maxVol}
-                color={ink.muted}
-                trackColor={ink.hairline}
-                height={3}
-                style={styles.volBar}
-              />
-            )}
-            <Text variant="meta" tone="secondary" style={[styles.setsLine, styles.tabular]}>
+            <Text variant="meta" tone="muted" style={[styles.setsLine, styles.tabular]}>
               {r.sets
                 .map((s) =>
                   formatSet(
@@ -210,10 +156,10 @@ export default function SessionAnalysis({
                       duration: s.duration,
                       distance: s.distance,
                     },
-                    { trackingType: r.trackingType, compact: true },
+                    { trackingType: r.trackingType },
                   ),
                 )
-                .join("   ")}
+                .join(", ")}
             </Text>
           </View>
         ))}
@@ -223,21 +169,16 @@ export default function SessionAnalysis({
 }
 
 const styles = StyleSheet.create({
-  flex: { flex: 1 },
   flexShrink: { flexShrink: 1 },
   tabular: { fontVariant: ["tabular-nums"] },
-  kpis: { marginBottom: space.lg },
+  kpis: { marginBottom: space.sm },
   block: { marginTop: space.lg },
-  blockLabel: { marginBottom: space.md },
-  standout: { marginTop: space.lg },
-  standoutRow: { flexDirection: "row", alignItems: "baseline", gap: space.md },
-  standoutName: { flex: 1 },
-  mRow: { flexDirection: "row", alignItems: "center", gap: space.md, paddingVertical: space.sm },
-  mName: { width: 74 },
-  mVal: { minWidth: 48, textAlign: "right" },
-  exRow: { paddingVertical: space.md, borderTopWidth: StyleSheet.hairlineWidth },
+  muscle: { flexDirection: "row", alignItems: "center", gap: space.md, paddingVertical: space.xs },
+  muscleName: { width: 84 },
+  muscleBar: { flex: 1 },
+  muscleSets: { minWidth: 20, textAlign: "right" },
+  exRow: { paddingVertical: space.md, borderBottomWidth: StyleSheet.hairlineWidth },
   exHead: { flexDirection: "row", justifyContent: "space-between", alignItems: "center", gap: space.sm },
   exNameRow: { flexDirection: "row", alignItems: "center", gap: space.sm, flex: 1 },
-  volBar: { marginTop: space.sm, marginBottom: space.sm },
   setsLine: { marginTop: space.xs },
 });

@@ -37,11 +37,11 @@ function EmptyState({ art, icon, title, subtitle, cta }: EmptyStateProps) {
       ) : (
         icon && <Ionicons name={icon} size={48} color={ink.ghost} />
       )}
-      <Text variant="heading" tone="faint" weight="medium" style={styles.title}>
+      <Text variant="title" tone="primary" weight="semiBold" style={styles.title}>
         {title}
       </Text>
       {subtitle && (
-        <Text variant="body" tone="ghost" style={styles.subtitle}>
+        <Text variant="body" tone="secondary" style={styles.subtitle}>
           {subtitle}
         </Text>
       )}
