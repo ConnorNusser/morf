@@ -55,15 +55,15 @@ const fonts: ThemeFonts = {
 // for actions; each theme owns a tinted ground, a pair of lights, an emblem and a
 // reward effect.
 export const themes: Record<ActiveTheme, Theme> = {
-  // Dark: plain charcoal and white, no light. Open to everyone.
+  // Dark: plain charcoal with a blue accent, no light. Open to everyone.
   dark: {
     name: "dark",
     colors: {
       background: "#111113",
       text: "#F4F4F5",
-      primary: "#F4F4F5",
+      primary: "#3B82F6",
       secondary: "#1C1C1E",
-      accent: "#A1A1AA",
+      accent: "#93C5FD",
       surface: "#1C1C1E",
       border: "#2C2C2E",
     },
