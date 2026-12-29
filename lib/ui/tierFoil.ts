@@ -25,7 +25,7 @@ const XP_BY_TIER: Record<StrengthTierBase, string> = {
   A: '#D178FF',
   B: '#7EA4F2',
   C: '#6FCF97',
-  D: '#B8B8B8',
+  D: '#D0A07A',
   E: '#B8B8B8',
 };
 
@@ -38,8 +38,8 @@ const LIGHT_BY_TIER: Record<StrengthTierBase, string> = {
   A: '#D08BFF',
   B: '#7C9CFF',
   C: '#5FD394',
-  D: '#C9CDD3',
-  E: '#C9CDD3',
+  D: '#D0A07A',
+  E: '#A3A9B2',
 };
 
 // Rarity escalation by sweep cadence: D/E matte, then the sweep comes faster

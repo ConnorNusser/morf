@@ -1,21 +1,15 @@
 // Body graph: per-region state for the 16-region front/back body map.
-// A region with a rankable lift (one that has strength standards) gets a
-// strength tier; every region also gets a training-volume state, which is what
-// unranked regions (traps, forearms, abs, obliques) display. Pure + clock-injectable.
+// A region gets a strength tier from the ranked lifts that train it as a main
+// muscle; every region also gets a training-volume state, which is what regions
+// without a ranked lift display. Pure + clock-injectable.
 import {
   ALL_BODY_REGIONS,
   BodyRegion,
   regionMeta,
   regionsForExercise,
 } from '@/lib/data/bodyRegions';
-import {
-  calculateStrengthPercentile,
-  e1rmLbs,
-  getStrengthTier,
-  MALE_STANDARDS,
-  StrengthTier,
-  TIER_THRESHOLDS,
-} from '@/lib/data/strengthStandards';
+import { getStrengthTier, StrengthTier, TIER_THRESHOLDS } from '@/lib/data/strengthStandards';
+import { isRankable, LiftRank, rankLift, RankMetric, RankProfile, RankSet, valueForPercentile } from '@/lib/history/liftRank';
 import { DAY_MS } from '@/lib/utils/utils';
 import { getExercise } from '@/lib/workout/exerciseCatalog';
 import { Gender, LoggedWorkout } from '@/types';
@@ -42,17 +36,39 @@ export interface BodyGraphProfile {
 
 export interface RegionLift {
   exerciseId: string;
-  bestE1rmLbs: number;
+  metric: RankMetric;
+  best: number; // lbs, or reps when metric is 'reps'
   percentile: number;
   tier: StrengthTier;
-  sets: number; // lifetime working sets, the lift's weight in the region average
+  estimate: boolean; // machine or cable: counts for less
+  next: LiftRank['next'];
 }
 
 export interface NextTierTarget {
   tier: StrengthTier;
   exerciseId: string; // the lift that gets there fastest
-  targetE1rmLbs: number;
-  deltaLbs: number;
+  metric: RankMetric;
+  target: number; // lbs, or reps
+  delta: number;
+}
+
+// A muscle's rank comes from its best few lifts, so light accessory work can't
+// pull it down much. The best counts most, and machine estimates count half.
+const SLOT_WEIGHTS = [1, 0.5, 0.25];
+const ESTIMATE_WEIGHT = 0.5;
+
+type Scored = Pick<RegionLift, 'percentile' | 'estimate'>;
+
+export function regionPercentile(lifts: Scored[]): number {
+  const top = [...lifts].sort((a, b) => b.percentile - a.percentile).slice(0, SLOT_WEIGHTS.length);
+  let sum = 0;
+  let total = 0;
+  top.forEach((lift, i) => {
+    const weight = SLOT_WEIGHTS[i] * (lift.estimate ? ESTIMATE_WEIGHT : 1);
+    sum += lift.percentile * weight;
+    total += weight;
+  });
+  return total > 0 ? sum / total : 0;
 }
 
 export interface RegionState {
@@ -60,7 +76,7 @@ export interface RegionState {
   // Strength (null when no rankable lift trains this region as a primary mover).
   percentile: number | null;
   tier: StrengthTier | null;
-  lifts: RegionLift[]; // rankable lifts feeding the tier, strongest first
+  lifts: RegionLift[]; // ranked lifts for this muscle, strongest first
   next: NextTierTarget | null;
   // Volume (always present).
   setsPerWeek: number; // credited sets/week over VOLUME_WINDOW_WEEKS
@@ -69,57 +85,38 @@ export interface RegionState {
   fresh: boolean;
 }
 
-function isRankable(exerciseId: string): boolean {
-  return exerciseId in MALE_STANDARDS;
-}
-
 function round1(n: number): number {
   return Math.round(n * 10) / 10;
 }
 
-// Smallest e1RM (lbs) that reaches `targetPercentile` on a lift, or null if the
-// standards cap below it. Percentile is monotonic in e1RM, so bisect.
-export function e1rmForPercentile(
-  targetPercentile: number,
-  exerciseId: string,
-  profile: BodyGraphProfile,
-): number | null {
-  const pct = (w: number) =>
-    calculateStrengthPercentile(w, profile.bodyWeightLbs, profile.gender, exerciseId, profile.age);
-  let hi = profile.bodyWeightLbs * 8;
-  if (pct(hi) < targetPercentile) return null;
-  let lo = 0;
-  for (let i = 0; i < 40; i++) {
-    const mid = (lo + hi) / 2;
-    if (pct(mid) >= targetPercentile) hi = mid;
-    else lo = mid;
-  }
-  return Math.ceil(hi);
-}
-
-function nextTierTarget(
-  lifts: RegionLift[],
-  percentile: number,
-  profile: BodyGraphProfile,
-): NextTierTarget | null {
+// The single-lift improvement that ranks the muscle up with the smallest climb.
+function nextTierTarget(lifts: RegionLift[], percentile: number, profile: RankProfile): NextTierTarget | null {
   const next = TIER_THRESHOLDS.find(t => t.threshold > percentile);
-  if (!next || lifts.length === 0) return null;
-  const totalWeight = lifts.reduce((s, l) => s + l.sets, 0);
+  if (!next) return null;
 
-  // Raising one lift's percentile by Δ moves the weighted average by Δ·w/W;
-  // pick the lift needing the smallest e1RM jump.
-  let best: NextTierTarget | null = null;
+  let best: { climb: number; target: NextTierTarget } | null = null;
   for (const lift of lifts) {
-    const needed = lift.percentile + ((next.threshold - percentile) * totalWeight) / lift.sets;
-    if (needed > 99) continue;
-    const target = e1rmForPercentile(needed, lift.exerciseId, profile);
-    if (target === null) continue;
-    const delta = Math.max(1, target - lift.bestE1rmLbs);
-    if (!best || delta < best.deltaLbs) {
-      best = { tier: next.label, exerciseId: lift.exerciseId, targetE1rmLbs: target, deltaLbs: delta };
+    const others = lifts.filter(l => l !== lift);
+    for (let p = lift.percentile + 1; p <= 99; p++) {
+      if (best && p - lift.percentile >= best.climb) break;
+      if (Math.round(regionPercentile([...others, { ...lift, percentile: p }])) < next.threshold) continue;
+      const target = valueForPercentile(lift.exerciseId, lift.metric, p, profile);
+      if (target !== null) {
+        best = {
+          climb: p - lift.percentile,
+          target: {
+            tier: next.label,
+            exerciseId: lift.exerciseId,
+            metric: lift.metric,
+            target,
+            delta: Math.max(1, target - lift.best),
+          },
+        };
+      }
+      break;
     }
   }
-  return best;
+  return best?.target ?? null;
 }
 
 export function computeBodyGraph(
@@ -130,8 +127,7 @@ export function computeBodyGraph(
   const windowStart = now.getTime() - VOLUME_WINDOW_WEEKS * 7 * DAY_MS;
   const credited = new Map<BodyRegion, number>();
   const lastTrained = new Map<BodyRegion, number>();
-  // Per rankable lift: best e1RM + lifetime working sets.
-  const liftStats = new Map<string, { best: number; sets: number }>();
+  const rankableSets = new Map<string, RankSet[]>();
 
   for (const w of history) {
     const t = new Date(w.createdAt).getTime();
@@ -155,53 +151,38 @@ export function computeBodyGraph(
       }
 
       if (isRankable(ex.id)) {
-        const stats = liftStats.get(ex.id) ?? { best: 0, sets: 0 };
-        stats.sets += working.length;
-        for (const s of working) {
-          if (s.weight > 0 && s.reps > 0) stats.best = Math.max(stats.best, e1rmLbs(s.weight, s.reps, s.unit));
-        }
-        liftStats.set(ex.id, stats);
+        const sets = rankableSets.get(ex.id) ?? [];
+        sets.push(...working);
+        rankableSets.set(ex.id, sets);
       }
     }
   }
 
-  // Region → rankable lifts whose primary regions include it.
+  // Region → ranked lifts that train it as a main muscle.
+  const rankProfile: RankProfile = { bodyweightLbs: profile.bodyWeightLbs, gender: profile.gender, age: profile.age };
   const regionLifts = new Map<BodyRegion, RegionLift[]>();
-  const canRank = profile.bodyWeightLbs > 0;
-  if (canRank) {
-    for (const [exerciseId, stats] of liftStats) {
-      if (stats.best <= 0) continue;
-      const catalog = getExercise(exerciseId);
-      if (!catalog) continue;
-      const percentile = calculateStrengthPercentile(
-        stats.best,
-        profile.bodyWeightLbs,
-        profile.gender,
-        exerciseId,
-        profile.age,
-      );
-      const lift: RegionLift = {
-        exerciseId,
-        bestE1rmLbs: Math.round(stats.best),
-        percentile: Math.round(percentile),
-        tier: getStrengthTier(percentile),
-        sets: stats.sets,
-      };
-      for (const r of regionsForExercise(catalog).primary) {
-        const list = regionLifts.get(r) ?? [];
-        list.push(lift);
-        regionLifts.set(r, list);
-      }
+  for (const [exerciseId, sets] of rankableSets) {
+    const catalog = getExercise(exerciseId);
+    const rank = catalog && rankLift(exerciseId, sets, rankProfile);
+    if (!rank) continue;
+    const lift: RegionLift = {
+      exerciseId,
+      metric: rank.metric,
+      best: rank.best,
+      percentile: rank.percentile,
+      tier: rank.tier,
+      estimate: rank.estimate,
+      next: rank.next,
+    };
+    for (const r of regionsForExercise(catalog).primary) {
+      regionLifts.set(r, [...(regionLifts.get(r) ?? []), lift]);
     }
   }
 
   const freshCutoff = now.getTime() - FRESH_HOURS * 60 * 60 * 1000;
   return ALL_BODY_REGIONS.map(region => {
     const lifts = (regionLifts.get(region) ?? []).sort((a, b) => b.percentile - a.percentile);
-    const totalWeight = lifts.reduce((s, l) => s + l.sets, 0);
-    const percentile = lifts.length
-      ? Math.round(lifts.reduce((s, l) => s + l.percentile * l.sets, 0) / totalWeight)
-      : null;
+    const percentile = lifts.length ? Math.round(regionPercentile(lifts)) : null;
     const setsPerWeek = round1((credited.get(region) ?? 0) / VOLUME_WINDOW_WEEKS);
     const last = lastTrained.get(region);
     return {
@@ -209,7 +190,7 @@ export function computeBodyGraph(
       percentile,
       tier: percentile === null ? null : getStrengthTier(percentile),
       lifts,
-      next: percentile === null ? null : nextTierTarget(lifts, percentile, profile),
+      next: percentile === null ? null : nextTierTarget(lifts, percentile, rankProfile),
       setsPerWeek,
       training: trainingLevel(setsPerWeek),
       lastTrained: last === undefined ? null : new Date(last),

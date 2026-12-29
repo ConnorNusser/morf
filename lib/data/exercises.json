@@ -5472,5 +5472,936 @@
       "ski erg",
       "ski machine"
     ]
+  },
+  {
+    "id": "plate-loaded-chest-press-machine",
+    "name": "Plate-Loaded Chest Press (Machine)",
+    "category": "compound",
+    "primaryMuscles": [
+      "chest"
+    ],
+    "secondaryMuscles": [
+      "shoulders",
+      "arms"
+    ],
+    "equipment": [
+      "machine"
+    ],
+    "description": "Chest press on a lever machine loaded with plates.",
+    "isMainLift": false,
+    "themeLevel": "beginner",
+    "aliases": [
+      "plate loaded chest press",
+      "hammer strength chest press",
+      "hammer strength bench",
+      "iso lateral chest press"
+    ]
+  },
+  {
+    "id": "plate-loaded-incline-press-machine",
+    "name": "Plate-Loaded Incline Press (Machine)",
+    "category": "compound",
+    "primaryMuscles": [
+      "chest"
+    ],
+    "secondaryMuscles": [
+      "shoulders",
+      "arms"
+    ],
+    "equipment": [
+      "machine"
+    ],
+    "description": "Incline press on a lever machine loaded with plates; hits the upper chest.",
+    "isMainLift": false,
+    "themeLevel": "beginner",
+    "aliases": [
+      "plate loaded incline press",
+      "hammer strength incline",
+      "hammer strength incline press",
+      "iso lateral incline press"
+    ]
+  },
+  {
+    "id": "decline-chest-press-machine",
+    "name": "Decline Chest Press (Machine)",
+    "category": "compound",
+    "primaryMuscles": [
+      "chest"
+    ],
+    "secondaryMuscles": [
+      "shoulders",
+      "arms"
+    ],
+    "equipment": [
+      "machine"
+    ],
+    "description": "Machine press angled down to target the lower chest.",
+    "isMainLift": false,
+    "themeLevel": "beginner",
+    "aliases": [
+      "decline chest press",
+      "hammer strength decline"
+    ]
+  },
+  {
+    "id": "low-row-machine",
+    "name": "Low Row (Machine)",
+    "category": "compound",
+    "primaryMuscles": [
+      "back"
+    ],
+    "secondaryMuscles": [
+      "arms",
+      "shoulders"
+    ],
+    "equipment": [
+      "machine"
+    ],
+    "description": "Pull low handles to the hips on a machine; hits lats and upper back.",
+    "isMainLift": false,
+    "themeLevel": "beginner",
+    "aliases": [
+      "low row",
+      "iso lateral low row",
+      "hammer strength low row"
+    ]
+  },
+  {
+    "id": "plate-loaded-row-machine",
+    "name": "Plate-Loaded Row (Machine)",
+    "category": "compound",
+    "primaryMuscles": [
+      "back"
+    ],
+    "secondaryMuscles": [
+      "arms",
+      "shoulders"
+    ],
+    "equipment": [
+      "machine"
+    ],
+    "description": "Row on a lever machine loaded with plates.",
+    "isMainLift": false,
+    "themeLevel": "beginner",
+    "aliases": [
+      "plate loaded row",
+      "hammer strength row",
+      "iso lateral row"
+    ]
+  },
+  {
+    "id": "plate-loaded-lat-pulldown-machine",
+    "name": "Plate-Loaded Lat Pulldown (Machine)",
+    "category": "compound",
+    "primaryMuscles": [
+      "back"
+    ],
+    "secondaryMuscles": [
+      "arms"
+    ],
+    "equipment": [
+      "machine"
+    ],
+    "description": "Lat pulldown on a lever machine loaded with plates.",
+    "isMainLift": false,
+    "themeLevel": "beginner",
+    "aliases": [
+      "plate loaded pulldown",
+      "plate loaded lat pulldown",
+      "hammer strength pulldown",
+      "iso lateral pulldown",
+      "iso lateral front lat pulldown"
+    ]
+  },
+  {
+    "id": "pullover-machine",
+    "name": "Pullover (Machine)",
+    "category": "isolation",
+    "primaryMuscles": [
+      "back"
+    ],
+    "secondaryMuscles": [
+      "chest"
+    ],
+    "equipment": [
+      "machine"
+    ],
+    "description": "Drive the pad or bar down in an arc to isolate the lats.",
+    "isMainLift": false,
+    "themeLevel": "beginner",
+    "aliases": [
+      "pullover machine",
+      "machine pullover",
+      "nautilus pullover"
+    ]
+  },
+  {
+    "id": "assisted-dip-machine",
+    "name": "Assisted Dip (Machine)",
+    "category": "compound",
+    "primaryMuscles": [
+      "chest",
+      "arms"
+    ],
+    "secondaryMuscles": [
+      "shoulders"
+    ],
+    "equipment": [
+      "machine"
+    ],
+    "description": "Dip with the machine lifting part of your bodyweight.",
+    "isMainLift": false,
+    "themeLevel": "beginner",
+    "aliases": [
+      "assisted dip",
+      "assisted dips"
+    ]
+  },
+  {
+    "id": "plate-loaded-shoulder-press-machine",
+    "name": "Plate-Loaded Shoulder Press (Machine)",
+    "category": "compound",
+    "primaryMuscles": [
+      "shoulders"
+    ],
+    "secondaryMuscles": [
+      "arms"
+    ],
+    "equipment": [
+      "machine"
+    ],
+    "description": "Shoulder press on a lever machine loaded with plates.",
+    "isMainLift": false,
+    "themeLevel": "beginner",
+    "aliases": [
+      "plate loaded shoulder press",
+      "hammer strength shoulder press",
+      "iso lateral shoulder press"
+    ]
+  },
+  {
+    "id": "viking-press-machine",
+    "name": "Viking Press (Machine)",
+    "category": "compound",
+    "primaryMuscles": [
+      "shoulders"
+    ],
+    "secondaryMuscles": [
+      "arms",
+      "chest"
+    ],
+    "equipment": [
+      "machine"
+    ],
+    "description": "Standing press on a pivoting lever with neutral handles.",
+    "isMainLift": false,
+    "themeLevel": "beginner",
+    "aliases": [
+      "viking press"
+    ]
+  },
+  {
+    "id": "overhead-tricep-extension-machine",
+    "name": "Overhead Tricep Extension (Machine)",
+    "category": "isolation",
+    "primaryMuscles": [
+      "arms"
+    ],
+    "secondaryMuscles": [],
+    "equipment": [
+      "machine"
+    ],
+    "description": "Overhead extension on a machine; stretches the long head of the triceps.",
+    "isMainLift": false,
+    "themeLevel": "beginner",
+    "aliases": [
+      "machine overhead tricep extension",
+      "overhead tricep machine"
+    ]
+  },
+  {
+    "id": "wrist-curl-machine",
+    "name": "Wrist Curl (Machine)",
+    "category": "isolation",
+    "primaryMuscles": [
+      "arms"
+    ],
+    "secondaryMuscles": [],
+    "equipment": [
+      "machine"
+    ],
+    "description": "Wrist curl on a machine for the forearms.",
+    "isMainLift": false,
+    "themeLevel": "beginner",
+    "aliases": [
+      "machine wrist curl",
+      "forearm machine"
+    ]
+  },
+  {
+    "id": "vertical-leg-press-machine",
+    "name": "Vertical Leg Press (Machine)",
+    "category": "compound",
+    "primaryMuscles": [
+      "legs",
+      "glutes"
+    ],
+    "secondaryMuscles": [],
+    "equipment": [
+      "machine"
+    ],
+    "description": "Lie on your back and press the sled straight up.",
+    "isMainLift": false,
+    "themeLevel": "beginner",
+    "aliases": [
+      "vertical leg press"
+    ]
+  },
+  {
+    "id": "seated-leg-press-machine",
+    "name": "Seated Leg Press (Machine)",
+    "category": "compound",
+    "primaryMuscles": [
+      "legs",
+      "glutes"
+    ],
+    "secondaryMuscles": [],
+    "equipment": [
+      "machine"
+    ],
+    "description": "Horizontal leg press with a weight stack.",
+    "isMainLift": false,
+    "themeLevel": "beginner",
+    "aliases": [
+      "seated leg press",
+      "horizontal leg press"
+    ]
+  },
+  {
+    "id": "single-leg-press-machine",
+    "name": "Single-Leg Press (Machine)",
+    "category": "compound",
+    "primaryMuscles": [
+      "legs",
+      "glutes"
+    ],
+    "secondaryMuscles": [],
+    "equipment": [
+      "machine"
+    ],
+    "description": "Leg press one leg at a time.",
+    "isMainLift": false,
+    "themeLevel": "beginner",
+    "aliases": [
+      "single leg press",
+      "one leg press",
+      "single leg leg press"
+    ]
+  },
+  {
+    "id": "v-squat-machine",
+    "name": "V-Squat (Machine)",
+    "category": "compound",
+    "primaryMuscles": [
+      "legs",
+      "glutes"
+    ],
+    "secondaryMuscles": [],
+    "equipment": [
+      "machine"
+    ],
+    "description": "Squat on a lever machine that travels in an arc.",
+    "isMainLift": false,
+    "themeLevel": "beginner",
+    "aliases": [
+      "v squat",
+      "v squat machine",
+      "power squat machine"
+    ]
+  },
+  {
+    "id": "reverse-hack-squat-machine",
+    "name": "Reverse Hack Squat (Machine)",
+    "category": "compound",
+    "primaryMuscles": [
+      "glutes",
+      "legs"
+    ],
+    "secondaryMuscles": [],
+    "equipment": [
+      "machine"
+    ],
+    "description": "Hack squat facing the pad to shift work to the glutes.",
+    "isMainLift": false,
+    "themeLevel": "beginner",
+    "aliases": [
+      "reverse hack squat"
+    ]
+  },
+  {
+    "id": "standing-leg-curl-machine",
+    "name": "Standing Leg Curl (Machine)",
+    "category": "isolation",
+    "primaryMuscles": [
+      "legs"
+    ],
+    "secondaryMuscles": [],
+    "equipment": [
+      "machine"
+    ],
+    "description": "Curl one leg at a time while standing.",
+    "isMainLift": false,
+    "themeLevel": "beginner",
+    "aliases": [
+      "standing leg curl",
+      "single leg curl"
+    ]
+  },
+  {
+    "id": "kneeling-leg-curl-machine",
+    "name": "Kneeling Leg Curl (Machine)",
+    "category": "isolation",
+    "primaryMuscles": [
+      "legs"
+    ],
+    "secondaryMuscles": [],
+    "equipment": [
+      "machine"
+    ],
+    "description": "Curl one leg at a time while kneeling on the machine.",
+    "isMainLift": false,
+    "themeLevel": "beginner",
+    "aliases": [
+      "kneeling leg curl"
+    ]
+  },
+  {
+    "id": "donkey-calf-raise-machine",
+    "name": "Donkey Calf Raise (Machine)",
+    "category": "isolation",
+    "primaryMuscles": [
+      "legs"
+    ],
+    "secondaryMuscles": [],
+    "equipment": [
+      "machine"
+    ],
+    "description": "Calf raise bent at the hips with the load on the lower back.",
+    "isMainLift": false,
+    "themeLevel": "beginner",
+    "aliases": [
+      "donkey calf raise",
+      "donkey calf raises"
+    ]
+  },
+  {
+    "id": "tibialis-raise-machine",
+    "name": "Tibialis Raise (Machine)",
+    "category": "isolation",
+    "primaryMuscles": [
+      "legs"
+    ],
+    "secondaryMuscles": [],
+    "equipment": [
+      "machine"
+    ],
+    "description": "Lift the toes against resistance to work the front of the shin.",
+    "isMainLift": false,
+    "themeLevel": "beginner",
+    "aliases": [
+      "tibialis raise",
+      "tib raise",
+      "tib bar"
+    ]
+  },
+  {
+    "id": "sissy-squat-machine",
+    "name": "Sissy Squat (Machine)",
+    "category": "isolation",
+    "primaryMuscles": [
+      "legs"
+    ],
+    "secondaryMuscles": [],
+    "equipment": [
+      "machine"
+    ],
+    "description": "Sissy squat with the feet and calves held by the machine.",
+    "isMainLift": false,
+    "themeLevel": "beginner",
+    "aliases": [
+      "sissy squat machine",
+      "machine sissy squat"
+    ]
+  },
+  {
+    "id": "multi-hip-machine",
+    "name": "Multi-Hip (Machine)",
+    "category": "isolation",
+    "primaryMuscles": [
+      "glutes"
+    ],
+    "secondaryMuscles": [
+      "legs"
+    ],
+    "equipment": [
+      "machine"
+    ],
+    "description": "Standing hip extension, abduction or adduction on a rotating lever.",
+    "isMainLift": false,
+    "themeLevel": "beginner",
+    "aliases": [
+      "multi hip",
+      "multi hip machine",
+      "standing hip extension machine"
+    ]
+  },
+  {
+    "id": "glute-bridge-machine",
+    "name": "Glute Bridge (Machine)",
+    "category": "compound",
+    "primaryMuscles": [
+      "glutes"
+    ],
+    "secondaryMuscles": [
+      "legs"
+    ],
+    "equipment": [
+      "machine"
+    ],
+    "description": "Bridge against a padded lever; similar to a hip thrust from the floor.",
+    "isMainLift": false,
+    "themeLevel": "beginner",
+    "aliases": [
+      "machine glute bridge",
+      "glute bridge machine"
+    ]
+  },
+  {
+    "id": "torso-rotation-machine",
+    "name": "Torso Rotation (Machine)",
+    "category": "isolation",
+    "primaryMuscles": [
+      "core"
+    ],
+    "secondaryMuscles": [],
+    "equipment": [
+      "machine"
+    ],
+    "description": "Rotate the torso against a weight stack to work the obliques.",
+    "isMainLift": false,
+    "themeLevel": "beginner",
+    "aliases": [
+      "torso rotation",
+      "rotary torso",
+      "torso twist machine"
+    ]
+  },
+  {
+    "id": "ab-coaster-machine",
+    "name": "Ab Coaster (Machine)",
+    "category": "isolation",
+    "primaryMuscles": [
+      "core"
+    ],
+    "secondaryMuscles": [],
+    "equipment": [
+      "machine"
+    ],
+    "description": "Kneel on the sliding carriage and pull the knees up.",
+    "isMainLift": false,
+    "themeLevel": "beginner",
+    "aliases": [
+      "ab coaster"
+    ]
+  },
+  {
+    "id": "decline-bench-press-smith-machine",
+    "name": "Decline Bench Press (Smith Machine)",
+    "category": "compound",
+    "primaryMuscles": [
+      "chest"
+    ],
+    "secondaryMuscles": [
+      "shoulders",
+      "arms"
+    ],
+    "equipment": [
+      "smith-machine"
+    ],
+    "description": "Decline bench press on the Smith machine.",
+    "isMainLift": false,
+    "themeLevel": "beginner",
+    "aliases": [
+      "smith decline bench",
+      "smith decline press",
+      "smith decline"
+    ]
+  },
+  {
+    "id": "close-grip-bench-press-smith-machine",
+    "name": "Close-Grip Bench Press (Smith Machine)",
+    "category": "compound",
+    "primaryMuscles": [
+      "arms"
+    ],
+    "secondaryMuscles": [
+      "chest",
+      "shoulders"
+    ],
+    "equipment": [
+      "smith-machine"
+    ],
+    "description": "Close-grip bench press on the Smith machine for the triceps.",
+    "isMainLift": false,
+    "themeLevel": "beginner",
+    "aliases": [
+      "smith close grip bench",
+      "smith close grip bench press"
+    ]
+  },
+  {
+    "id": "front-squat-smith-machine",
+    "name": "Front Squat (Smith Machine)",
+    "category": "compound",
+    "primaryMuscles": [
+      "legs"
+    ],
+    "secondaryMuscles": [
+      "glutes"
+    ],
+    "equipment": [
+      "smith-machine"
+    ],
+    "description": "Front squat on the Smith machine.",
+    "isMainLift": false,
+    "themeLevel": "beginner",
+    "aliases": [
+      "smith front squat"
+    ]
+  },
+  {
+    "id": "lunge-smith-machine",
+    "name": "Lunge (Smith Machine)",
+    "category": "compound",
+    "primaryMuscles": [
+      "legs",
+      "glutes"
+    ],
+    "secondaryMuscles": [],
+    "equipment": [
+      "smith-machine"
+    ],
+    "description": "Lunge on the Smith machine.",
+    "isMainLift": false,
+    "themeLevel": "beginner",
+    "aliases": [
+      "smith lunge",
+      "smith lunges"
+    ]
+  },
+  {
+    "id": "deadlift-smith-machine",
+    "name": "Deadlift (Smith Machine)",
+    "category": "compound",
+    "primaryMuscles": [
+      "back",
+      "legs",
+      "glutes"
+    ],
+    "secondaryMuscles": [],
+    "equipment": [
+      "smith-machine"
+    ],
+    "description": "Deadlift on the Smith machine.",
+    "isMainLift": false,
+    "themeLevel": "beginner",
+    "aliases": [
+      "smith deadlift"
+    ]
+  },
+  {
+    "id": "rack-pull-smith-machine",
+    "name": "Rack Pull (Smith Machine)",
+    "category": "compound",
+    "primaryMuscles": [
+      "back"
+    ],
+    "secondaryMuscles": [
+      "glutes",
+      "legs"
+    ],
+    "equipment": [
+      "smith-machine"
+    ],
+    "description": "Partial deadlift from the stops of the Smith machine.",
+    "isMainLift": false,
+    "themeLevel": "beginner",
+    "aliases": [
+      "smith rack pull"
+    ]
+  },
+  {
+    "id": "behind-the-neck-press-smith-machine",
+    "name": "Behind-the-Neck Press (Smith Machine)",
+    "category": "compound",
+    "primaryMuscles": [
+      "shoulders"
+    ],
+    "secondaryMuscles": [
+      "arms"
+    ],
+    "equipment": [
+      "smith-machine"
+    ],
+    "description": "Press from behind the neck on the Smith machine.",
+    "isMainLift": false,
+    "themeLevel": "beginner",
+    "aliases": [
+      "smith behind the neck press"
+    ]
+  },
+  {
+    "id": "jm-press-smith-machine",
+    "name": "JM Press (Smith Machine)",
+    "category": "compound",
+    "primaryMuscles": [
+      "arms"
+    ],
+    "secondaryMuscles": [
+      "chest"
+    ],
+    "equipment": [
+      "smith-machine"
+    ],
+    "description": "JM press on the Smith machine for the triceps.",
+    "isMainLift": false,
+    "themeLevel": "beginner",
+    "aliases": [
+      "smith jm press"
+    ]
+  },
+  {
+    "id": "chest-press-cables",
+    "name": "Chest Press (Cables)",
+    "category": "compound",
+    "primaryMuscles": [
+      "chest"
+    ],
+    "secondaryMuscles": [
+      "shoulders",
+      "arms"
+    ],
+    "equipment": [
+      "cable"
+    ],
+    "description": "Press two cable handles forward from chest height.",
+    "isMainLift": false,
+    "themeLevel": "beginner",
+    "aliases": [
+      "cable chest press",
+      "cable press",
+      "standing cable press"
+    ]
+  },
+  {
+    "id": "single-arm-row-cables",
+    "name": "Single-Arm Row (Cables)",
+    "category": "compound",
+    "primaryMuscles": [
+      "back"
+    ],
+    "secondaryMuscles": [
+      "arms"
+    ],
+    "equipment": [
+      "cable"
+    ],
+    "description": "Seated cable row one arm at a time.",
+    "isMainLift": false,
+    "themeLevel": "beginner",
+    "aliases": [
+      "single arm cable row",
+      "one arm cable row"
+    ]
+  },
+  {
+    "id": "single-arm-curl-cables",
+    "name": "Single-Arm Curl (Cables)",
+    "category": "isolation",
+    "primaryMuscles": [
+      "arms"
+    ],
+    "secondaryMuscles": [],
+    "equipment": [
+      "cable"
+    ],
+    "description": "Cable curl one arm at a time.",
+    "isMainLift": false,
+    "themeLevel": "beginner",
+    "aliases": [
+      "single arm cable curl",
+      "one arm cable curl"
+    ]
+  },
+  {
+    "id": "overhead-curl-cables",
+    "name": "Overhead Curl (Cables)",
+    "category": "isolation",
+    "primaryMuscles": [
+      "arms"
+    ],
+    "secondaryMuscles": [],
+    "equipment": [
+      "cable"
+    ],
+    "description": "Curl two high cable handles toward the ears.",
+    "isMainLift": false,
+    "themeLevel": "beginner",
+    "aliases": [
+      "overhead cable curl",
+      "high cable curl"
+    ]
+  },
+  {
+    "id": "leg-extension-cables",
+    "name": "Leg Extension (Cables)",
+    "category": "isolation",
+    "primaryMuscles": [
+      "legs"
+    ],
+    "secondaryMuscles": [],
+    "equipment": [
+      "cable"
+    ],
+    "description": "Leg extension with an ankle strap on a low cable.",
+    "isMainLift": false,
+    "themeLevel": "beginner",
+    "aliases": [
+      "cable leg extension"
+    ]
+  },
+  {
+    "id": "leg-curl-cables",
+    "name": "Leg Curl (Cables)",
+    "category": "isolation",
+    "primaryMuscles": [
+      "legs"
+    ],
+    "secondaryMuscles": [],
+    "equipment": [
+      "cable"
+    ],
+    "description": "Leg curl with an ankle strap on a low cable.",
+    "isMainLift": false,
+    "themeLevel": "beginner",
+    "aliases": [
+      "cable leg curl",
+      "cable hamstring curl"
+    ]
+  },
+  {
+    "id": "recumbent-bike",
+    "name": "Recumbent Bike",
+    "category": "cardio",
+    "primaryMuscles": [
+      "legs"
+    ],
+    "secondaryMuscles": [],
+    "equipment": [
+      "machine"
+    ],
+    "description": "Stationary bike with a reclined seat. Track time and distance.",
+    "isMainLift": false,
+    "themeLevel": "beginner",
+    "trackingType": "cardio",
+    "aliases": [
+      "recumbent bike",
+      "recumbent cycle"
+    ]
+  },
+  {
+    "id": "spin-bike",
+    "name": "Spin Bike",
+    "category": "cardio",
+    "primaryMuscles": [
+      "legs"
+    ],
+    "secondaryMuscles": [],
+    "equipment": [
+      "machine"
+    ],
+    "description": "Indoor cycling bike. Track time and distance.",
+    "isMainLift": false,
+    "themeLevel": "beginner",
+    "trackingType": "cardio",
+    "aliases": [
+      "spin bike",
+      "spin class",
+      "peloton"
+    ]
+  },
+  {
+    "id": "arc-trainer",
+    "name": "Arc Trainer",
+    "category": "cardio",
+    "primaryMuscles": [
+      "legs",
+      "glutes"
+    ],
+    "secondaryMuscles": [],
+    "equipment": [
+      "machine"
+    ],
+    "description": "Low-impact cross trainer. Track time and distance.",
+    "isMainLift": false,
+    "themeLevel": "beginner",
+    "trackingType": "cardio",
+    "aliases": [
+      "arc trainer"
+    ]
+  },
+  {
+    "id": "versaclimber",
+    "name": "VersaClimber",
+    "category": "cardio",
+    "primaryMuscles": [
+      "legs"
+    ],
+    "secondaryMuscles": [
+      "arms",
+      "back"
+    ],
+    "equipment": [
+      "machine"
+    ],
+    "description": "Vertical climbing machine. Track time and distance.",
+    "isMainLift": false,
+    "themeLevel": "beginner",
+    "trackingType": "cardio",
+    "aliases": [
+      "versaclimber",
+      "versa climber"
+    ]
+  },
+  {
+    "id": "curved-treadmill",
+    "name": "Curved Treadmill",
+    "category": "cardio",
+    "primaryMuscles": [
+      "legs"
+    ],
+    "secondaryMuscles": [],
+    "equipment": [
+      "machine"
+    ],
+    "description": "Self-powered treadmill. Track time and distance.",
+    "isMainLift": false,
+    "themeLevel": "beginner",
+    "trackingType": "cardio",
+    "aliases": [
+      "curved treadmill",
+      "manual treadmill",
+      "woodway"
+    ]
   }
 ]

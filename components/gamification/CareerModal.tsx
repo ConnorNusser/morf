@@ -2,7 +2,7 @@
 // image), then records, muscles, activity and achievements.
 import AchievementBadge from '@/components/gamification/AchievementBadge';
 import AchievementModal, { AchievementModalItem } from '@/components/gamification/AchievementModal';
-import BodyGraph from '@/components/gamification/BodyGraph';
+import MuscleMap from '@/components/gamification/MuscleMap';
 import MuscleDetailSheet from '@/components/gamification/MuscleDetailSheet';
 import IconButton from '@/components/IconButton';
 import { Text, useInk } from '@/components/Themed';
@@ -327,41 +327,12 @@ function ConsistencyView({ heatmap, unit }: { heatmap: TrainingHeatmap; unit: st
   );
 }
 
-// ---- Your body: 16-region body graph; tap a muscle for detail ----
+// ---- Your body: tap a muscle for detail ----
 function BodySection({ regions, unit, onLeave }: { regions: RegionState[]; unit: WeightUnit; onLeave: () => void }) {
-  const router = useRouter();
-  const trainRegion = useTrainRegion();
-  const [selected, setSelected] = useState<RegionState | null>(null);
-
   return (
     <View>
-      <SectionLabel>Your body</SectionLabel>
-      {regions.length === 0 ? (
-        <EmptyState
-          icon="body-outline"
-          title="Add your bodyweight"
-          subtitle="Muscle ranks are relative to bodyweight. Set it in Profile to see yours."
-          cta={{
-            label: 'Open Profile',
-            onPress: () => {
-              onLeave();
-              router.push('/profile');
-            },
-          }}
-        />
-      ) : (
-        <BodyGraph regions={regions} onRegionPress={setSelected} />
-      )}
-      <MuscleDetailSheet
-        region={selected}
-        unit={unit}
-        onClose={() => setSelected(null)}
-        onTrain={r => {
-          setSelected(null);
-          onLeave(); // the Career modal would otherwise cover the Workout tab
-          trainRegion(r.region);
-        }}
-      />
+      <SectionLabel>Muscle ranks</SectionLabel>
+      <MuscleMap regions={regions} unit={unit} onLeave={onLeave} />
     </View>
   );
 }

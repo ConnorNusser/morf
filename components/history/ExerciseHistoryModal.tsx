@@ -1,4 +1,5 @@
 // Every session of one exercise, newest first, with its best 1RM and sets.
+import LiftRankCard from '@/components/history/LiftRankCard';
 import { dayKeyOf } from '@/components/history/liftSeries';
 import { Text, useInk } from '@/components/Themed';
 import Badge from '@/components/ui/Badge';
@@ -6,6 +7,7 @@ import ScreenModal from '@/components/ui/ScreenModal';
 import SectionLabel from '@/components/ui/SectionLabel';
 import StatStrip from '@/components/ui/StatStrip';
 import { OneRMCalculator } from '@/lib/data/strengthStandards';
+import { rankLift, RankProfile } from '@/lib/history/liftRank';
 import { formatFullDate } from '@/lib/ui/formatters';
 import { screenGutter, space, trend as trendColor } from '@/lib/ui/tokens';
 import { formatSet } from '@/lib/utils/utils';
@@ -16,6 +18,7 @@ import { ScrollView, StyleSheet, View } from 'react-native';
 interface ExerciseHistoryModalProps {
   exercise: ExerciseWithMax | null;
   weightUnit: WeightUnit;
+  grading?: RankProfile | null;
   onClose: () => void;
 }
 
@@ -34,7 +37,7 @@ interface Session {
   isBest: boolean;
 }
 
-function ExerciseHistoryModal({ exercise, weightUnit, onClose }: ExerciseHistoryModalProps) {
+function ExerciseHistoryModal({ exercise, weightUnit, grading = null, onClose }: ExerciseHistoryModalProps) {
   const ink = useInk();
 
   const sessions = useMemo<Session[]>(() => {
@@ -95,13 +98,21 @@ function ExerciseHistoryModal({ exercise, weightUnit, onClose }: ExerciseHistory
     return { change, firstDate: first.date };
   }, [sessions]);
 
+  const rank = useMemo(
+    () => (exercise && grading ? rankLift(exercise.id, exercise.history, grading) : null),
+    [exercise, grading],
+  );
+
   if (!exercise) return null;
 
   return (
     <ScreenModal visible onClose={onClose} title={exercise.name}>
       <ScrollView contentContainerStyle={styles.content} showsVerticalScrollIndicator={false}>
+        <LiftRankCard exerciseId={exercise.id} rank={rank} profile={grading} unit={weightUnit} />
+
         {exercise.estimated1RM > 0 && (
           <StatStrip
+            style={styles.stats}
             items={[
               { value: `${exercise.estimated1RM} ${weightUnit}`, label: 'Estimated 1RM' },
               { value: `${exercise.maxWeight} ${weightUnit} × ${exercise.maxReps}`, label: 'Best set' },
@@ -159,6 +170,7 @@ export default React.memo(ExerciseHistoryModal);
 
 const styles = StyleSheet.create({
   content: { paddingHorizontal: screenGutter, paddingTop: space.lg, paddingBottom: space.section },
+  stats: { marginTop: space.section },
   trend: { marginTop: space.md },
   heading: { marginTop: space.section, marginBottom: space.xs },
   row: { gap: space.xs, paddingVertical: space.md, borderBottomWidth: StyleSheet.hairlineWidth },

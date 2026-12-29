@@ -4,7 +4,7 @@ import Card from '@/components/Card';
 import BodyGraph from '@/components/gamification/BodyGraph';
 import { Text } from '@/components/Themed';
 import { regionMeta } from '@/lib/data/bodyRegions';
-import { getTierColor } from '@/lib/data/strengthStandards';
+import TierBadge from '@/components/TierBadge';
 import { tierUpGraphStates } from '@/lib/gamification/bodyGraphDisplay';
 import { RegionTierUp } from '@/lib/gamification/sessionRewards';
 import { space } from '@/lib/ui/tokens';
@@ -26,9 +26,7 @@ export default function MuscleTierUpRow({ tierUps }: { tierUps: RegionTierUp[] }
               <Text variant="body" tone="primary" style={styles.name}>
                 {regionMeta(t.region).label}
               </Text>
-              <Text variant="body" weight="bold" style={{ color: getTierColor(t.to) }}>
-                {t.from ? `${t.from} → ${t.to}` : t.to}
-              </Text>
+              <TierBadge tier={t.to} variant="text" showTooltip={false} />
             </View>
           ))}
         </View>

@@ -7,18 +7,22 @@ import { Text, useInk } from '@/components/Themed';
 import BottomSheet from '@/components/ui/BottomSheet';
 import Divider from '@/components/ui/Divider';
 import SectionLabel from '@/components/ui/SectionLabel';
+import SoftBar from '@/components/ui/SoftBar';
 import { useTheme } from '@/contexts/ThemeContext';
 import { regionMeta } from '@/lib/data/bodyRegions';
 import { RegionState } from '@/lib/gamification/bodyGraph';
 import {
-  formatE1rm,
+  formatBest,
+  formatGain,
   formatNextTierLine,
   formatSetsPerWeek,
   ordinal,
   SETS_TARGET,
   setsBar,
 } from '@/lib/gamification/bodyGraphDisplay';
+import { prettyTier } from '@/lib/gamification/strengthDisplay';
 import { formatRelativeDate } from '@/lib/ui/formatters';
+import { tierFoil } from '@/lib/ui/tierFoil';
 import { radius, screenGutter, space } from '@/lib/ui/tokens';
 import { getExercise } from '@/lib/workout/exerciseCatalog';
 import { WeightUnit } from '@/types';
@@ -60,7 +64,7 @@ function SheetBody({ state, unit, onTrain }: { state: RegionState; unit: WeightU
         {state.tier && <TierBadge tier={state.tier} size="medium" variant="text" showTooltip={false} />}
       </View>
       <Text variant="meta" tone="muted">
-        {state.percentile !== null ? `${ordinal(state.percentile)} percentile` : 'Not ranked yet. Shows training volume only.'}
+        {state.percentile !== null ? `${ordinal(state.percentile)} percentile` : 'Not ranked yet. Log a lift that targets this muscle.'}
       </Text>
 
       {state.next && (
@@ -108,13 +112,16 @@ function SheetBody({ state, unit, onTrain }: { state: RegionState; unit: WeightU
             <View key={lift.exerciseId}>
               {i > 0 && <Divider />}
               <View style={styles.liftRow}>
-                <View style={styles.flex}>
-                  <Text variant="body" tone="primary" numberOfLines={1}>
+                <View style={styles.lift}>
+                  <Text variant="body" weight="medium" tone="primary" numberOfLines={1}>
                     {exerciseName(lift.exerciseId)}
                   </Text>
-                  <Text variant="meta" tone="muted">
-                    {formatE1rm(lift.bestE1rmLbs, unit)} e1RM · {ordinal(lift.percentile)} percentile
+                  <Text variant="meta" tone="secondary" style={styles.tabular}>
+                    {formatBest(lift.metric, lift.best, unit)}
+                    {lift.next ? ` · ${formatGain(lift.metric, lift.next.delta, unit)} to ${prettyTier(lift.next.tier)}` : ''}
                   </Text>
+                  <SoftBar progress={lift.percentile / 100} color={tierFoil(Math.max(1, lift.percentile)).light} height={4} />
+                  {lift.estimate ? <Text variant="meta" tone="muted">Estimate, counts half</Text> : null}
                 </View>
                 <TierBadge tier={lift.tier} size="medium" variant="text" showTooltip={false} />
               </View>
@@ -133,6 +140,8 @@ const BAR_HEIGHT = 8;
 const styles = StyleSheet.create({
   content: { paddingHorizontal: screenGutter, paddingTop: space.sm, paddingBottom: space.lg },
   flex: { flex: 1 },
+  lift: { flex: 1, gap: space.xs },
+  tabular: { fontVariant: ['tabular-nums'] },
   header: { flexDirection: 'row', alignItems: 'center', gap: space.md },
   tightLabel: { marginBottom: space.xs },
   section: { marginTop: space.section },

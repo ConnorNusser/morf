@@ -3,6 +3,8 @@ import ExerciseHistoryModal from "@/components/history/ExerciseHistoryModal";
 import YourLifts from "@/components/history/YourLifts";
 import { buildPRDays } from "@/components/history/prSessions";
 import TotalClubCard from "@/components/history/TotalClubCard";
+import Card from "@/components/Card";
+import MuscleMap from "@/components/gamification/MuscleMap";
 import SessionsFeed from "@/components/history/SessionsFeed";
 import WorkoutDetailModal from "@/components/history/WorkoutDetailModal";
 import MonthlyTrendsModal from "@/components/MonthlyTrendsModal";
@@ -17,6 +19,7 @@ import { useCustomExercises } from "@/contexts/CustomExercisesContext";
 import { useTheme } from "@/contexts/ThemeContext";
 import { useUser } from "@/contexts/UserContext";
 import { getStrengthTier } from "@/lib/data/strengthStandards";
+import { computeBodyGraph } from "@/lib/gamification/bodyGraph";
 import { attributeAchievements } from "@/lib/history/achievementAttribution";
 import { buildExerciseStats } from "@/lib/history/exerciseStats";
 import { computeExerciseTrend } from "@/lib/history/exerciseTrend";
@@ -249,6 +252,18 @@ export default function HistoryScreen() {
     [bodyweightLbs, gender, userProfile?.age],
   );
 
+  const regions = useMemo(
+    () =>
+      grading
+        ? computeBodyGraph(workouts, {
+            bodyWeightLbs: grading.bodyweightLbs,
+            gender: grading.gender,
+            age: grading.age,
+          })
+        : [],
+    [workouts, grading],
+  );
+
   const liftsWithData = useMemo(() => {
     const query = exerciseSearch.trim().toLowerCase();
     const filtered = query
@@ -316,6 +331,9 @@ export default function HistoryScreen() {
             {workouts.length > 0 && (
               <React.Fragment key={replayKey}>
                 <OverallStatsCard stats={overallStats} animateFrom={replayFrom} />
+                <Card title="Muscle ranks">
+                  <MuscleMap regions={regions} unit={weightUnit} />
+                </Card>
                 <TotalClubCard workouts={workouts} />
                 {userProgress.length > 0 && (
                   <View style={styles.section}>
@@ -476,6 +494,7 @@ export default function HistoryScreen() {
       <ExerciseHistoryModal
         exercise={selectedExercise}
         weightUnit={weightUnit}
+        grading={grading}
         onClose={() => setSelectedExercise(null)}
       />
     </SafeAreaView>

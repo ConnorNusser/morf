@@ -114,11 +114,28 @@ function equipRank(e: IndexedExercise): number {
   return i === -1 ? EQUIPMENT_PRIORITY.length : i;
 }
 
+// Names whose usual variant isn't the one the equipment order would pick.
+const PLAIN_NAME_DEFAULTS: Record<string, string> = {
+  'leg extension': 'leg-extension-machine',
+  'leg curl': 'leg-curl-machine',
+  'chest press': 'bench-press-machine',
+  'sissy squat': 'sissy-squat-bodyweight',
+  pullover: 'dumbbell-pullover-dumbbells',
+};
+const plainDefaults = new Map<string, string>();
+function plainDefault(qKey: string): string | undefined {
+  if (!plainDefaults.size) {
+    for (const [name, id] of Object.entries(PLAIN_NAME_DEFAULTS)) plainDefaults.set(matchKey(name), id);
+  }
+  return plainDefaults.get(qKey);
+}
+
 // Rank: the user's history first, then a direct name hit over an alias hit, then the usual equipment,
 // then the plainest form (so "(Machine)" beats "(Smith Machine)" for a bare "machine").
 function prefer(matches: IndexedExercise[], qKey: string, usage: ExerciseUsage): IndexedExercise {
   const score = (e: IndexedExercise) => usage.get(e.id) ?? 0;
-  const direct = (e: IndexedExercise) => (e.baseKey === qKey ? 0 : 1);
+  const usual = plainDefault(qKey);
+  const direct = (e: IndexedExercise) => (e.id === usual ? -1 : e.baseKey === qKey ? 0 : 1);
   return [...matches].sort(
     (a, b) =>
       score(b) - score(a) ||

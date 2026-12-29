@@ -1,4 +1,4 @@
-import { regionsInView, REGION_PATHS } from '@/components/gamification/bodyGraphPaths';
+import { regionsInView } from '@/components/gamification/bodyGraphPaths';
 import { ALL_BODY_REGIONS, BODY_REGIONS } from '@/lib/data/bodyRegions';
 import { NextTierTarget } from '@/lib/gamification/bodyGraph';
 import {
@@ -33,13 +33,16 @@ describe('regionFill', () => {
 });
 
 describe('next-tier line', () => {
-  const next: NextTierTarget = { tier: 'A-', exerciseId: 'bench', targetE1rmLbs: 250, deltaLbs: 11.2 };
+  const next: NextTierTarget = { tier: 'A-', exerciseId: 'bench', metric: 'e1rm', target: 250, delta: 11.2 };
   it('rounds up to whole lb', () => {
-    expect(formatNextTierLine(next, 'Bench Press (Barbell)', 'lbs')).toBe('+12 lb on Bench Press (Barbell) → A-');
+    expect(formatNextTierLine(next, 'Bench Press (Barbell)', 'lbs')).toBe('Add 12 lb to your Bench Press (Barbell) 1RM to reach A−');
   });
   it('converts to kg and rounds up to 0.5', () => {
     // 11.2 lb = 5.08 kg → 5.5
-    expect(formatNextTierLine(next, 'Bench Press (Barbell)', 'kg')).toBe('+5.5 kg on Bench Press (Barbell) → A-');
+    expect(formatNextTierLine(next, 'Bench Press (Barbell)', 'kg')).toBe('Add 5.5 kg to your Bench Press (Barbell) 1RM to reach A−');
+  });
+  it('counts reps for bodyweight lifts', () => {
+    expect(formatNextTierLine({ ...next, metric: 'reps', target: 14, delta: 1 }, 'Pull-up', 'lbs')).toBe('Do 1 more rep of Pull-up to reach A−');
   });
   it('never shows zero', () => {
     expect(roundDelta(0.1, 'lbs')).toBe(1);
@@ -100,17 +103,14 @@ describe('copy', () => {
   });
 });
 
-describe('body graph paths', () => {
-  it('draws every region in the view(s) its metadata names', () => {
+describe('body graph figures', () => {
+  it.each(['male', 'female'] as const)('draws every muscle on the %s body, and nothing unknown', sex => {
+    const front = regionsInView('front', sex);
+    const back = regionsInView('back', sex);
     for (const meta of BODY_REGIONS) {
-      const front = regionsInView('front').includes(meta.id);
-      const back = regionsInView('back').includes(meta.id);
-      expect([meta.id, front, back]).toEqual([meta.id, meta.view !== 'back', meta.view !== 'front']);
+      if (meta.view !== 'back') expect(front).toContain(meta.id);
+      if (meta.view !== 'front') expect(back).toContain(meta.id);
     }
-  });
-  it('only draws known regions', () => {
-    for (const view of ['front', 'back'] as const) {
-      for (const r of Object.keys(REGION_PATHS[view])) expect(ALL_BODY_REGIONS).toContain(r);
-    }
+    for (const r of [...front, ...back]) expect(ALL_BODY_REGIONS).toContain(r);
   });
 });

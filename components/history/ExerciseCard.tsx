@@ -3,23 +3,17 @@
 import { Text, useInk } from '@/components/Themed';
 import TierBadge from '@/components/TierBadge';
 import MiniBars from '@/components/ui/MiniBars';
-import { calculateStrengthPercentile, FEMALE_STANDARDS, MALE_STANDARDS } from '@/lib/data/strengthStandards';
+import { RankProfile, rankLift } from '@/lib/history/liftRank';
 import { computeExerciseTrend } from '@/lib/history/exerciseTrend';
 import { space, trend as trendColor } from '@/lib/ui/tokens';
-import { convertWeight, ExerciseWithMax, Gender, WeightUnit } from '@/types';
+import { ExerciseWithMax, WeightUnit } from '@/types';
 import React, { useMemo } from 'react';
 import { StyleSheet, TouchableOpacity, View } from 'react-native';
-
-export interface ExerciseGrading {
-  bodyweightLbs: number;
-  gender: Gender;
-  age?: number;
-}
 
 interface ExerciseCardProps {
   exercise: ExerciseWithMax;
   weightUnit: WeightUnit;
-  grading?: ExerciseGrading | null;
+  grading?: RankProfile | null;
   onPress: (exercise: ExerciseWithMax) => void;
 }
 
@@ -36,16 +30,11 @@ function ExerciseCard({ exercise, weightUnit, grading, onPress }: ExerciseCardPr
     [exercise.history, weightUnit, isBodyweight]
   );
 
-  // Null for bodyweight lifts and lifts without a published standard.
-  const percentile = useMemo(() => {
-    if (isBodyweight || !grading || exercise.estimated1RM <= 0) return null;
-    const standards = grading.gender === 'female' ? FEMALE_STANDARDS : MALE_STANDARDS;
-    if (!standards[exercise.id]) return null;
-    const lbs = convertWeight(exercise.estimated1RM, weightUnit, 'lbs');
-    return Math.round(
-      calculateStrengthPercentile(lbs, grading.bodyweightLbs, grading.gender, exercise.id, grading.age)
-    );
-  }, [exercise.id, exercise.estimated1RM, isBodyweight, grading, weightUnit]);
+  // Null for lifts without standards, or when the profile can't be graded.
+  const rank = useMemo(
+    () => (grading ? rankLift(exercise.id, exercise.history, grading) : null),
+    [exercise.id, exercise.history, grading]
+  );
 
   return (
     <TouchableOpacity
@@ -82,8 +71,8 @@ function ExerciseCard({ exercise, weightUnit, grading, onPress }: ExerciseCardPr
       </Text>
       {/* Reserved even when ungraded so the values line up. */}
       <View style={styles.mark}>
-        {percentile != null ? (
-          <TierBadge percentile={percentile} size="medium" variant="text" showTooltip={false} />
+        {rank ? (
+          <TierBadge tier={rank.tier} size="medium" variant="text" showTooltip={false} />
         ) : null}
       </View>
     </TouchableOpacity>

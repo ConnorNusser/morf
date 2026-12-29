@@ -2,11 +2,11 @@
 import {
   AGE_ADJUSTMENT_FACTORS,
   calculateStrengthPercentile,
-  FEMALE_STANDARDS,
   getAgeCategory,
   getStrengthTier,
-  MALE_STANDARDS,
   OneRMCalculator,
+  standardFor,
+  standardsSex,
   StrengthTier,
   TIER_THRESHOLDS,
   epleyFactor,
@@ -94,7 +94,7 @@ export function gradeE1rm(
   unit: WeightUnit,
   grading: LiftGrading,
 ): TierGrade | undefined {
-  const standards = grading.gender === 'female' ? FEMALE_STANDARDS[id] : MALE_STANDARDS[id];
+  const standards = standardFor(id, standardsSex(grading.gender));
   if (!standards || e1rmInLbs <= 0) return undefined;
 
   const toDisplay = (lbs: number) => Math.round(convertWeight(lbs, 'lbs', unit));

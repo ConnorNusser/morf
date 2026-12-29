@@ -1,8 +1,10 @@
 // Presentation helpers for the body graph UI (BodyGraph, MuscleDetailSheet,
-// LaggingMuscleCard, MuscleTierUpRow). Pure, so the copy and fill rules are
+// MuscleTierUpRow). Pure, so the copy and fill rules are
 // unit-tested without rendering.
 import { BodyRegion, regionMeta } from '@/lib/data/bodyRegions';
 import { StrengthTier } from '@/lib/data/strengthStandards';
+import { prettyTier } from './strengthDisplay';
+import { RankMetric } from '@/lib/history/liftRank';
 import { convertWeight, WeightUnit } from '@/types';
 import { NextTierTarget, RegionState, TrainingLevel } from './bodyGraph';
 
@@ -10,7 +12,7 @@ import { NextTierTarget, RegionState, TrainingLevel } from './bodyGraph';
 
 export type RegionFill =
   | { kind: 'tier'; tier: StrengthTier }
-  | { kind: 'volume'; intensity: number } // 0..1 stripe strength
+  | { kind: 'volume'; intensity: number } // 0..1
   | { kind: 'untrained' };
 
 const VOLUME_INTENSITY: Record<Exclude<TrainingLevel, 'none'>, number> = {
@@ -19,7 +21,7 @@ const VOLUME_INTENSITY: Record<Exclude<TrainingLevel, 'none'>, number> = {
   high: 1,
 };
 
-// Ranked → tier color; unranked with recent volume → hatch scaled by volume;
+// Ranked → tier color; unranked with recent volume → neutral wash scaled by volume;
 // otherwise dim neutral.
 export function regionFill(state: Pick<RegionState, 'tier' | 'training'> | undefined): RegionFill {
   if (!state) return { kind: 'untrained' };
@@ -41,9 +43,25 @@ export function unitLabel(unit: WeightUnit): string {
   return unit === 'kg' ? 'kg' : 'lb';
 }
 
-// "+12 lb on Bench Press (Barbell) → A-"
+const countReps = (n: number): string => `${n} ${n === 1 ? 'rep' : 'reps'}`;
+
+/** "12 lb" / "5.5 kg" / "2 reps": how much more a lift needs. */
+export function formatGain(metric: RankMetric, delta: number, unit: WeightUnit): string {
+  return metric === 'reps' ? countReps(Math.max(1, Math.ceil(delta))) : `${roundDelta(delta, unit)} ${unitLabel(unit)}`;
+}
+
+/** "225 lb 1RM" / "14 reps" / "245 lb with bodyweight". */
+export function formatBest(metric: RankMetric, best: number, unit: WeightUnit): string {
+  if (metric === 'reps') return countReps(best);
+  return `${formatE1rm(best, unit)} ${metric === 'total' ? '1RM with bodyweight' : '1RM'}`;
+}
+
+// "Add 12 lb to your Bench Press 1RM to reach A-"
 export function formatNextTierLine(next: NextTierTarget, exerciseName: string, unit: WeightUnit): string {
-  return `+${roundDelta(next.deltaLbs, unit)} ${unitLabel(unit)} on ${exerciseName} → ${next.tier}`;
+  const gain = formatGain(next.metric, next.delta, unit);
+  return next.metric === 'reps'
+    ? `Do ${gain.replace(' ', ' more ')} of ${exerciseName} to reach ${prettyTier(next.tier)}`
+    : `Add ${gain} to your ${exerciseName} 1RM to reach ${prettyTier(next.tier)}`;
 }
 
 // ---- Weekly sets vs. the 10–20 hypertrophy band ----

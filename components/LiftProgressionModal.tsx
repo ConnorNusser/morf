@@ -1,11 +1,11 @@
 // One lift in depth: current 1RM and rank, the 1RM chart, projections, the
 // weights for higher ranks, and every logged session.
 import InteractiveProgressChart from '@/components/InteractiveProgressChart';
-import ProgressionIndicator from '@/components/ProgressionIndicator';
 import { Text } from '@/components/Themed';
 import TierBadge from '@/components/TierBadge';
 import EmptyState from '@/components/ui/EmptyState';
 import ScreenModal from '@/components/ui/ScreenModal';
+import RankTargets from '@/components/ui/RankTargets';
 import SectionLabel from '@/components/ui/SectionLabel';
 import SoftBar from '@/components/ui/SoftBar';
 import StatRow from '@/components/ui/StatRow';
@@ -180,14 +180,12 @@ function Detail({
       ) : null}
 
       <View style={styles.section}>
-        <SectionLabel style={styles.heading}>Weight for each rank</SectionLabel>
-        <ProgressionIndicator
-          currentOneRM={bestLbs}
-          bodyWeight={bodyweightLbs}
-          gender={profile.gender}
-          age={profile.age}
-          liftId={liftId}
-          weightUnit={unit}
+        <SectionLabel style={styles.heading}>What each rank takes</SectionLabel>
+        <RankTargets
+          exerciseId={liftId}
+          rank={{ metric: 'e1rm', best: bestLbs }}
+          profile={{ bodyweightLbs, gender: profile.gender, age: profile.age }}
+          unit={unit}
         />
       </View>
 
