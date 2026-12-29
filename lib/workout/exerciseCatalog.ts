@@ -31,6 +31,7 @@ export const getAvailableExercises = (userPercentile: number): Exercise[] => {
 
   const userThemeLevel = getUserThemeLevel(userPercentile);
   const themeOrder: Record<ThemeLevel, number> = {
+    dark: 1,
     beginner: 1,
     beginner_dark: 1,
     intermediate: 2,

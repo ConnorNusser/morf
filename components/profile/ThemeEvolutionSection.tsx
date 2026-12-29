@@ -4,6 +4,7 @@ import { SettingsGroup, SettingsRow } from '@/components/profile/SettingsList';
 import { Text } from '@/components/Themed';
 import SectionLabel from '@/components/ui/SectionLabel';
 import ThemeLight from '@/components/ui/ThemeLight';
+import ThemeSwitch from '@/components/ui/ThemeSwitch';
 import { useTheme } from '@/contexts/ThemeContext';
 import { useSound } from '@/hooks/useSound';
 import { getThemeDisplayName, getThemeRequirement, isThemeUnlocked } from '@/lib/storage/userProfile';
@@ -12,7 +13,7 @@ import { inkColor, radius, screenGutter, space } from '@/lib/ui/tokens';
 import playHapticFeedback from '@/lib/utils/haptic';
 import { Ionicons } from '@expo/vector-icons';
 import React from 'react';
-import { ScrollView, StyleSheet, Switch, TouchableOpacity, View } from 'react-native';
+import { ScrollView, StyleSheet, TouchableOpacity, View } from 'react-native';
 
 const THEME_LIST = Object.values(themes);
 const CARD_WIDTH = 148;
@@ -83,19 +84,14 @@ export default function ThemeEvolutionSection({ overall }: { overall?: number })
           />
         ))}
       </ScrollView>
-      <SettingsGroup>
-        <SettingsRow
-          label="Background light"
-          right={
-            <Switch
-              value={gradientEnabled}
-              onValueChange={setGradientEnabled}
-              trackColor={{ false: currentTheme.colors.border, true: currentTheme.colors.primary }}
-              accessibilityLabel="Background light"
-            />
-          }
-        />
-      </SettingsGroup>
+      {currentTheme.light.length > 0 ? (
+        <SettingsGroup>
+          <SettingsRow
+            label="Background light"
+            right={<ThemeSwitch value={gradientEnabled} onValueChange={setGradientEnabled} label="Background light" />}
+          />
+        </SettingsGroup>
+      ) : null}
     </View>
   );
 }

@@ -3,7 +3,7 @@ import { ThemeLevel } from "@/types";
 export { ThemeLevel };
 
 /** The themes people can pick. Other ThemeLevel ids are retired (see resolveTheme). */
-export type ActiveTheme = "beginner" | "intermediate" | "advanced" | "elite" | "god";
+export type ActiveTheme = "dark" | "beginner" | "intermediate" | "advanced" | "elite" | "god";
 
 export interface ThemeFonts {
   regular: string;
@@ -40,7 +40,7 @@ export interface Theme {
   /** Two hues lighting the ground (components/ui/ThemeLight). Placement, not just hue, sets themes apart. */
   light: Glow[];
   /** Ionicons glyph that stands for the theme. */
-  emblem: "flame" | "leaf" | "water" | "moon" | "trophy";
+  emblem: "contrast" | "flame" | "leaf" | "water" | "moon" | "trophy";
   reward: RewardEffect;
 }
 
@@ -51,10 +51,28 @@ const fonts: ThemeFonts = {
   bold: "Raleway_700Bold",
 };
 
-// One theme per strength tier you can reach. Text stays neutral and the primary is
+// Dark, open to everyone, then one theme per strength tier you can reach. Text stays neutral and the primary is
 // for actions; each theme owns a tinted ground, a pair of lights, an emblem and a
 // reward effect.
 export const themes: Record<ActiveTheme, Theme> = {
+  // Dark: plain charcoal and white, no light. Open to everyone.
+  dark: {
+    name: "dark",
+    colors: {
+      background: "#111113",
+      text: "#F4F4F5",
+      primary: "#F4F4F5",
+      secondary: "#1C1C1E",
+      accent: "#A1A1AA",
+      surface: "#1C1C1E",
+      border: "#2C2C2E",
+    },
+    fonts,
+    borderRadius: 16,
+    light: [],
+    emblem: "contrast",
+    reward: "confetti",
+  },
   // Ember: everyone starts here. Coals below, smoke-red above.
   beginner: {
     name: "beginner",

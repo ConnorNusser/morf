@@ -30,6 +30,7 @@ export const THEME_CONFIG: Record<ActiveTheme, {
   requiredPercentile: number;
   description: string;
 }> = {
+  dark: { displayName: 'Dark', requiredPercentile: 0, description: 'Available to everyone' },
   beginner: { displayName: 'Ember', requiredPercentile: 0, description: 'Available to everyone' },
   intermediate: { displayName: 'Grove', requiredPercentile: tierFloorPercentile('C'), description: 'Reach C strength' },
   advanced: { displayName: 'Tide', requiredPercentile: tierFloorPercentile('B'), description: 'Reach B strength' },

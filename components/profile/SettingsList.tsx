@@ -2,14 +2,14 @@
 // Rows navigate (onPress), expand in place (children), or hold a control (right).
 import { Text, useInk } from '@/components/Themed';
 import SectionLabel from '@/components/ui/SectionLabel';
-import { useTheme } from '@/contexts/ThemeContext';
+import ThemeSwitch from '@/components/ui/ThemeSwitch';
 import { useExpandToggle } from '@/hooks/useExpandToggle';
 import { cardPad, cardSurface } from '@/lib/ui/status';
 import { danger, space } from '@/lib/ui/tokens';
 import playHapticFeedback from '@/lib/utils/haptic';
 import { Ionicons } from '@expo/vector-icons';
 import React from 'react';
-import { StyleSheet, Switch, TouchableOpacity, View } from 'react-native';
+import { StyleSheet, TouchableOpacity, View } from 'react-native';
 
 export function SettingsGroup({ title, children }: { title?: string; children: React.ReactNode }) {
   return (
@@ -72,21 +72,19 @@ interface SettingsSwitchProps {
 }
 
 export function SettingsSwitch({ label, description, value, onChange }: SettingsSwitchProps) {
-  const { currentTheme } = useTheme();
   return (
     <View style={styles.switchRow}>
       <View style={styles.text}>
         <Text variant="body" tone="primary">{label}</Text>
         {description ? <Text variant="meta" tone="muted">{description}</Text> : null}
       </View>
-      <Switch
+      <ThemeSwitch
         value={value}
         onValueChange={on => {
           playHapticFeedback('selection', false);
           onChange(on);
         }}
-        trackColor={{ false: currentTheme.colors.border, true: currentTheme.colors.primary }}
-        accessibilityLabel={label}
+        label={label}
       />
     </View>
   );
