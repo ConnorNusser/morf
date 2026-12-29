@@ -1,19 +1,18 @@
 // Editable workout draft (source of truth); check-off-first logging. Each
-// exercise has an options menu (⋯ → bottom sheet) for reordering and removal.
+// exercise has an options menu (⋯ → sheet) for reordering and removal.
 import { Text, useInk } from '@/components/Themed';
-import BottomSheet from '@/components/ui/BottomSheet';
-import SectionLabel from '@/components/ui/SectionLabel';
+import ActionSheet, { type SheetAction } from '@/components/workout/ActionSheet';
 import { useTheme } from '@/contexts/ThemeContext';
 import { formatCompact } from '@/lib/gamification/careerStats';
-import { danger, radius, screenGutter, space, tint, track, trend } from '@/lib/ui/tokens';
+import { plural } from '@/lib/ui/plural';
+import { statusAccent, surface } from '@/lib/ui/status';
+import { radius, screenGutter, space, tint } from '@/lib/ui/tokens';
 import playHapticFeedback from '@/lib/utils/haptic';
 import { DraftExercise, DraftSet, WorkoutDraft, isTimedDraftExercise, totalSets, totalVolume } from '@/lib/workout/workoutDraft';
 import { WeightUnit } from '@/types';
 import { Ionicons } from '@expo/vector-icons';
 import React, { useState } from 'react';
 import { ScrollView, StyleSheet, TouchableOpacity, View as RNView } from 'react-native';
-
-const DONE_GREEN = trend.up;
 
 interface EditableWorkoutProps {
   draft: WorkoutDraft;
@@ -45,229 +44,199 @@ function fmtHold(seconds: number): string {
   return `${Math.floor(seconds / 60)}:${String(seconds % 60).padStart(2, '0')}`;
 }
 
-/** Duration cell for timed exercises — spans the weight+reps columns. */
-function TimeField({ seconds, active, onPress, theme }: {
-  seconds: number;
-  active: boolean;
-  onPress: () => void;
-  theme: ReturnType<typeof useTheme>['currentTheme'];
-}) {
-  return (
-    <TouchableOpacity
-      style={[
-        styles.field,
-        styles.timeField,
-        { borderBottomColor: active ? theme.colors.primary : theme.colors.border },
-        active && { backgroundColor: tint(theme.colors.primary) },
-      ]}
-      onPress={onPress}
-      activeOpacity={0.6}
-    >
-      <Text variant="emphasis" tone="primary" style={styles.timeText}>{fmtHold(seconds)}</Text>
-    </TouchableOpacity>
-  );
-}
-
-// Opens the custom number pad on tap (no OS keyboard); cell geometry is a named exception (spreadsheet grid).
-function NumberField({ value, active, onPress, theme }: {
-  value: number;
-  active: boolean;
-  onPress: () => void;
-  theme: ReturnType<typeof useTheme>['currentTheme'];
-}) {
-  return (
-    <TouchableOpacity
-      style={[
-        styles.field,
-        { borderBottomColor: active ? theme.colors.primary : theme.colors.border },
-        active && { backgroundColor: tint(theme.colors.primary) },
-      ]}
-      onPress={onPress}
-      activeOpacity={0.6}
-    >
-      <Text variant="emphasis" tone="primary">{value}</Text>
-    </TouchableOpacity>
-  );
-}
-
-function MenuRow({ icon, label, onPress, disabled, destructive }: {
-  icon: keyof typeof Ionicons.glyphMap;
+// One editable number: opens the custom number pad on tap (no OS keyboard).
+// Open sets sit in a filled box; finished ones drop the box and recede.
+function NumberField({ value, label, done, active, onPress, width }: {
+  value: string | number;
   label: string;
+  done: boolean;
+  active: boolean;
   onPress: () => void;
-  disabled?: boolean;
-  destructive?: boolean;
+  width: number;
 }) {
-  const ink = useInk();
-  const iconColor = destructive ? danger : disabled ? ink.ghost : ink.secondary;
-  const textColor = destructive ? danger : disabled ? ink.faint : ink.primary;
+  const accent = statusAccent(useTheme().currentTheme);
   return (
     <TouchableOpacity
-      style={styles.menuRow}
+      style={[styles.field, { width }, !done && styles.fieldOpen, active && { backgroundColor: tint(accent), borderColor: accent }]}
       onPress={onPress}
-      disabled={disabled}
       activeOpacity={0.6}
       accessibilityRole="button"
-      accessibilityLabel={label}
+      accessibilityLabel={`${label}, ${value}`}
     >
-      <Ionicons name={icon} size={20} color={iconColor} />
-      <Text variant="body" weight="medium" style={{ color: textColor }}>
-        {label}
+      <Text variant="heading" weight={done ? 'medium' : 'bold'} tone={done ? 'secondary' : 'primary'} style={styles.number} numberOfLines={1} adjustsFontSizeToFit>
+        {value}
       </Text>
     </TouchableOpacity>
   );
 }
 
-function ExerciseSection({ exercise, weightUnit, onEditField, activeField, onAddSet, onRemoveSet, onToggleDone, onOpenMenu, onStartHold, previous }: {
+function SetRow({ exercise, set, index, prev, activeField, onEditField, onRemoveSet, onToggleDone, onStartHold }: {
   exercise: DraftExercise;
-  previous: DraftSet[] | null;
-  onOpenMenu: (key: string) => void;
-} & Omit<EditableWorkoutProps, 'draft' | 'weightUnit' | 'getPreviousSets' | 'onRemoveExercise' | 'onMoveExercise' | 'onMoveExerciseToEdge' | 'onAddWarmupSet'> & { weightUnit: WeightUnit }) {
-  const { currentTheme } = useTheme();
+  set: DraftSet;
+  index: number;
+  prev?: DraftSet;
+} & Pick<EditableWorkoutProps, 'activeField' | 'onEditField' | 'onRemoveSet' | 'onToggleDone' | 'onStartHold'>) {
+  const accent = statusAccent(useTheme().currentTheme);
   const ink = useInk();
-  const hasPrev = !!previous && previous.length > 0;
-  const timed = isTimedDraftExercise(exercise);
+  const done = !!set.done;
+  const n = index + 1;
+  const field = (name: 'weight' | 'reps' | 'duration') => ({
+    done,
+    active: activeField?.key === exercise.key && activeField.index === index && activeField.field === name,
+    onPress: () => onEditField(exercise.key, index, name),
+  });
 
   return (
-    <RNView style={styles.section}>
-      <RNView style={styles.exHeaderRow}>
-        <Text variant="emphasis" tone="primary" weight="semiBold" style={styles.exName} numberOfLines={1}>
-          {exercise.name || 'Unnamed exercise'}
-        </Text>
+    <RNView style={styles.setRow}>
+      <TouchableOpacity
+        style={styles.checkCol}
+        hitSlop={{ left: screenGutter, top: 2, bottom: 2 }}
+        onPress={() => { playHapticFeedback('light', false); onToggleDone(exercise.key, index); }}
+        accessibilityRole="checkbox"
+        accessibilityState={{ checked: done }}
+        accessibilityLabel={`Set ${n} done`}
+      >
+        <Ionicons name={done ? 'checkmark-circle' : 'ellipse-outline'} size={32} color={done ? accent : ink.faint} />
+      </TouchableOpacity>
 
-        {/* Single entry point for exercise actions; reorder lives in the sheet. */}
-        <TouchableOpacity
-          hitSlop={8}
-          style={[styles.menuButton, { borderColor: currentTheme.colors.border, backgroundColor: currentTheme.colors.surface }]}
-          onPress={() => { playHapticFeedback('light', false); onOpenMenu(exercise.key); }}
-          accessibilityRole="button"
-          accessibilityLabel={`Options for ${exercise.name || 'exercise'}`}
-        >
-          <Ionicons name="ellipsis-horizontal" size={18} color={ink.secondary} />
-        </TouchableOpacity>
-      </RNView>
-
-      <RNView style={styles.colHeader}>
-        <RNView style={styles.checkCol} />
-        {timed ? (
-          <Text variant="meta" tone="muted" style={[styles.colLabelCol, styles.timeCol]}>time</Text>
-        ) : (
-          <>
-            <Text variant="meta" tone="muted" style={styles.colLabelCol}>{weightUnit}</Text>
-            <Text variant="meta" tone="muted" style={styles.colLabelCol}>reps</Text>
-          </>
-        )}
-        <RNView style={styles.prevCol}>
-          {hasPrev && <Text variant="meta" tone="muted" style={styles.prevHeaderLabel}>prev</Text>}
+      {isTimedDraftExercise(exercise) ? (
+        <RNView style={styles.timeCol}>
+          <NumberField label={`Set ${n} time`} value={fmtHold(set.duration ?? 0)} width={TIME_W} {...field('duration')} />
+          {onStartHold && !done && (
+            <TouchableOpacity
+              style={styles.holdBtn}
+              onPress={() => { playHapticFeedback('medium', false); onStartHold(exercise.key, index); }}
+              accessibilityRole="button"
+              accessibilityLabel={`Start hold timer for set ${n}`}
+            >
+              <Ionicons name="play" size={20} color={ink.primary} />
+            </TouchableOpacity>
+          )}
         </RNView>
-        <RNView style={styles.removeCol} />
-      </RNView>
+      ) : (
+        <>
+          <NumberField label={`Set ${n} weight`} value={set.weight} width={WEIGHT_W} {...field('weight')} />
+          <NumberField label={`Set ${n} reps`} value={set.reps} width={REPS_W} {...field('reps')} />
+        </>
+      )}
 
-      {exercise.sets.map((set, i) => {
-            const prev = previous?.[i];
-            return (
-              <RNView
-                key={i}
-                style={[styles.setRow, set.done && { backgroundColor: tint(DONE_GREEN) }]}
-              >
-                <TouchableOpacity
-                  style={styles.checkCol}
-                  hitSlop={10}
-                  onPress={() => { playHapticFeedback('light', false); onToggleDone(exercise.key, i); }}
-                >
-                  <Ionicons name={set.done ? 'checkmark-circle' : 'ellipse-outline'} size={24} color={set.done ? DONE_GREEN : ink.ghost} />
-                </TouchableOpacity>
-                {timed ? (
-                  <>
-                    <TimeField
-                      seconds={set.duration ?? 0}
-                      active={activeField?.key === exercise.key && activeField.index === i && activeField.field === 'duration'}
-                      onPress={() => onEditField(exercise.key, i, 'duration')}
-                      theme={currentTheme}
-                    />
-                    {onStartHold && !set.done && (
-                      <TouchableOpacity
-                        hitSlop={6}
-                        style={[styles.holdBtn, { backgroundColor: tint(currentTheme.colors.primary) }]}
-                        onPress={() => { playHapticFeedback('medium', false); onStartHold(exercise.key, i); }}
-                        accessibilityRole="button"
-                        accessibilityLabel={`Start hold timer for set ${i + 1}`}
-                      >
-                        <Ionicons name="play" size={14} color={currentTheme.colors.primary} />
-                      </TouchableOpacity>
-                    )}
-                  </>
-                ) : (
-                  <>
-                    <NumberField
-                      value={set.weight}
-                      active={activeField?.key === exercise.key && activeField.index === i && activeField.field === 'weight'}
-                      onPress={() => onEditField(exercise.key, i, 'weight')}
-                      theme={currentTheme}
-                    />
-                    <NumberField
-                      value={set.reps}
-                      active={activeField?.key === exercise.key && activeField.index === i && activeField.field === 'reps'}
-                      onPress={() => onEditField(exercise.key, i, 'reps')}
-                      theme={currentTheme}
-                    />
-                  </>
-                )}
-                <RNView style={styles.prevCol}>
-                  {set.isWarmup ? (
-                    <Text variant="meta" tone="muted" numberOfLines={1} style={styles.warmupLabel}>warmup</Text>
-                  ) : prev ? (
-                    <Text variant="meta" tone="muted" numberOfLines={1}>{fmtPrev(prev)}</Text>
-                  ) : null}
-                </RNView>
-                <RNView style={styles.removeCol}>
-                  <TouchableOpacity
-                    hitSlop={4}
-                    style={[styles.removeBtn, { backgroundColor: ink.hairline }]}
-                    onPress={() => { playHapticFeedback('light', false); onRemoveSet(exercise.key, i); }}
-                    accessibilityRole="button"
-                    accessibilityLabel={`Remove set ${i + 1}`}
-                  >
-                    <Ionicons name="close" size={16} color={ink.secondary} />
-                  </TouchableOpacity>
-                </RNView>
-              </RNView>
-            );
-          })}
+      <Text variant="meta" tone="muted" numberOfLines={1} style={styles.prevCol}>
+        {set.isWarmup ? 'Warm-up' : prev ? fmtPrev(prev) : ''}
+      </Text>
 
-          <TouchableOpacity style={styles.addSet} hitSlop={8} onPress={() => { playHapticFeedback('light', false); onAddSet(exercise.key); }}>
-            <Ionicons name="add" size={15} color={currentTheme.colors.primary} />
-            <Text variant="meta">Add set</Text>
-          </TouchableOpacity>
+      <TouchableOpacity
+        style={styles.removeCol}
+        hitSlop={{ right: screenGutter }}
+        onPress={() => { playHapticFeedback('light', false); onRemoveSet(exercise.key, index); }}
+        accessibilityRole="button"
+        accessibilityLabel={`Remove set ${n}`}
+      >
+        <Ionicons name="close" size={18} color={ink.faint} />
+      </TouchableOpacity>
     </RNView>
   );
 }
 
-export default function EditableWorkout({ draft, weightUnit, onEditField, activeField, onAddSet, onAddWarmupSet, onRemoveSet, onToggleDone, onRemoveExercise, onMoveExercise, onMoveExerciseToEdge, onStartHold, getPreviousSets, onScrollBeginDrag, bottomInset }: EditableWorkoutProps) {
+function ExerciseSection({ exercise, weightUnit, previous, onAddSet, onOpenMenu, ...row }: {
+  exercise: DraftExercise;
+  weightUnit: WeightUnit;
+  previous: DraftSet[] | null;
+  onOpenMenu: (key: string) => void;
+} & Pick<EditableWorkoutProps, 'onAddSet' | 'activeField' | 'onEditField' | 'onRemoveSet' | 'onToggleDone' | 'onStartHold'>) {
   const ink = useInk();
+  const name = exercise.name || 'Unnamed exercise';
+
+  return (
+    <RNView style={styles.section}>
+      <RNView style={styles.exHeader}>
+        <Text variant="title" tone="primary" weight="semiBold" style={styles.exName} numberOfLines={2}>
+          {name}
+        </Text>
+        <TouchableOpacity
+          style={styles.menuButton}
+          onPress={() => { playHapticFeedback('light', false); onOpenMenu(exercise.key); }}
+          accessibilityRole="button"
+          accessibilityLabel={`Options for ${name}`}
+        >
+          <Ionicons name="ellipsis-horizontal" size={22} color={ink.secondary} />
+        </TouchableOpacity>
+      </RNView>
+
+      <RNView style={styles.colHeader}>
+        <RNView style={styles.checkSpacer} />
+        {isTimedDraftExercise(exercise) ? (
+          <RNView style={styles.timeCol}>
+            <Text variant="meta" tone="muted" style={[styles.colLabel, { width: TIME_W }]}>Time</Text>
+          </RNView>
+        ) : (
+          <>
+            <Text variant="meta" tone="muted" style={[styles.colLabel, { width: WEIGHT_W }]}>{weightUnit}</Text>
+            <Text variant="meta" tone="muted" style={[styles.colLabel, { width: REPS_W }]}>Reps</Text>
+          </>
+        )}
+        {previous?.length ? <Text variant="meta" tone="muted" numberOfLines={1} style={styles.prevCol}>Last time</Text> : null}
+      </RNView>
+
+      {exercise.sets.map((set, i) => (
+        <SetRow key={i} exercise={exercise} set={set} index={i} prev={previous?.[i]} {...row} />
+      ))}
+
+      <TouchableOpacity
+        style={styles.addSet}
+        onPress={() => { playHapticFeedback('light', false); onAddSet(exercise.key); }}
+        activeOpacity={0.6}
+        accessibilityRole="button"
+      >
+        <Ionicons name="add" size={20} color={ink.secondary} />
+        <Text variant="body" weight="medium" tone="secondary">Add set</Text>
+      </TouchableOpacity>
+    </RNView>
+  );
+}
+
+export default function EditableWorkout({ draft, weightUnit, onAddWarmupSet, onRemoveExercise, onMoveExercise, onMoveExerciseToEdge, getPreviousSets, onScrollBeginDrag, bottomInset, ...section }: EditableWorkoutProps) {
   // Which exercise's options sheet is open (by key so draft updates never go stale).
   const [menuKey, setMenuKey] = useState<string | null>(null);
 
   if (draft.length === 0) return null;
 
   const sets = totalSets(draft);
+  const done = draft.reduce((n, ex) => n + ex.sets.filter(s => s.done).length, 0);
   const volume = totalVolume(draft, weightUnit);
 
   const menuIndex = draft.findIndex(ex => ex.key === menuKey);
   const menuExercise = menuIndex >= 0 ? draft[menuIndex] : null;
-  const closeMenu = () => setMenuKey(null);
-  const menuAction = (fn: () => void, haptic: 'light' | 'medium' = 'light') => () => {
-    playHapticFeedback(haptic, false);
-    fn();
-    closeMenu();
-  };
+
+  const actions: SheetAction[] = [];
+  if (menuExercise) {
+    const { key } = menuExercise;
+    const isFirst = menuIndex === 0;
+    const isLast = menuIndex === draft.length - 1;
+    if (onAddWarmupSet) {
+      actions.push({ icon: 'flame-outline', label: 'Add warm-up set', onPress: () => onAddWarmupSet(key) });
+    }
+    if (draft.length > 1 && onMoveExercise) {
+      actions.push(
+        { icon: 'arrow-up', label: 'Move up', disabled: isFirst, onPress: () => onMoveExercise(key, -1) },
+        { icon: 'arrow-down', label: 'Move down', disabled: isLast, onPress: () => onMoveExercise(key, 1) },
+      );
+    }
+    if (draft.length > 2 && onMoveExerciseToEdge) {
+      actions.push(
+        { icon: 'arrow-up-circle-outline', label: 'Move to top', disabled: isFirst, onPress: () => onMoveExerciseToEdge(key, 'top') },
+        { icon: 'arrow-down-circle-outline', label: 'Move to bottom', disabled: isLast, onPress: () => onMoveExerciseToEdge(key, 'bottom') },
+      );
+    }
+    actions.push({ icon: 'trash-outline', label: 'Remove exercise', destructive: true, onPress: () => onRemoveExercise(key) });
+  }
 
   return (
     <>
       <ScrollView style={styles.scroll} contentContainerStyle={[styles.scrollContent, bottomInset != null && { paddingBottom: bottomInset }]} keyboardShouldPersistTaps="handled" keyboardDismissMode="on-drag" onScrollBeginDrag={onScrollBeginDrag} showsVerticalScrollIndicator>
-        <SectionLabel style={styles.summary}>
-          {draft.length} {draft.length === 1 ? 'exercise' : 'exercises'} · {sets} {sets === 1 ? 'set' : 'sets'}
+        <Text variant="meta" tone="muted" style={styles.summary}>
+          {done} of {plural(sets, 'set')} done
           {volume > 0 ? ` · ${formatCompact(volume)} ${weightUnit}` : ''}
-        </SectionLabel>
+        </Text>
 
         {draft.map(ex => (
           <ExerciseSection
@@ -275,147 +244,55 @@ export default function EditableWorkout({ draft, weightUnit, onEditField, active
             exercise={ex}
             previous={getPreviousSets?.(ex.exerciseId) ?? null}
             weightUnit={weightUnit}
-            onEditField={onEditField}
-            activeField={activeField}
-            onAddSet={onAddSet}
-            onRemoveSet={onRemoveSet}
-            onToggleDone={onToggleDone}
-            onStartHold={onStartHold}
             onOpenMenu={setMenuKey}
+            {...section}
           />
         ))}
       </ScrollView>
 
-      <BottomSheet visible={menuExercise != null} onClose={closeMenu}>
-        {menuExercise && (
-          <RNView style={styles.menuContent}>
-            <RNView style={styles.menuHeader}>
-              <Text variant="title" tone="primary" weight="semiBold" numberOfLines={1}>
-                {menuExercise.name || 'Unnamed exercise'}
-              </Text>
-              <Text variant="meta" tone="muted" style={styles.menuSub}>
-                {menuExercise.sets.length} {menuExercise.sets.length === 1 ? 'set' : 'sets'}
-              </Text>
-            </RNView>
-
-            {onAddWarmupSet && (
-              <MenuRow
-                icon="flame-outline"
-                label="Add warmup set"
-                onPress={menuAction(() => onAddWarmupSet(menuExercise.key))}
-              />
-            )}
-            {draft.length > 1 && onMoveExercise && (
-              <>
-                <MenuRow
-                  icon="arrow-up"
-                  label="Move up"
-                  disabled={menuIndex === 0}
-                  onPress={menuAction(() => onMoveExercise(menuExercise.key, -1))}
-                />
-                <MenuRow
-                  icon="arrow-down"
-                  label="Move down"
-                  disabled={menuIndex === draft.length - 1}
-                  onPress={menuAction(() => onMoveExercise(menuExercise.key, 1))}
-                />
-              </>
-            )}
-            {draft.length > 2 && onMoveExerciseToEdge && (
-              <>
-                <MenuRow
-                  icon="arrow-up-circle-outline"
-                  label="Move to top"
-                  disabled={menuIndex === 0}
-                  onPress={menuAction(() => onMoveExerciseToEdge(menuExercise.key, 'top'))}
-                />
-                <MenuRow
-                  icon="arrow-down-circle-outline"
-                  label="Move to bottom"
-                  disabled={menuIndex === draft.length - 1}
-                  onPress={menuAction(() => onMoveExerciseToEdge(menuExercise.key, 'bottom'))}
-                />
-              </>
-            )}
-            <RNView style={[styles.menuDivider, { backgroundColor: ink.hairline }]} />
-            <MenuRow
-              icon="trash-outline"
-              label="Remove exercise"
-              destructive
-              onPress={menuAction(() => onRemoveExercise(menuExercise.key), 'medium')}
-            />
-          </RNView>
-        )}
-      </BottomSheet>
+      <ActionSheet
+        visible={menuExercise != null}
+        title={menuExercise?.name || 'Unnamed exercise'}
+        subtitle={plural(menuExercise?.sets.length ?? 0, 'set')}
+        actions={actions}
+        onClose={() => setMenuKey(null)}
+      />
     </>
   );
 }
 
-// Grid cell geometry — a named exception to the spacing tokens.
-const FIELD_W = 60;
-const REMOVE_W = 28;
-const CHECK_W = 28;
-const PREV_W = 62;
-const ROW_GAP = 10;
+// Set grid. Every control is 44pt or taller; the columns fit a 375pt screen.
+const TAP = 44;
+const WEIGHT_W = 78;
+const REPS_W = 62;
+const TIME_COL_W = WEIGHT_W + space.sm + REPS_W;
+const TIME_W = TIME_COL_W - space.sm - TAP;
+// The check icon is narrower than its tap area; pull it out to the gutter edge.
+const CHECK_OUTDENT = -6;
 
 const styles = StyleSheet.create({
   scroll: { flex: 1 },
-  scrollContent: { paddingHorizontal: screenGutter, paddingTop: space.sm, paddingBottom: space.section },
-  summary: { marginBottom: space.md },
+  scrollContent: { paddingHorizontal: screenGutter, paddingTop: space.xs, paddingBottom: space.section },
+  summary: { marginBottom: space.lg },
   section: { marginBottom: space.section },
-  exName: { flex: 1, paddingBottom: space.xs },
-  exHeaderRow: { flexDirection: 'row', alignItems: 'center', gap: space.sm },
-  menuButton: {
-    width: 32,
-    height: 32,
-    borderRadius: radius.pill,
-    borderWidth: 1,
-    alignItems: 'center',
-    justifyContent: 'center',
-    marginBottom: space.xs,
-  },
+  exHeader: { flexDirection: 'row', alignItems: 'center', gap: space.sm },
+  exName: { flex: 1 },
+  menuButton: { width: TAP, height: TAP, alignItems: 'flex-end', justifyContent: 'center' },
 
-  menuContent: { paddingHorizontal: screenGutter, paddingTop: space.xs },
-  menuHeader: { paddingBottom: space.md },
-  menuSub: { marginTop: 2 },
-  menuRow: { flexDirection: 'row', alignItems: 'center', gap: space.md, paddingVertical: space.md },
-  menuDivider: { height: StyleSheet.hairlineWidth, marginVertical: space.xs },
+  colHeader: { flexDirection: 'row', alignItems: 'center', gap: space.sm, paddingBottom: space.xs },
+  colLabel: { textAlign: 'center' },
+  checkSpacer: { width: TAP + CHECK_OUTDENT },
 
-  colHeader: { flexDirection: 'row', alignItems: 'center', gap: ROW_GAP, paddingBottom: space.xs },
-  checkCol: { width: CHECK_W, alignItems: 'center', justifyContent: 'center' },
-  colLabelCol: { width: FIELD_W, textAlign: 'center', textTransform: 'uppercase', letterSpacing: track.caps },
-  prevCol: { flex: 1, minWidth: PREV_W, alignItems: 'flex-start', justifyContent: 'center', paddingLeft: space.xs },
-  prevHeaderLabel: { textTransform: 'uppercase', letterSpacing: track.caps },
-  warmupLabel: { textTransform: 'uppercase', letterSpacing: track.caps },
-  removeCol: { width: REMOVE_W, alignItems: 'center' },
-  removeBtn: {
-    width: 28,
-    height: 28,
-    borderRadius: radius.pill,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
+  setRow: { flexDirection: 'row', alignItems: 'center', gap: space.sm, paddingVertical: space.xs },
+  checkCol: { width: TAP, height: TAP, marginLeft: CHECK_OUTDENT, alignItems: 'center', justifyContent: 'center' },
+  timeCol: { width: TIME_COL_W, flexDirection: 'row', gap: space.sm },
+  prevCol: { flex: 1, paddingLeft: space.xs, fontVariant: ['tabular-nums'] },
+  removeCol: { width: 28, height: TAP, alignItems: 'flex-end', justifyContent: 'center' },
 
-  setRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: ROW_GAP,
-    paddingVertical: space.sm,
-    paddingHorizontal: 6,
-    marginHorizontal: -6,
-    borderRadius: 8,
-  },
-  field: { width: FIELD_W, alignItems: 'center', borderBottomWidth: 1, borderRadius: radius.badge, paddingVertical: space.xs },
-  timeField: { width: FIELD_W * 2 + ROW_GAP },
-  timeCol: { width: FIELD_W * 2 + ROW_GAP },
-  timeText: { fontVariant: ['tabular-nums'] },
-  holdBtn: {
-    width: 28,
-    height: 28,
-    borderRadius: radius.pill,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
+  field: { height: 48, alignItems: 'center', justifyContent: 'center', borderRadius: radius.control, borderWidth: 1.5, borderColor: 'transparent' },
+  fieldOpen: { backgroundColor: surface.raised },
+  number: { fontVariant: ['tabular-nums'] },
+  holdBtn: { width: TAP, height: 48, borderRadius: radius.control, backgroundColor: surface.raised, alignItems: 'center', justifyContent: 'center' },
 
-  addSet: { flexDirection: 'row', alignItems: 'center', gap: space.xs, paddingVertical: space.md },
+  addSet: { flexDirection: 'row', alignItems: 'center', gap: space.sm, minHeight: TAP, alignSelf: 'flex-start', paddingRight: space.lg },
 });

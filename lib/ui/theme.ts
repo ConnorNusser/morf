@@ -2,6 +2,9 @@ import { ThemeLevel } from "@/types";
 
 export { ThemeLevel };
 
+/** The themes people can pick. Other ThemeLevel ids are retired (see resolveTheme). */
+export type ActiveTheme = "beginner" | "intermediate" | "advanced" | "elite" | "god";
+
 export interface ThemeFonts {
   regular: string;
   medium: string;
@@ -9,8 +12,26 @@ export interface ThemeFonts {
   bold: string;
 }
 
+/** Where the theme's light falls (components/ui/ScreenBackground). */
+export type Backdrop = "flat" | "horizon" | "overhead" | "corner" | "crossed";
+type Point = { x: number; y: number };
+/** Gradient directions per backdrop. Shape, not just hue, sets themes apart. */
+export const BACKDROP_LIGHT: Record<Backdrop, { start: Point; end: Point }[]> = {
+  flat: [],
+  horizon: [{ start: { x: 0.5, y: 1 }, end: { x: 0.5, y: 0.35 } }],
+  overhead: [{ start: { x: 0.5, y: 0 }, end: { x: 0.5, y: 0.6 } }],
+  corner: [{ start: { x: 1, y: 0 }, end: { x: 0.2, y: 0.55 } }],
+  crossed: [
+    { start: { x: 0, y: 0 }, end: { x: 0.7, y: 0.45 } },
+    { start: { x: 1, y: 1 }, end: { x: 0.3, y: 0.55 } },
+  ],
+};
+
+/** Particle motion on the workout-complete screen. */
+export type RewardEffect = "embers" | "leaves" | "rain" | "stars" | "confetti";
+
 export interface Theme {
-  name: ThemeLevel;
+  name: ActiveTheme;
   colors: {
     background: string;
     text: string;
@@ -22,218 +43,114 @@ export interface Theme {
   };
   fonts: ThemeFonts;
   borderRadius: number;
-  /** Optional theme-owned screen wash (top → fade). Overrides the tier wash. */
-  wash?: [string, string];
+  backdrop: Backdrop;
+  /** Ionicons glyph that stands for the theme. */
+  emblem: "flame" | "leaf" | "water" | "moon" | "trophy";
+  reward: RewardEffect;
 }
 
-export const themes: Record<ThemeLevel, Theme> = {
-  // Tier themes take their tier's color (TIER_COLORS in strengthStandards):
-  // E gray, C green, B blue, A purple, S gold. On dark grounds the primary is
-  // the tier's light shade so links and pills stay readable. Every theme is
-  // dark — the light grounds fought the tier colors and the Swiss style.
-  // E Tier · Ember: navy ink with a coral primary and amber accent. E's tier
-  // color is gray (badges, bars), so the theme carries the fun instead, using
-  // hues no tier owns (coral/amber, hot pink/cyan).
+const fonts: ThemeFonts = {
+  regular: "Raleway_400Regular",
+  medium: "Raleway_500Medium",
+  semiBold: "Raleway_600SemiBold",
+  bold: "Raleway_700Bold",
+};
+
+// One theme per strength tier you can reach. Grounds and text stay neutral; the
+// primary is for actions. Backdrop, emblem and reward effect set themes apart.
+export const themes: Record<ActiveTheme, Theme> = {
+  // Ember: everyone starts here.
   beginner: {
     name: "beginner",
     colors: {
-      background: "#12131C",
-      text: "#FFEDE6",
-      primary: "#FF8A6B",
-      secondary: "#1A1C28",
+      background: "#0F0F11",
+      text: "#F4F4F5",
+      primary: "#FF8A5C",
+      secondary: "#1C1C1F",
       accent: "#FFC56B",
-      surface: "#1A1C28",
-      border: "#2A2D3E",
+      surface: "#1C1C1F",
+      border: "#2C2C31",
     },
-    wash: ["#FF8A6B", "#FFC56B"],
-    fonts: {
-      regular: "Raleway_400Regular",
-      medium: "Raleway_500Medium",
-      semiBold: "Raleway_600SemiBold",
-      bold: "Raleway_700Bold",
-    },
+    fonts,
     borderRadius: 16,
+    backdrop: "flat",
+    emblem: "flame",
+    reward: "embers",
   },
-
-  // E Tier · Neon: near-black with hot pink and electric cyan.
-  beginner_dark: {
-    name: "beginner_dark",
-    colors: {
-      background: "#111014",
-      text: "#FFE8F3",
-      primary: "#FF6FAE",
-      secondary: "#1B1820",
-      accent: "#6FE3FF",
-      surface: "#1B1820",
-      border: "#2C2733",
-    },
-    wash: ["#FF6FAE", "#6FE3FF"],
-    fonts: {
-      regular: "Raleway_400Regular",
-      medium: "Raleway_500Medium",
-      semiBold: "Raleway_600SemiBold",
-      bold: "Raleway_700Bold",
-    },
-    borderRadius: 12,
-  },
-
-  // C Tier
+  // Grove: C tier. Light rises from the bottom.
   intermediate: {
     name: "intermediate",
     colors: {
-      background: "#0C1A12",
-      text: "#E0F7E9",
+      background: "#0C100E",
+      text: "#F4F4F5",
       primary: "#5FD394",
-      secondary: "#13241A",
+      secondary: "#191D1B",
       accent: "#2E8B57",
-      surface: "#13241A",
-      border: "#1F3A2A",
+      surface: "#191D1B",
+      border: "#29302C",
     },
-    fonts: {
-      regular: "Raleway_400Regular",
-      medium: "Raleway_500Medium",
-      semiBold: "Raleway_600SemiBold",
-      bold: "Raleway_700Bold",
-    },
-    borderRadius: 10,
+    fonts,
+    borderRadius: 16,
+    backdrop: "horizon",
+    emblem: "leaf",
+    reward: "leaves",
   },
-
-  // B Tier
+  // Tide: B tier. Light falls from above.
   advanced: {
     name: "advanced",
     colors: {
-      background: "#0D1324",
-      text: "#E3EAFF",
+      background: "#0B0E14",
+      text: "#F4F4F5",
       primary: "#7C9CFF",
-      secondary: "#161E36",
+      secondary: "#181B22",
       accent: "#3558C0",
-      surface: "#161E36",
-      border: "#26314F",
+      surface: "#181B22",
+      border: "#282D38",
     },
-    fonts: {
-      regular: "Raleway_400Regular",
-      medium: "Raleway_500Medium",
-      semiBold: "Raleway_600SemiBold",
-      bold: "Raleway_700Bold",
-    },
-    borderRadius: 12,
+    fonts,
+    borderRadius: 16,
+    backdrop: "overhead",
+    emblem: "water",
+    reward: "rain",
   },
-
-  // A Tier
+  // Nocturne: A tier. Moonlight from the corner.
   elite: {
     name: "elite",
     colors: {
-      background: "#140F1C",
-      text: "#F2E4FF",
+      background: "#100D14",
+      text: "#F4F4F5",
       primary: "#D08BFF",
-      secondary: "#1F1729",
+      secondary: "#1D1A22",
       accent: "#9932CC",
-      surface: "#1F1729",
-      border: "#2F2440",
+      surface: "#1D1A22",
+      border: "#302A38",
     },
-    fonts: {
-      regular: "Raleway_400Regular",
-      medium: "Raleway_500Medium",
-      semiBold: "Raleway_600SemiBold",
-      bold: "Raleway_700Bold",
-    },
-    borderRadius: 10,
+    fonts,
+    borderRadius: 16,
+    backdrop: "corner",
+    emblem: "moon",
+    reward: "stars",
   },
-
-  // S Tier
+  // Champion: S tier. True black, two spotlights.
   god: {
     name: "god",
     colors: {
-      background: "#17140C",
-      text: "#FFF3D0",
-      primary: "#FFD700",
-      secondary: "#221E12",
+      background: "#000000",
+      text: "#F4F4F5",
+      primary: "#FFD54A",
+      secondary: "#141414",
       accent: "#FFE45C",
-      surface: "#221E12",
-      border: "#35301C",
+      surface: "#141414",
+      border: "#2A2A2A",
     },
-    fonts: {
-      regular: "Raleway_400Regular",
-      medium: "Raleway_500Medium",
-      semiBold: "Karla_700Bold",
-      bold: "Karla_700Bold",
-    },
-    borderRadius: 12,
-  },
-
-  // Rose
-  share_warm: {
-    name: "share_warm",
-    colors: {
-      background: "#1A1015",
-      text: "#FBEAF2",
-      primary: "#F472B6",
-      secondary: "#261820",
-      accent: "#93C5FD",
-      surface: "#261820",
-      border: "#3A2430",
-    },
-    fonts: {
-      regular: "Raleway_400Regular",
-      medium: "Raleway_500Medium",
-      semiBold: "Raleway_600SemiBold",
-      bold: "Raleway_700Bold",
-    },
+    fonts,
     borderRadius: 16,
-  },
-
-  // Cyber
-  share_cool: {
-    name: "share_cool",
-    colors: {
-      background: "#0C0A1D",
-      text: "#E2E8F0",
-      primary: "#8B5CF6",
-      secondary: "#1A1633",
-      accent: "#FB923C",
-      surface: "#16132D",
-      border: "#6D28D9",
-    },
-    fonts: {
-      regular: "Raleway_400Regular",
-      medium: "Raleway_500Medium",
-      semiBold: "Raleway_600SemiBold",
-      bold: "Raleway_700Bold",
-    },
-    borderRadius: 8,
-  },
-
-  // Winter 2026 seasonal (Dec 1 - March 20)
-  winter_2026: {
-    name: "winter_2026",
-    colors: {
-      background: "#162825",
-      text: "#f1f5f9",
-      primary: "#38bdf8",
-      secondary: "#4a7c6f",
-      accent: "#e2e8f0",
-      surface: "#1e3633",
-      border: "#2d4a44",
-    },
-    fonts: {
-      regular: "Raleway_400Regular",
-      medium: "Raleway_500Medium",
-      semiBold: "Raleway_600SemiBold",
-      bold: "Raleway_700Bold",
-    },
-    borderRadius: 14,
+    backdrop: "crossed",
+    emblem: "trophy",
+    reward: "confetti",
   },
 };
 
-export const isSeasonalThemeAvailable = (theme: ThemeLevel): boolean => {
-  const now = new Date();
-  const month = now.getMonth(); // 0-11
-  const day = now.getDate();
-
-  if (theme === "winter_2026") {
-    // Available Dec 1 - March 20
-    return month === 11 || month === 0 || month === 1 || (month === 2 && day <= 20);
-  }
-
-  return true;
-};
+/** Maps any stored id to a live theme; retired ones fall back to Ember. */
+export const resolveTheme = (id: string | null | undefined): ActiveTheme =>
+  id && Object.prototype.hasOwnProperty.call(themes, id) ? (id as ActiveTheme) : "beginner";

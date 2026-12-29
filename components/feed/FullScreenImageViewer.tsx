@@ -88,7 +88,7 @@ export default function FullScreenImageViewer({
       headerCenter={
         images.length > 1 ? (
           <View style={styles.counter}>
-            <Text style={styles.counterText}>
+            <Text variant="meta" style={styles.counterText}>
               {currentIndex + 1} / {images.length}
             </Text>
           </View>
@@ -156,7 +156,7 @@ export default function FullScreenImageViewer({
                   />
                 </Animated.View>
                 {likeCount > 0 && (
-                  <Text style={[styles.actionCount, userHasLiked && styles.actionCountActive]}>
+                  <Text variant="body" style={[styles.actionCount, userHasLiked && styles.actionCountActive]}>
                     {likeCount}
                   </Text>
                 )}
@@ -176,7 +176,6 @@ const styles = StyleSheet.create({
   },
   counterText: {
     color: '#fff',
-    fontSize: 14,
   },
   scrollView: {
     flex: 1,
@@ -223,7 +222,6 @@ const styles = StyleSheet.create({
   },
   actionCount: {
     color: '#fff',
-    fontSize: 16,
   },
   actionCountActive: {
     color: '#ff4757',

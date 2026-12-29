@@ -28,3 +28,5 @@ export const playBonusHaptic = () => {
   playHapticFeedback('medium', false);
   setTimeout(() => playHapticFeedback('success', false), 140);
 };
+/** The XP bar emptying into a new level. */
+export const playLevelWrapHaptic = () => playHapticFeedback('heavy', false);

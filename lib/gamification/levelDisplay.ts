@@ -1,5 +1,5 @@
-// Presentation helpers for the account level (header pill, XP card, level-up
-// banner, Career hero) plus the one-time "You're Level N" intro gate. Pure, so
+// Presentation helpers for the account level (level rows, level-up banner,
+// Career hero) plus the one-time "You're level N" intro gate. Pure, so
 // the copy and gating are unit-testable without RN.
 import { LevelProgress, LevelTitle, nextLevelTitle } from './levelCurve';
 import { WorkoutXp, XP_RULES, XpLedger } from './xp';
@@ -8,20 +8,6 @@ import { WorkoutXp, XP_RULES, XpLedger } from './xp';
 export function formatXp(n: number): string {
   const v = Math.max(0, Math.round(n));
   return String(v).replace(/\B(?=(\d{3})+(?!\d))/g, ',');
-}
-
-export interface LevelPillParts {
-  levelLabel: string; // "Lv 23"
-  title: string; // "Gold II"
-  toNextLabel: string; // "370 to 24"
-}
-
-export function levelPillParts(lp: LevelProgress): LevelPillParts {
-  return {
-    levelLabel: `Lv ${lp.level}`,
-    title: lp.title,
-    toNextLabel: `${formatXp(lp.xpToNext)} to ${lp.level + 1}`,
-  };
 }
 
 // "50 workout · 90 sets · 40 PR · ×1.05 streak · +100 goal". Zero parts are
@@ -47,7 +33,7 @@ function trimMultiplier(m: number): string {
   return m.toFixed(2).replace(/0+$/, '').replace(/\.$/, '');
 }
 
-// The next rank, only when it's within `within` levels — "close enough
+// The next milestone level, only when it's within `within` levels — "close enough
 // to be a carrot". Null at the top or when it's still far off.
 export function upcomingTitle(level: number, within = 5): LevelTitle | null {
   const next = nextLevelTitle(level);
@@ -55,9 +41,9 @@ export function upcomingTitle(level: number, within = 5): LevelTitle | null {
   return next.minLevel - level <= within ? next : null;
 }
 
-// "Next rank at 20: Gold III"
+// "Next milestone: level 20"
 export function nextRankLine(next: LevelTitle): string {
-  return `Next rank at ${next.minLevel}: ${next.title}`;
+  return `Next milestone: level ${next.minLevel}`;
 }
 
 // How the XP bar should sweep on the completion screen. When the session
@@ -79,7 +65,7 @@ export function xpBarSweep(before: LevelProgress, after: LevelProgress): XpBarSw
 
 const clamp01 = (n: number) => Math.max(0, Math.min(1, n));
 
-// ---- One-time "You're Level N" intro ----
+// ---- One-time "You're level N" intro ----
 // Existing users get retroactive XP on update, so instead of a chain of
 // level-up toasts they see one intro card. `lastSeenLevel` is the last level
 // the user was shown (intro dismissed, or a completion screen); once any level

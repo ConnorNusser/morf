@@ -1,12 +1,10 @@
-// Status-window button: squared frame, Orbitron caps label. "primary" is a
-// filled, glowing accent block; "secondary" is the outlined frame. Optional
-// trailing arrow ("▸" glyph block) for launch actions.
+// The app button. "primary" is a solid accent block; "secondary" is a neutral
+// fill. Sentence case, no frame or glow.
 import { Text } from "@/components/Themed";
-import { StatusFontContext } from "@/components/ui/StatusPanel";
 import { useTheme } from "@/contexts/ThemeContext";
 import { readableInkOn } from "@/lib/ui/contrast";
-import { statusAccent, statusFrame, statusRadius, statusTrack } from "@/lib/ui/status";
-import { space } from "@/lib/ui/tokens";
+import { statusAccent, surface } from "@/lib/ui/status";
+import { radius, space } from "@/lib/ui/tokens";
 import { Ionicons } from "@expo/vector-icons";
 import React from "react";
 import { StyleProp, StyleSheet, TextStyle, TouchableOpacity, View, ViewStyle } from "react-native";
@@ -31,7 +29,7 @@ function StatusButton({ title, onPress, variant = "primary", size = "medium", ic
   const { currentTheme } = useTheme();
   const c = color ?? statusAccent(currentTheme);
   const primary = variant === "primary";
-  const ink = primary ? readableInkOn(c) : c;
+  const ink = primary ? readableInkOn(c) : color ?? currentTheme.colors.text;
   const p = PAD[size];
   return (
     <TouchableOpacity
@@ -41,22 +39,18 @@ function StatusButton({ title, onPress, variant = "primary", size = "medium", ic
       style={[
         styles.button,
         { paddingVertical: p.v, paddingHorizontal: p.h, minHeight: p.min, justifyContent: arrow ? "space-between" : "center" },
-        primary
-          ? { backgroundColor: c, borderRadius: statusRadius, shadowColor: c, shadowOpacity: 0.3, shadowRadius: 10, shadowOffset: { width: 0, height: 0 } }
-          : statusFrame(c, "full"),
+        { backgroundColor: primary ? c : surface.raised },
         disabled && styles.disabled,
         style,
       ]}
     >
-      <StatusFontContext.Provider value={true}>
         <View style={styles.labelRow}>
           {icon ? <Ionicons name={icon} size={size === "small" ? 15 : 18} color={ink} /> : null}
-          <Text variant={LABEL[size]} weight="bold" style={[styles.label, { color: ink }, textStyle]} numberOfLines={1}>
-            {title.toUpperCase()}
+          <Text variant={LABEL[size]} weight="semiBold" style={[styles.label, { color: ink }, textStyle]} numberOfLines={1}>
+            {title}
           </Text>
         </View>
         {arrow ? <Ionicons name="caret-forward" size={18} color={ink} /> : null}
-      </StatusFontContext.Provider>
     </TouchableOpacity>
   );
 }
@@ -64,8 +58,8 @@ function StatusButton({ title, onPress, variant = "primary", size = "medium", ic
 export default React.memo(StatusButton);
 
 const styles = StyleSheet.create({
-  button: { flexDirection: "row", alignItems: "center", gap: space.sm },
+  button: { flexDirection: "row", alignItems: "center", gap: space.sm, borderRadius: radius.control },
   labelRow: { flexDirection: "row", alignItems: "center", gap: space.sm, flexShrink: 1 },
-  label: { letterSpacing: statusTrack / 2, textAlign: "center" },
+  label: { textAlign: "center" },
   disabled: { opacity: 0.5 },
 });

@@ -1,10 +1,10 @@
-// Slim rest-timer bar shown under the workout header while resting: a tinted
-// fill drains with the remaining time, ∓30s nudges, and Skip. Replaces the old
-// expandable rest panel — it appears on its own, takes one row, and never
-// hijacks the logging flow.
-import { Text, useInk } from '@/components/Themed';
+// Rest timer row under the workout header: time left, ±30s and Skip, with a bar
+// that drains along the bottom. It appears on its own while a rest is running;
+// tapping it opens the full-screen timer.
+import { Text } from '@/components/Themed';
 import { useTheme } from '@/contexts/ThemeContext';
-import { radius, screenGutter, space, tint, track } from '@/lib/ui/tokens';
+import { cardSurface, statusAccent, surface } from '@/lib/ui/status';
+import { radius, screenGutter, space } from '@/lib/ui/tokens';
 import playHapticFeedback from '@/lib/utils/haptic';
 import React, { useEffect, useRef } from 'react';
 import { Animated, Easing, StyleSheet, TouchableOpacity, View } from 'react-native';
@@ -13,17 +13,15 @@ interface RestBarProps {
   remaining: number; // seconds left
   duration: number; // full rest length (grows with +30s)
   formatted: string; // "1:42"
+  onPress: () => void;
   onAdjust: (seconds: number) => void;
   onSkip: () => void;
 }
 
-export default function RestBar({ remaining, duration, formatted, onAdjust, onSkip }: RestBarProps) {
+export default function RestBar({ remaining, duration, formatted, onPress, onAdjust, onSkip }: RestBarProps) {
   const { currentTheme } = useTheme();
-  const ink = useInk();
-  const accent = currentTheme.colors.primary;
 
-  // The fill tracks remaining/duration, gliding linearly between 1s ticks so
-  // the drain reads continuous instead of stepping.
+  // Glides linearly between 1s ticks so the drain reads continuous.
   const fraction = duration > 0 ? Math.max(0, Math.min(1, remaining / duration)) : 0;
   const fill = useRef(new Animated.Value(fraction)).current;
   useEffect(() => {
@@ -34,99 +32,51 @@ export default function RestBar({ remaining, duration, formatted, onAdjust, onSk
       useNativeDriver: false,
     }).start();
   }, [fraction, fill]);
-  const fillWidth = fill.interpolate({ inputRange: [0, 1], outputRange: ['0%', '100%'] });
+  const width = fill.interpolate({ inputRange: [0, 1], outputRange: ['0%', '100%'] });
 
-  const nudge = (seconds: number) => {
-    playHapticFeedback('light', false);
-    onAdjust(seconds);
-  };
+  const buttons = [
+    { text: '−30', label: 'Shorten rest by 30 seconds', onPress: () => { playHapticFeedback('light', false); onAdjust(-30); } },
+    { text: '+30', label: 'Extend rest by 30 seconds', onPress: () => { playHapticFeedback('light', false); onAdjust(30); } },
+    { text: 'Skip', label: 'Skip rest', onPress: onSkip },
+  ];
 
   return (
-    <View
-      style={[
-        styles.bar,
-        { backgroundColor: currentTheme.colors.surface, borderColor: currentTheme.colors.border },
-      ]}
-    >
-      <Animated.View style={[styles.fill, { width: fillWidth, backgroundColor: tint(accent) }]} />
-
+    <TouchableOpacity activeOpacity={0.85} onPress={onPress} accessibilityLabel={`Rest, ${formatted} left`} style={[styles.bar, cardSurface]}>
       <View style={styles.content}>
-        <Text variant="meta" weight="bold" style={[styles.restLabel, { color: accent }]}>
-          REST
-        </Text>
-        <Text variant="emphasis" tone="primary" weight="bold" style={styles.time}>
-          {formatted}
-        </Text>
-
-        <View style={styles.flex} />
-
-        <TouchableOpacity
-          style={[styles.nudge, { backgroundColor: ink.hairline }]}
-          onPress={() => nudge(-30)}
-          hitSlop={6}
-          accessibilityLabel="Shorten rest by 30 seconds"
-        >
-          <Text variant="meta" tone="secondary" weight="semiBold">
-            −30
-          </Text>
-        </TouchableOpacity>
-        <TouchableOpacity
-          style={[styles.nudge, { backgroundColor: ink.hairline }]}
-          onPress={() => nudge(30)}
-          hitSlop={6}
-          accessibilityLabel="Extend rest by 30 seconds"
-        >
-          <Text variant="meta" tone="secondary" weight="semiBold">
-            +30
-          </Text>
-        </TouchableOpacity>
-        <TouchableOpacity
-          style={styles.skip}
-          onPress={onSkip}
-          hitSlop={6}
-          accessibilityLabel="Skip rest"
-        >
-          <Text variant="meta" weight="bold" style={{ color: accent }}>
-            Skip
-          </Text>
-        </TouchableOpacity>
+        <View style={styles.readout}>
+          <Text variant="meta" tone="secondary">Rest</Text>
+          <Text variant="heading" tone="primary" weight="bold" style={styles.time}>{formatted}</Text>
+        </View>
+        {buttons.map(b => (
+          <TouchableOpacity
+            key={b.text}
+            style={styles.button}
+            onPress={b.onPress}
+            accessibilityRole="button"
+            accessibilityLabel={b.label}
+          >
+            <Text variant="body" tone="primary" weight="semiBold">{b.text}</Text>
+          </TouchableOpacity>
+        ))}
       </View>
-    </View>
+      <Animated.View style={[styles.fill, { width, backgroundColor: statusAccent(currentTheme) }]} />
+    </TouchableOpacity>
   );
 }
 
 const styles = StyleSheet.create({
-  bar: {
-    marginHorizontal: screenGutter,
-    marginBottom: space.md,
-    borderRadius: radius.card,
-    borderWidth: 1,
-    overflow: 'hidden',
-  },
-  fill: {
-    ...StyleSheet.absoluteFillObject,
-  },
-  content: {
-    flexDirection: 'row',
+  bar: { marginHorizontal: screenGutter, marginBottom: space.md, overflow: 'hidden' },
+  content: { flexDirection: 'row', alignItems: 'center', gap: space.sm, paddingVertical: space.sm, paddingLeft: space.lg, paddingRight: space.sm },
+  readout: { flex: 1 },
+  time: { fontVariant: ['tabular-nums'] },
+  button: {
+    minWidth: 52,
+    height: 44,
+    paddingHorizontal: space.sm,
     alignItems: 'center',
-    gap: space.sm,
-    paddingVertical: space.sm,
-    paddingHorizontal: space.md,
+    justifyContent: 'center',
+    borderRadius: radius.control,
+    backgroundColor: surface.raised,
   },
-  restLabel: {
-    letterSpacing: track.caps,
-  },
-  time: {
-    fontVariant: ['tabular-nums'],
-  },
-  flex: { flex: 1 },
-  nudge: {
-    paddingHorizontal: space.md,
-    paddingVertical: space.xs,
-    borderRadius: radius.pill,
-  },
-  skip: {
-    paddingHorizontal: space.md,
-    paddingVertical: space.xs,
-  },
+  fill: { height: 3 },
 });

@@ -1,9 +1,8 @@
-import { Text, useInk } from "@/components/Themed";
+import { Text } from "@/components/Themed";
 import { useTheme } from "@/contexts/ThemeContext";
-import { StatusFontContext } from "@/components/ui/StatusPanel";
 import { readableInkOn } from "@/lib/ui/contrast";
-import { statusAccent, statusFrame, statusRadius, statusTrack } from "@/lib/ui/status";
-import { space } from "@/lib/ui/tokens";
+import { statusAccent, surface } from "@/lib/ui/status";
+import { radius, space } from "@/lib/ui/tokens";
 import { Ionicons } from "@expo/vector-icons";
 import React, { useCallback } from "react";
 import { Pressable, StyleSheet, ViewStyle } from "react-native";
@@ -32,11 +31,9 @@ export default function StartButton({
   style,
 }: StartButtonProps) {
   const { currentTheme } = useTheme();
-  const { colors } = currentTheme;
-  const ink = useInk();
   const outlined = variant === "outlined";
   const accent = statusAccent(currentTheme);
-  const fg = outlined ? accent : readableInkOn(accent);
+  const fg = outlined ? currentTheme.colors.text : readableInkOn(accent);
 
   const pressScale = useSharedValue(1);
   const arrowShift = useSharedValue(0);
@@ -68,22 +65,18 @@ export default function StartButton({
       style={[
         styles.button,
         buttonAnim,
-        outlined
-          ? statusFrame(accent, "full")
-          : { backgroundColor: accent, borderRadius: statusRadius, shadowColor: accent, shadowOpacity: 0.3, shadowRadius: 10, shadowOffset: { width: 0, height: 0 } },
+        { backgroundColor: outlined ? surface.raised : accent },
         style,
       ]}
       onPress={handlePress}
       onPressIn={onPressIn}
       onPressOut={onPressOut}
     >
-      <StatusFontContext.Provider value={true}>
-        <Text variant="emphasis" weight="bold" style={[styles.label, { color: fg }]} numberOfLines={1}>
-          {label.toUpperCase()}
+        <Text variant="emphasis" weight="semiBold" style={[styles.label, { color: fg }]} numberOfLines={1}>
+          {label}
         </Text>
-      </StatusFontContext.Provider>
       <Animated.View style={[styles.arrow, arrowAnim]}>
-        <Ionicons name="caret-forward" size={20} color={fg} />
+        <Ionicons name="arrow-forward" size={20} color={fg} />
       </Animated.View>
     </AnimatedPressable>
   );
@@ -91,6 +84,8 @@ export default function StartButton({
 
 const styles = StyleSheet.create({
   button: {
+    borderRadius: radius.control,
+    minHeight: 54,
     flexDirection: "row",
     alignItems: "center",
     justifyContent: "space-between",
@@ -98,7 +93,7 @@ const styles = StyleSheet.create({
     paddingLeft: space.xl,
     paddingRight: space.lg,
   },
-  label: { letterSpacing: statusTrack / 2, flexShrink: 1 },
+  label: { flexShrink: 1 },
   arrow: {
     alignItems: "center",
     justifyContent: "center",

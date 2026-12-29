@@ -1,48 +1,17 @@
 import { Text } from "@/components/Themed";
-import { StatusFontContext } from "@/components/ui/StatusPanel";
-import { useTheme } from "@/contexts/ThemeContext";
-import { statusAccent, statusTrack } from "@/lib/ui/status";
 import { space } from "@/lib/ui/tokens";
 import React from "react";
-import { StyleSheet, StyleProp, TextStyle } from "react-native";
+import { StyleProp, StyleSheet, TextStyle } from "react-native";
 
-interface SectionLabelProps {
-  children: React.ReactNode;
-  /** Swiss section number ("01"); renders faint before the label. */
-  index?: number;
-  style?: StyleProp<TextStyle>;
-}
-
-function SectionLabel({ children, index, style }: SectionLabelProps) {
-  const { currentTheme } = useTheme();
-  // Status-window label: Orbitron caps in the theme accent.
+/** Section heading: sentence case, neutral. Write the label as it should read. */
+function SectionLabel({ children, style }: { children: React.ReactNode; style?: StyleProp<TextStyle> }) {
   return (
-    <StatusFontContext.Provider value={true}>
-    <Text
-      variant="meta"
-      weight="bold"
-      style={[styles.label, { color: statusAccent(currentTheme) }, style]}
-    >
-      {index != null ? (
-        <Text variant="meta" tone="faint" weight="bold" style={styles.index}>
-          {String(index).padStart(2, "0")}{"  "}
-        </Text>
-      ) : null}
+    <Text variant="body" weight="semiBold" tone="primary" style={[styles.label, style]}>
       {children}
     </Text>
-    </StatusFontContext.Provider>
   );
 }
 
 export default React.memo(SectionLabel);
 
-const styles = StyleSheet.create({
-  label: {
-    letterSpacing: statusTrack,
-    textTransform: "uppercase",
-    marginBottom: space.sm,
-  },
-  index: {
-    fontVariant: ["tabular-nums"],
-  },
-});
+const styles = StyleSheet.create({ label: { marginBottom: space.sm } });

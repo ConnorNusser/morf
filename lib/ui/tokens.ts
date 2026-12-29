@@ -4,9 +4,9 @@ import { Theme } from "./theme";
 
 // Ink: text-emphasis ramp — one base color (theme text) at named strengths.
 export const ALPHA = {
-  secondary: "99", // 60%
-  muted: "66", // 40%
-  faint: "4D", // 30%
+  secondary: "C2", // 76%
+  muted: "A3", // 64%
+  faint: "94", // 58%: the floor for readable text (4.5:1 on cards)
   ghost: "26", // 15%
   hairline: "14", // 8%
 } as const;
@@ -25,12 +25,9 @@ export const mixHex = (a: string, b: string, t: number): string => {
     .join("").toUpperCase();
 };
 
-// The softer tones (labels, captions, hairlines) lean toward the theme color so
-// the theme reads through the Swiss type, not just in accents.
-const softInk = (theme: Theme): string => mixHex(theme.colors.text.slice(0, 7), theme.colors.primary.slice(0, 7), 0.45);
-
+// Text is neutral in every theme: color is for actions and strength ranks.
 export const inkColor = (theme: Theme, tone: InkTone): string =>
-  tone === "primary" ? theme.colors.text : withAlpha(softInk(theme), tone);
+  tone === "primary" ? theme.colors.text : withAlpha(theme.colors.text.slice(0, 7), tone);
 
 export interface Ink {
   primary: string;
@@ -65,8 +62,8 @@ export const space = {
 // Shape roles. Corner radii come from the element's role.
 export const radius = {
   badge: 6, // micro badges: tier tags, delta pills, COUNT chips
-  control: 10, // search bars, chips, small buttons
-  card: 12,
+  control: 12, // search bars, chips, small buttons
+  card: 16,
   pill: 999,
 } as const;
 

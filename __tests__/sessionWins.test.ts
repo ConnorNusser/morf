@@ -46,7 +46,7 @@ describe('rankSessionWins', () => {
     const h = [workout('a', '2026-11-02', [['bench', 135, 5], ['bench', 135, 5], ['bench', 135, 5]])];
     const wins = rankSessionWins({ rewards: rewards(), history: h, unit: 'lbs', now: new Date('2026-11-02T13:00:00') });
     expect(wins[wins.length - 1].kind).toBe('xp');
-    expect(wins[wins.length - 1].title).toBe('+80 EXP');
+    expect(wins[wins.length - 1].title).toBe('+80 XP');
   });
 
   it('puts a tier-up first and sorts by spec rank', () => {
@@ -65,7 +65,7 @@ describe('rankSessionWins', () => {
   it('reports a percentile move without a tier change', () => {
     const h = [workout('a', '2026-11-02', [['bench', 135, 5]])];
     const wins = rankSessionWins({ rewards: rewards(), percentileMove: { before: 24, after: 24.4 }, history: h, unit: 'lbs' });
-    expect(wins.find(w => w.kind === 'percentile')?.title).toBe('STR +0.4 percentile');
+    expect(wins.find(w => w.kind === 'percentile')?.title).toBe('Up 0.4 percentile points');
   });
 });
 
@@ -111,8 +111,8 @@ describe('rollBonuses', () => {
 });
 
 describe('nextGoalLine', () => {
-  it('prefers a one-away weekly quest, then the next tier', () => {
-    expect(nextGoalLine({ percentile: 24, daysThisWeek: 3, weeklyGoal: 4 })).toBe('One session to clear your weekly quest');
-    expect(nextGoalLine({ percentile: 24 })).toBe('7 percentile to class C');
+  it('prefers a one-away weekly goal, then the next tier', () => {
+    expect(nextGoalLine({ percentile: 24, daysThisWeek: 3, weeklyGoal: 4 })).toBe('One more session to hit your weekly goal');
+    expect(nextGoalLine({ percentile: 24 })).toBe('7 more percentile points to C');
   });
 });

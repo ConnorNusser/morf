@@ -7,7 +7,7 @@ import Card from './Card';
 
 interface SkeletonCardProps {
   style?: ViewStyle;
-  variant?: 'stats' | 'overall' | 'button' | 'leaderboard-row' | 'profile-header' | 'feed';
+  variant?: 'stats' | 'leaderboard-row' | 'profile-header' | 'feed';
 }
 
 interface SkeletonLineProps {
@@ -63,14 +63,6 @@ const SkeletonLine = ({ width, height = 16, style }: SkeletonLineProps) => {
 
 export default function SkeletonCard({ style, variant = 'stats' }: SkeletonCardProps) {
   const { currentTheme } = useTheme();
-
-  if (variant === 'button') {
-    return (
-      <View style={[styles.buttonSkeleton, { backgroundColor: currentTheme.colors.surface, borderColor: currentTheme.colors.border }, style]}>
-        <SkeletonLine width="50%" height={14} />
-      </View>
-    );
-  }
 
   if (variant === 'leaderboard-row') {
     return (
@@ -145,36 +137,6 @@ export default function SkeletonCard({ style, variant = 'stats' }: SkeletonCardP
     );
   }
 
-  if (variant === 'overall') {
-    return (
-      <Card style={StyleSheet.flatten([styles.container, style])}>
-        <View style={{ marginBottom: space.xl }}>
-          <SkeletonLine width="60%" height={20} />
-        </View>
-
-        <View style={styles.statsRow}>
-          <View style={styles.statBlock}>
-            <View style={{ marginBottom: space.sm }}>
-              <SkeletonLine width={60} height={36} />
-            </View>
-            <SkeletonLine width={70} height={14} />
-          </View>
-          <View style={[styles.statBlock, { alignItems: 'flex-end' }]}>
-            <View style={{ marginBottom: space.sm }}>
-              <SkeletonLine width={50} height={24} />
-            </View>
-            <SkeletonLine width={30} height={14} />
-          </View>
-        </View>
-
-        <View style={{ marginTop: space.section }}>
-          <SkeletonLine width="100%" height={12} style={{ borderRadius: 6 }} />
-          <SkeletonLine width="40%" height={12} style={{ marginTop: space.md, alignSelf: 'center' }} />
-        </View>
-      </Card>
-    );
-  }
-
   return (
     <Card style={StyleSheet.flatten([styles.container, style])}>
       <View style={styles.header}>
@@ -229,15 +191,6 @@ const styles = StyleSheet.create({
   },
   skeletonLine: {
     borderRadius: 4,
-  },
-  buttonSkeleton: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'center',
-    paddingHorizontal: space.lg,
-    paddingVertical: space.lg,
-    borderRadius: radius.control,
-    borderWidth: 1,
   },
   leaderboardRow: {
     flexDirection: 'row',

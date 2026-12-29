@@ -17,6 +17,7 @@ import WorkoutNoteInput, {
   WorkoutNoteInputRef,
 } from "@/components/workout/WorkoutNoteInput";
 import ScreenBackground from "@/components/ui/ScreenBackground";
+import StatusSegmented from "@/components/ui/StatusSegmented";
 import { useTheme } from "@/contexts/ThemeContext";
 import { DEFAULT_REST_SECONDS, useRestTimer } from "@/hooks/useRestTimer";
 import { useVoiceDictation } from "@/hooks/useVoiceDictation";
@@ -35,7 +36,9 @@ import type {
   SnapshotSet,
 } from "@/lib/liveActivity/types";
 import { layout } from "@/lib/ui/styles";
-import { radius, screenGutter, space, tint, track } from "@/lib/ui/tokens";
+import { readableInkOn } from "@/lib/ui/contrast";
+import { statusAccent } from "@/lib/ui/status";
+import { radius, screenGutter, space } from "@/lib/ui/tokens";
 import { lineHeightFor, type as typeScale } from "@/lib/ui/typography";
 import playHapticFeedback from "@/lib/utils/haptic";
 import { getPendingGenerate, getPendingQuickStart } from "@/lib/workout/pendingRoutine";
@@ -88,6 +91,11 @@ const COMPOSER_DOCK_HEIGHT = TAB_BAR_CLEARANCE + space.lg + 48 + space.sm;
 // Height of the open composer's input row (34pt single-line pill + vertical
 // padding) — lifts the empty state clear of the bar when the keyboard is up.
 const COMPOSER_OPEN_BAR_HEIGHT = space.sm + 34 + space.sm;
+
+const UNIT_TABS = [
+  { key: "lbs" as const, label: "lbs" },
+  { key: "kg" as const, label: "kg" },
+];
 
 export default function WorkoutScreen() {
   const { currentTheme } = useTheme();
@@ -435,10 +443,10 @@ export default function WorkoutScreen() {
     index: number;
     field: "weight" | "reps" | "duration";
   } | null>(null);
-  // Full-screen rest sheet (tap the pill or the rest bar while resting).
+  // Full-screen rest sheet (tap the rest bar).
   const [showRestSheet, setShowRestSheet] = useState(false);
-  // Full-screen workout clock (tap the pill while not resting) — owns
-  // pause/resume/rest/restart so the header stays clean.
+  // Full-screen workout clock (tap the header clock): owns pause/resume, rest and
+  // restart so the header stays clean.
   const [showClockSheet, setShowClockSheet] = useState(false);
   // Full-screen hold timer target (timed exercises: dead hang, plank…).
   const [holdTarget, setHoldTarget] = useState<{
@@ -564,19 +572,16 @@ export default function WorkoutScreen() {
     [loadDraftFromRoutine],
   );
 
-  // Tapping the header clock starts a rest when none is running (the rest bar
-  // appears on its own); while paused it resumes; while resting it's a readout.
-  const handleTimerTap = useCallback(() => {
+  const openClock = useCallback(() => {
     playHapticFeedback("light", false);
-    if (isResting) setShowRestSheet(true);
-    else setShowClockSheet(true);
-  }, [isResting]);
+    setShowClockSheet(true);
+  }, []);
 
-  // Restart-workout-timer moved out of the rest UI: long-press the header clock.
-  const handleTimerLongPress = useCallback(() => {
+  // Long-press on the header clock, or from the clock sheet.
+  const confirmRestartTimer = useCallback(() => {
     playHapticFeedback("medium", false);
     showAlert({
-      title: "Restart workout timer",
+      title: "Restart workout timer?",
       message: `Reset the elapsed time (${formatTime(elapsedTime)}) to zero?`,
       type: "confirm",
       buttons: [
@@ -627,6 +632,17 @@ export default function WorkoutScreen() {
     showAlert,
   ]);
 
+  const accent = statusAccent(currentTheme);
+  const mic = {
+    icon: voice.isListening ? ("stop" as const) : ("mic" as const),
+    onPress: handleMicPress,
+    iconColor: voice.isListening ? readableInkOn(accent) : ink.primary,
+    style: {
+      backgroundColor: voice.isListening ? accent : currentTheme.colors.surface,
+      borderColor: currentTheme.colors.border,
+    },
+  };
+
   return (
     <ScreenBackground>
     <SafeAreaView edges={["top"]} style={layout.flex1}>
@@ -638,141 +654,48 @@ export default function WorkoutScreen() {
         behavior={undefined}
         keyboardVerticalOffset={0}
       >
-        {/* Header — overflow (utilities) · timer/title · Finish */}
-        <View style={styles.header}>
-          <View style={[styles.headerSide, { alignItems: "flex-start" }]}>
-            {hasWorkoutStarted && (
-              <TouchableOpacity
-                style={styles.cancelButton}
-                onPress={handleDiscard}
-                hitSlop={8}
-              >
-                <Text variant="body" tone="secondary">
-                  Cancel
-                </Text>
-              </TouchableOpacity>
-            )}
-          </View>
-
-          <View style={styles.headerCenter}>
-            {hasWorkoutStarted ? (
-              <TouchableOpacity
-                onPress={handleTimerTap}
-                onLongPress={handleTimerLongPress}
-                activeOpacity={0.7}
-              >
-                <RNView
-                  style={[
-                    styles.timerContainer,
-                    {
-                      backgroundColor: isResting
-                        ? currentTheme.colors.primary
-                        : currentTheme.colors.surface,
-                      borderColor: isResting
-                        ? currentTheme.colors.primary
-                        : currentTheme.colors.border,
-                    },
-                  ]}
-                >
-                  <Ionicons
-                    name={isResting ? "hourglass-outline" : isPaused ? "pause" : "time-outline"}
-                    size={16}
-                    color={isResting ? "#fff" : isPaused ? "#F59E0B" : currentTheme.colors.accent}
-                  />
-                  <Text
-                    variant="emphasis"
-                    tone="primary"
-                    style={isResting && { color: "#fff" }}
-                  >
-                    {isResting ? formattedRestTime : formatTime(elapsedTime)}
-                  </Text>
-                  {isResting && (
-                    <Text
-                      variant="meta"
-                      style={[
-                        styles.restLabel,
-                        { color: "rgba(255,255,255,0.8)" },
-                      ]}
-                    >
-                      REST
-                    </Text>
-                  )}
-                  {!isResting && isPaused && (
-                    <Text
-                      variant="meta"
-                      weight="semiBold"
-                      style={[styles.restLabel, { color: "#F59E0B" }]}
-                    >
-                      PAUSED
-                    </Text>
-                  )}
-                  {/* The pill opens a sheet — say so. */}
-                  <Ionicons
-                    name="chevron-down"
-                    size={12}
-                    color={isResting ? "rgba(255,255,255,0.8)" : ink.faint}
-                  />
-                </RNView>
-              </TouchableOpacity>
-            ) : (
-              <Text variant="title" weight="semiBold" tone="primary">
-                Workout
+        {hasWorkoutStarted ? (
+          <View style={styles.header}>
+            <TouchableOpacity style={styles.headerSide} onPress={handleDiscard} hitSlop={8} accessibilityRole="button">
+              <Text variant="body" tone="secondary">Cancel</Text>
+            </TouchableOpacity>
+            <TouchableOpacity
+              style={styles.clock}
+              onPress={openClock}
+              onLongPress={confirmRestartTimer}
+              activeOpacity={0.7}
+              accessibilityRole="button"
+              accessibilityLabel={`Workout time ${formatTime(elapsedTime)}${isPaused ? ", paused" : ""}`}
+            >
+              {isPaused && <Ionicons name="pause" size={16} color={ink.secondary} />}
+              <Text variant="title" weight="semiBold" tone={isPaused ? "muted" : "primary"} style={styles.clockText}>
+                {formatTime(elapsedTime)}
               </Text>
-            )}
+              {/* The clock opens a sheet: say so. */}
+              <Ionicons name="chevron-down" size={14} color={ink.faint} />
+            </TouchableOpacity>
+            <View style={[styles.headerSide, styles.headerEnd]}>
+              <Button title="Finish" size="small" onPress={handleFinishPress} style={styles.finishButton} />
+            </View>
           </View>
-
-          <View style={[styles.headerSide, { alignItems: "flex-end" }]}>
-            {hasWorkoutStarted ? (
-              <Button
-                title="Finish"
-                variant="primary"
-                size="small"
-                onPress={handleFinishPress}
-                style={styles.finishButton}
-              />
-            ) : (
-              <RNView
-                style={[styles.unitSegment, { backgroundColor: ink.hairline }]}
-              >
-                {(["lbs", "kg"] as const).map((u) => (
-                  <TouchableOpacity
-                    key={u}
-                    style={[
-                      styles.unitSegmentBtn,
-                      weightUnit === u && {
-                        backgroundColor: currentTheme.colors.surface,
-                      },
-                    ]}
-                    onPress={() => {
-                      playHapticFeedback("selection", false);
-                      setWeightUnitPref(u);
-                    }}
-                  >
-                    <Text
-                      variant="meta"
-                      tone={weightUnit === u ? "primary" : "muted"}
-                      style={styles.unitSegmentText}
-                    >
-                      {u}
-                    </Text>
-                  </TouchableOpacity>
-                ))}
-              </RNView>
-            )}
+        ) : (
+          <View style={styles.header}>
+            <Text variant="screenTitle" weight="bold" tone="primary">Workout</Text>
+            <View style={styles.unitToggle}>
+              <StatusSegmented tabs={UNIT_TABS} active={weightUnit} onChange={setWeightUnitPref} />
+            </View>
           </View>
-        </View>
+        )}
 
-        {/* Rest bar — appears on its own while a rest is running */}
         {isResting && hasWorkoutStarted && (
-          <TouchableOpacity activeOpacity={0.85} onPress={() => setShowRestSheet(true)}>
-            <RestBar
-              remaining={restRemaining}
-              duration={restDuration}
-              formatted={formattedRestTime}
-              onAdjust={addRestTime}
-              onSkip={handleSkipRest}
-            />
-          </TouchableOpacity>
+          <RestBar
+            remaining={restRemaining}
+            duration={restDuration}
+            formatted={formattedRestTime}
+            onPress={() => { playHapticFeedback("light", false); setShowRestSheet(true); }}
+            onAdjust={addRestTime}
+            onSkip={handleSkipRest}
+          />
         )}
 
         {/* Workout (fills) — the editable source of truth, with one empty state */}
@@ -825,17 +748,11 @@ export default function WorkoutScreen() {
               ]}
               onPress={closeComposer}
             >
-              <Ionicons name="barbell-outline" size={56} color={ink.ghost} />
-              <Text
-                variant="heading"
-                weight="semiBold"
-                tone="primary"
-                style={styles.emptyTitle}
-              >
+              <Text variant="heading" weight="semiBold" tone="primary">
                 Empty workout
               </Text>
               <Text variant="body" tone="muted" style={styles.emptyText}>
-                Add your first set below — type or speak it.
+                Add your first set below. Type it or say it.
               </Text>
             </Pressable>
           )}
@@ -896,34 +813,20 @@ export default function WorkoutScreen() {
                       onChangeText={setComposerText}
                       onBlur={handleComposerBlur}
                       autoGrow
-                      placeholder="Log a set — Bench 135×8"
+                      placeholder="Bench 135×8"
                     />
                   </RNView>
-                  <IconButton
-                    icon={voice.isListening ? "stop" : "mic"}
-                    onPress={handleMicPress}
-                    iconColor={
-                      voice.isListening ? "#fff" : currentTheme.colors.text
-                    }
-                    style={{
-                      ...styles.circleBtn,
-                      // Opaque fill — the composer floats over the list, so a
-                      // translucent hairline would let rows show through the button.
-                      backgroundColor: voice.isListening
-                        ? currentTheme.colors.accent
-                        : currentTheme.colors.surface,
-                      borderColor: currentTheme.colors.border,
-                    }}
-                  />
+                  {/* Opaque fills: the composer floats over the list. */}
+                  <IconButton {...mic} style={{ ...styles.circleBtn, ...mic.style }} />
                   <IconButton
                     icon="arrow-up"
                     onPress={handleComposerSend}
                     disabled={!composerText.trim()}
-                    iconColor={composerText.trim() ? "#fff" : ink.muted}
+                    iconColor={composerText.trim() ? readableInkOn(accent) : ink.muted}
                     style={{
                       ...styles.circleBtn,
                       backgroundColor: composerText.trim()
-                        ? currentTheme.colors.primary
+                        ? accent
                         : currentTheme.colors.surface,
                       borderColor: currentTheme.colors.border,
                       // Override IconButton's built-in disabled dim (opacity 0.5):
@@ -961,23 +864,10 @@ export default function WorkoutScreen() {
                   color={ink.secondary}
                 />
                 <Text variant="body" tone="secondary">
-                  Log a set — type or speak
+                  Log a set
                 </Text>
               </TouchableOpacity>
-              <IconButton
-                icon={voice.isListening ? "stop" : "mic"}
-                onPress={handleMicPress}
-                iconColor={
-                  voice.isListening ? "#fff" : currentTheme.colors.text
-                }
-                style={{
-                  ...styles.fabCircle,
-                  backgroundColor: voice.isListening
-                    ? currentTheme.colors.accent
-                    : currentTheme.colors.surface,
-                  borderColor: currentTheme.colors.border,
-                }}
-              />
+              <IconButton {...mic} style={{ ...styles.fabCircle, ...mic.style }} />
             </RNView>
           )}
         </RNView>
@@ -1016,7 +906,7 @@ export default function WorkoutScreen() {
 
       {/* Full-screen workout clock — pause/resume, rest, restart in one place */}
       <WorkoutClockSheet
-        visible={showClockSheet && hasWorkoutStarted && !isResting}
+        visible={showClockSheet && hasWorkoutStarted}
         formatted={formatTime(elapsedTime)}
         isPaused={isPaused}
         onPause={pauseWorkout}
@@ -1024,7 +914,7 @@ export default function WorkoutScreen() {
         onStartRest={() => startRestTimer(DEFAULT_REST_SECONDS)}
         onRestart={() => {
           setShowClockSheet(false);
-          handleTimerLongPress();
+          confirmRestartTimer();
         }}
         onClose={() => setShowClockSheet(false)}
       />
@@ -1188,14 +1078,9 @@ const styles = StyleSheet.create({
     gap: space.sm,
     paddingHorizontal: screenGutter * 2,
   },
-  emptyTitle: {
-    marginTop: space.md,
-  },
   emptyText: {
     textAlign: "center",
     lineHeight: lineHeightFor(typeScale.body),
-    marginBottom: space.sm,
-    paddingHorizontal: space.section,
   },
   header: {
     flexDirection: "row",
@@ -1205,51 +1090,16 @@ const styles = StyleSheet.create({
     paddingTop: space.sm,
     paddingBottom: space.sm,
   },
-  headerSide: {
-    width: 88,
-    justifyContent: "center",
-  },
-  cancelButton: {
-    height: 40,
-    justifyContent: "center",
-    paddingHorizontal: space.xs,
-  },
-  // The lbs/kg thumb segment keeps its compact geometry (named exception) —
-  // only its colors are tokenized.
-  unitSegment: {
-    flexDirection: "row",
-    borderRadius: radius.pill,
-    padding: 2,
-  },
-  unitSegmentBtn: {
-    paddingHorizontal: 12,
-    paddingVertical: 5,
-    borderRadius: radius.pill,
-    alignItems: "center",
-  },
-  unitSegmentText: {
-    textTransform: "uppercase",
-    letterSpacing: 0.4,
-  },
-  headerCenter: {
-    flex: 1,
-    alignItems: "center",
-  },
-  timerContainer: {
-    flexDirection: "row",
-    alignItems: "center",
+  headerSide: { width: 88, minHeight: 44, justifyContent: "center" },
+  headerEnd: { alignItems: "flex-end" },
+  clock: {
+    minHeight: 44,
     paddingHorizontal: space.md,
-    paddingVertical: space.sm,
-    borderRadius: radius.pill,
-    borderWidth: 1,
+    flexDirection: "row",
+    alignItems: "center",
     gap: space.xs,
   },
-  restLabel: {
-    letterSpacing: track.caps,
-    marginLeft: space.xs,
-  },
-  finishButton: {
-    // Keep the 40pt header row height stable (Button small is minHeight 36).
-    height: 40,
-  },
+  clockText: { fontVariant: ["tabular-nums"] },
+  finishButton: { minHeight: 44, paddingHorizontal: space.lg },
+  unitToggle: { width: 104 },
 });

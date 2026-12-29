@@ -19,7 +19,7 @@ import {
   setsBar,
 } from '@/lib/gamification/bodyGraphDisplay';
 import { formatRelativeDate } from '@/lib/ui/formatters';
-import { radius, screenGutter, space, tint } from '@/lib/ui/tokens';
+import { radius, screenGutter, space } from '@/lib/ui/tokens';
 import { getExercise } from '@/lib/workout/exerciseCatalog';
 import { WeightUnit } from '@/types';
 import React from 'react';
@@ -57,16 +57,16 @@ function SheetBody({ state, unit, onTrain }: { state: RegionState; unit: WeightU
         <Text variant="heading" tone="primary" weight="bold" style={styles.flex}>
           {label}
         </Text>
-        {state.tier && <TierBadge tier={state.tier} size="small" showTooltip={false} />}
+        {state.tier && <TierBadge tier={state.tier} size="medium" variant="text" showTooltip={false} />}
       </View>
       <Text variant="meta" tone="muted">
-        {state.percentile !== null ? `${ordinal(state.percentile)} percentile` : 'Unranked · volume only'}
+        {state.percentile !== null ? `${ordinal(state.percentile)} percentile` : 'Not ranked yet. Shows training volume only.'}
       </Text>
 
       {state.next && (
-        <View style={[styles.nextCard, { backgroundColor: tint(currentTheme.colors.primary) }]}>
-          <SectionLabel style={styles.tightLabel}>Next tier</SectionLabel>
-          <Text variant="body" tone="primary" weight="semiBold">
+        <View style={styles.section}>
+          <SectionLabel style={styles.tightLabel}>Next rank</SectionLabel>
+          <Text variant="body" tone="secondary">
             {formatNextTierLine(state.next, exerciseName(state.next.exerciseId), unit)}
           </Text>
         </View>
@@ -74,7 +74,7 @@ function SheetBody({ state, unit, onTrain }: { state: RegionState; unit: WeightU
 
       <View style={styles.section}>
         <View style={styles.rowBetween}>
-          <SectionLabel style={styles.tightLabel}>Sets / week</SectionLabel>
+          <SectionLabel style={styles.tightLabel}>Sets per week</SectionLabel>
           <Text variant="meta" tone="secondary">
             {formatSetsPerWeek(state.setsPerWeek)} · target {SETS_TARGET.min}–{SETS_TARGET.max}
           </Text>
@@ -95,15 +95,15 @@ function SheetBody({ state, unit, onTrain }: { state: RegionState; unit: WeightU
       </View>
 
       <View style={[styles.section, styles.rowBetween]}>
-        <Text variant="meta" tone="muted">Last trained</Text>
-        <Text variant="meta" tone="secondary" weight="medium">
+        <SectionLabel style={styles.tightLabel}>Last trained</SectionLabel>
+        <Text variant="meta" tone="secondary">
           {state.lastTrained ? formatRelativeDate(state.lastTrained) : 'Not yet'}
         </Text>
       </View>
 
       {state.lifts.length > 0 && (
         <View style={styles.section}>
-          <SectionLabel>Lifts feeding this tier</SectionLabel>
+          <SectionLabel>Lifts behind this rank</SectionLabel>
           {state.lifts.map((lift, i) => (
             <View key={lift.exerciseId}>
               {i > 0 && <Divider />}
@@ -113,10 +113,10 @@ function SheetBody({ state, unit, onTrain }: { state: RegionState; unit: WeightU
                     {exerciseName(lift.exerciseId)}
                   </Text>
                   <Text variant="meta" tone="muted">
-                    {formatE1rm(lift.bestE1rmLbs, unit)} e1RM · {ordinal(lift.percentile)} pct
+                    {formatE1rm(lift.bestE1rmLbs, unit)} e1RM · {ordinal(lift.percentile)} percentile
                   </Text>
                 </View>
-                <TierBadge tier={lift.tier} size="tiny" variant="outline" showTooltip={false} />
+                <TierBadge tier={lift.tier} size="medium" variant="text" showTooltip={false} />
               </View>
             </View>
           ))}
@@ -134,7 +134,6 @@ const styles = StyleSheet.create({
   content: { paddingHorizontal: screenGutter, paddingTop: space.sm, paddingBottom: space.lg },
   flex: { flex: 1 },
   header: { flexDirection: 'row', alignItems: 'center', gap: space.md },
-  nextCard: { marginTop: space.lg, padding: space.md, borderRadius: radius.card },
   tightLabel: { marginBottom: space.xs },
   section: { marginTop: space.section },
   rowBetween: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },

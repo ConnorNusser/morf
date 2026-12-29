@@ -9,7 +9,7 @@ import { TextStyle, ViewStyle } from 'react-native';
 interface ButtonProps {
   title: string;
   onPress: () => void;
-  /** primary = filled glowing block; secondary = outlined status frame. */
+  /** primary = solid accent; secondary = neutral fill. */
   variant?: 'primary' | 'secondary';
   size?: 'small' | 'medium' | 'large';
   icon?: keyof typeof Ionicons.glyphMap;
@@ -20,7 +20,7 @@ interface ButtonProps {
   soundName?: SoundName;
 }
 
-/** Canonical button, in the status-window style (components/ui/StatusButton). */
+/** Canonical button (components/ui/StatusButton). */
 function Button({ title, onPress, variant = 'primary', size = 'medium', icon, disabled = false, style, textStyle, hapticType = 'none', soundName }: ButtonProps) {
   const soundFile = soundName ? getSound(soundName) : null;
   const audioPlayer = useAudioPlayer(soundFile);

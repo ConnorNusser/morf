@@ -1,9 +1,10 @@
 import { useAlert } from "@/components/CustomAlert";
 import IconButton from "@/components/IconButton";
 import SessionAnalysis from "@/components/history/SessionAnalysis";
-import { Text, useInk } from "@/components/Themed";
+import { Text } from "@/components/Themed";
 import ScreenModal from "@/components/ui/ScreenModal";
 import { useTheme } from "@/contexts/ThemeContext";
+import { sessionMinutes } from "@/lib/history/sessionRecap";
 import { screenGutter, space, tint } from "@/lib/ui/tokens";
 import { lineHeightFor, type } from "@/lib/ui/typography";
 import { formatMinutes } from "@/lib/utils/utils";
@@ -33,7 +34,6 @@ export default function WorkoutDetailModal({
   onDelete,
 }: WorkoutDetailModalProps) {
   const { currentTheme } = useTheme();
-  const ink = useInk();
   const { showAlert } = useAlert();
   const [copied, setCopied] = useState(false);
 
@@ -65,7 +65,7 @@ export default function WorkoutDetailModal({
   const handleDelete = () => {
     if (!workout) return;
     showAlert({
-      title: "Delete Session",
+      title: "Delete session",
       message: `Delete "${workout.title}"? This cannot be undone.`,
       type: "confirm",
       buttons: [
@@ -110,15 +110,15 @@ export default function WorkoutDetailModal({
             </Text>
             <Text variant="meta" tone="secondary" style={styles.date}>
               {formatFullDate(workout.createdAt)}
-              {workout.estimatedDuration > 0 &&
-                ` · ${formatMinutes(workout.estimatedDuration)}`}
+              {sessionMinutes(workout) > 0 &&
+                ` · ${formatMinutes(sessionMinutes(workout))}`}
             </Text>
           </View>
 
           <SessionAnalysis workout={workout} weightUnit={weightUnit} prDays={prDays} />
 
           <TouchableOpacity onPress={handleDelete} style={styles.delete} hitSlop={8}>
-            <Text variant="meta" weight="semiBold" style={{ color: ink.faint }}>
+            <Text variant="meta" weight="semiBold" tone="muted">
               Delete session
             </Text>
           </TouchableOpacity>
@@ -136,7 +136,7 @@ const styles = StyleSheet.create({
     paddingBottom: space.section,
   },
   hero: { marginBottom: space.section },
-  title: { lineHeight: lineHeightFor(type.screenTitle), letterSpacing: -0.5 },
+  title: { lineHeight: lineHeightFor(type.screenTitle) },
   date: { marginTop: space.xs },
   delete: { alignItems: "center", paddingVertical: space.section },
 });

@@ -1,151 +1,89 @@
-import Chip from '@/components/Chip';
+// Heading for the lift list, with a control that shows or hides each lift.
 import { Text, useInk } from '@/components/Themed';
+import SectionLabel from '@/components/ui/SectionLabel';
+import StatusChip from '@/components/ui/StatusChip';
 import { useExpandToggle } from '@/hooks/useExpandToggle';
 import { useSound } from '@/hooks/useSound';
-import playHapticFeedback from '@/lib/utils/haptic';
 import { storageService } from '@/lib/storage/storage';
 import { space } from '@/lib/ui/tokens';
+import playHapticFeedback from '@/lib/utils/haptic';
 import { getCatalogExercise } from '@/lib/workout/exerciseCatalog';
 import { LiftDisplayFilters, UserProgress } from '@/types';
 import { Ionicons } from '@expo/vector-icons';
-import React, { useEffect, useState } from 'react';
-import { ScrollView, StyleSheet, TouchableOpacity, View } from 'react-native';
+import React from 'react';
+import { StyleSheet, TouchableOpacity, View } from 'react-native';
 
 interface LiftDisplayFilterProps {
+  title: string;
   availableLifts: UserProgress[];
+  filters: LiftDisplayFilters;
   onFiltersChanged: (filters: LiftDisplayFilters) => void;
 }
 
-export default function LiftDisplayFilter({ availableLifts, onFiltersChanged }: LiftDisplayFilterProps) {
+export default function LiftDisplayFilter({ title, availableLifts, filters, onFiltersChanged }: LiftDisplayFilterProps) {
   const ink = useInk();
   const { play: playSound } = useSound('pop');
-  const [filters, setFilters] = useState<LiftDisplayFilters>({ hiddenLiftIds: [] });
-
-  useEffect(() => {
-    loadFilters();
-  }, []);
-
-  const loadFilters = async () => {
-    try {
-      const savedFilters = await storageService.getLiftDisplayFilters();
-      setFilters(savedFilters);
-    } catch (error) {
-      console.error('Error loading lift display filters:', error);
-    }
-  };
-
   const [isExpanded, toggleExpanded] = useExpandToggle();
 
-  const toggleLiftVisibility = async (liftId: string) => {
+  const isHidden = (id: string) => filters.hiddenLiftIds.includes(id);
+  const total = availableLifts.length;
+  const shown = availableLifts.filter(l => !isHidden(l.workoutId)).length;
+
+  const toggleLift = async (id: string) => {
+    playHapticFeedback('selection', false);
+    playSound();
+    const hiddenLiftIds = isHidden(id)
+      ? filters.hiddenLiftIds.filter(h => h !== id)
+      : [...filters.hiddenLiftIds, id];
+    const next = { ...filters, hiddenLiftIds };
     try {
-      playHapticFeedback('selection', false);
-      playSound();
-
-      const newHiddenIds = filters.hiddenLiftIds.includes(liftId)
-        ? filters.hiddenLiftIds.filter(id => id !== liftId)
-        : [...filters.hiddenLiftIds, liftId];
-
-      const newFilters = { ...filters, hiddenLiftIds: newHiddenIds };
-      setFilters(newFilters);
-
-      await storageService.saveLiftDisplayFilters(newFilters);
-      onFiltersChanged(newFilters);
+      await storageService.saveLiftDisplayFilters(next);
+      onFiltersChanged(next);
     } catch (error) {
       console.error('Error updating lift visibility:', error);
     }
   };
 
-  const getVisibleCount = () => {
-    return availableLifts.length - filters.hiddenLiftIds.length;
-  };
-
-  const getFilterSummary = () => {
-    const visibleCount = getVisibleCount();
-    const totalCount = availableLifts.length;
-
-    if (visibleCount === totalCount) {
-      return `Showing all ${totalCount} lifts`;
-    }
-    return `Showing ${visibleCount} of ${totalCount} lifts`;
-  };
-
-  if (availableLifts.length === 0) {
-    return null;
-  }
-
   return (
     <View>
-      <TouchableOpacity
-        style={styles.header}
-        onPress={toggleExpanded}
-        activeOpacity={0.7}
-        // The row itself is only ~23pt tall; hitSlop brings the effective target ≥44pt.
-        hitSlop={12}
-      >
-        <View style={styles.headerContent}>
-          <Ionicons
-            name="options-outline"
-            size={16}
-            color={ink.muted}
-            style={styles.icon}
-          />
-          <Text variant="meta" tone="muted">
-            {getFilterSummary()}
-          </Text>
-        </View>
-        <Ionicons
-          name={isExpanded ? 'chevron-up' : 'chevron-down'}
-          size={16}
-          color={ink.muted}
-        />
-      </TouchableOpacity>
+      <View style={styles.header}>
+        <SectionLabel style={styles.title}>{title}</SectionLabel>
+        {total > 0 ? (
+          <TouchableOpacity
+            style={styles.toggle}
+            onPress={toggleExpanded}
+            activeOpacity={0.7}
+            hitSlop={12}
+            accessibilityRole="button"
+            accessibilityLabel="Choose which lifts to show"
+          >
+            <Text variant="meta" tone="muted">
+              {shown === total ? 'Filter' : `${shown} of ${total} shown`}
+            </Text>
+            <Ionicons name={isExpanded ? 'chevron-up' : 'chevron-down'} size={16} color={ink.muted} />
+          </TouchableOpacity>
+        ) : null}
+      </View>
 
       {isExpanded && (
-        <ScrollView
-          horizontal
-          showsHorizontalScrollIndicator={false}
-          style={styles.filterList}
-          contentContainerStyle={styles.filterListContent}
-        >
-          {availableLifts.map((lift) => {
-            const workout = getCatalogExercise(lift.workoutId);
-            const isHidden = filters.hiddenLiftIds.includes(lift.workoutId);
-
-            return (
-              <Chip
-                key={lift.workoutId}
-                label={workout?.name || lift.workoutId}
-                selected={!isHidden}
-                onPress={() => toggleLiftVisibility(lift.workoutId)}
-              />
-            );
-          })}
-        </ScrollView>
+        <View style={styles.chips}>
+          {availableLifts.map(({ workoutId }) => (
+            <StatusChip
+              key={workoutId}
+              label={getCatalogExercise(workoutId)?.name || workoutId}
+              selected={!isHidden(workoutId)}
+              onPress={() => toggleLift(workoutId)}
+            />
+          ))}
+        </View>
       )}
     </View>
   );
 }
 
 const styles = StyleSheet.create({
-  header: {
-    flexDirection: 'row',
-    justifyContent: 'space-between',
-    alignItems: 'center',
-    paddingTop: space.xs
-  },
-  headerContent: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    flex: 1,
-  },
-  icon: {
-    marginRight: space.sm,
-  },
-  filterList: {
-    paddingTop: space.sm,
-  },
-  filterListContent: {
-    paddingHorizontal: space.md,
-    gap: space.sm,
-  },
+  header: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' },
+  title: { marginBottom: 0 },
+  toggle: { flexDirection: 'row', alignItems: 'center', gap: space.xs },
+  chips: { flexDirection: 'row', flexWrap: 'wrap', gap: space.sm, paddingVertical: space.md },
 });

@@ -1,9 +1,9 @@
+import { publishActiveSession } from '@/lib/workout/activeSession';
 import { CustomExercise, ExerciseRecord, LoggedWorkout, LiftDisplayFilters, Program, Routine, UserProfile } from '@/types';
 import { LeagueWeekResult } from '@/lib/leagues/results';
 import { DAY_MS } from '@/lib/utils/utils';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { ThemeLevel } from '@/lib/ui/theme';
-import { BackgroundGradientId, getBackgroundGradient } from '@/lib/ui/backgroundGradients';
 import { DEFAULT_WEEKLY_GOAL, WEEKLY_GOAL_MAX, WEEKLY_GOAL_MIN } from '@/lib/workout/weeklyGoal';
 import { getNextInCycle } from '@/lib/workout/activeRoutine';
 import { EMPTY_REVIEW_STATE, ReviewPromptState } from '@/lib/workout/reviewPrompt';
@@ -162,35 +162,10 @@ class StorageService {
   async getThemePreference(): Promise<ThemeLevel | null> {
     try {
       const data = await AsyncStorage.getItem(STORAGE_KEYS.THEME_PREFERENCE);
-      if (!data) return null;
-
-      // Migrate old/removed themes to the default
-      const validThemes: ThemeLevel[] = ['beginner', 'beginner_dark', 'intermediate', 'advanced', 'elite', 'god', 'share_warm', 'share_cool', 'winter_2026'];
-      if (!validThemes.includes(data as ThemeLevel)) return 'beginner';
-
-      return data as ThemeLevel;
+      // Retired ids are mapped by resolveTheme.
+      return data as ThemeLevel | null;
     } catch (error) {
       console.error('Error loading theme preference:', error);
-      return null;
-    }
-  }
-
-  async saveGradientPreference(gradientId: BackgroundGradientId): Promise<void> {
-    try {
-      await AsyncStorage.setItem(STORAGE_KEYS.BACKGROUND_GRADIENT, gradientId);
-    } catch (error) {
-      console.error('Error saving gradient preference:', error);
-    }
-  }
-
-  async getGradientPreference(): Promise<BackgroundGradientId | null> {
-    try {
-      const data = await AsyncStorage.getItem(STORAGE_KEYS.BACKGROUND_GRADIENT);
-      if (!data) return null;
-      // getBackgroundGradient maps unknown/removed ids (incl. legacy 'none') to 'auto'
-      return getBackgroundGradient(data).id;
-    } catch (error) {
-      console.error('Error loading gradient preference:', error);
       return null;
     }
   }
@@ -290,6 +265,7 @@ class StorageService {
         pausedAt: session.pausedAt ? session.pausedAt.toISOString() : null,
         pausedTotalSeconds: session.pausedTotalSeconds ?? 0,
       }));
+      publishActiveSession({ startTime: session.startTime, pausedAt: session.pausedAt ?? null, pausedTotalSeconds: session.pausedTotalSeconds ?? 0 });
     } catch (error) {
       console.error('Error saving note session:', error);
     }
@@ -319,6 +295,7 @@ class StorageService {
   async clearNoteSession(): Promise<void> {
     try {
       await AsyncStorage.removeItem(STORAGE_KEYS.ACTIVE_NOTE_SESSION);
+      publishActiveSession(null);
     } catch (error) {
       console.error('Error clearing note session:', error);
     }
@@ -1003,18 +980,6 @@ class StorageService {
       await AsyncStorage.setItem(STORAGE_KEYS.CARD_CAMO_ENABLED, enabled ? 'true' : 'false');
     } catch (error) {
       console.error('Error saving card camo switch:', error);
-    }
-  }
-
-  // Returns true exactly once per install: the caller resets the gradient to 'auto'.
-  async consumeGradientAutoMigration(): Promise<boolean> {
-    try {
-      if (await AsyncStorage.getItem(STORAGE_KEYS.GRADIENT_AUTO_MIGRATED)) return false;
-      await AsyncStorage.setItem(STORAGE_KEYS.GRADIENT_AUTO_MIGRATED, '1');
-      return true;
-    } catch (error) {
-      console.error('Error running gradient migration:', error);
-      return false;
     }
   }
 

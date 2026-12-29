@@ -5,15 +5,14 @@ import { StyleProp, ViewStyle } from 'react-native';
 interface CardProps {
   children: React.ReactNode;
   style?: StyleProp<ViewStyle>;
-  /** Optional notched title. */
+  /** Optional heading. */
   title?: string;
-  padding?: number;
 }
 
-// Status-window card: a soft glowing frame (components/ui/StatusPanel).
+// The standard card (components/ui/StatusPanel).
 function Card({ children, style, title }: CardProps) {
   return (
-    <StatusPanel title={title} strength="soft" style={style}>
+    <StatusPanel title={title} style={style}>
       {children}
     </StatusPanel>
   );

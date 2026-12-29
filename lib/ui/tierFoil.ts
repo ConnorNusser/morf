@@ -4,7 +4,6 @@
 // tier's background gradient fades to — so card, XP bar and screen wash read as
 // one palette, and the whole hero shifts color as you rank up.
 import { getStrengthTier, StrengthTierBase, TIER_COLORS } from '@/lib/data/strengthStandards';
-import { gradientForTier } from './backgroundGradients';
 
 export type SheenMode = 'none' | 'once' | 'loop';
 
@@ -20,10 +19,18 @@ export interface TierFoil {
   xpSoft: string; // translucent XP for the ghost segment
 }
 
-// XP = the tier gradient's companion shade (C mint, B periwinkle, A orchid,
-// S amber, D/E silver). One source of truth with the background wash.
+// XP = a companion shade of the tier hue, never the tier hue itself.
+const XP_BY_TIER: Record<StrengthTierBase, string> = {
+  S: '#FF9F1C',
+  A: '#D178FF',
+  B: '#7EA4F2',
+  C: '#6FCF97',
+  D: '#B8B8B8',
+  E: '#B8B8B8',
+};
+
 function secondaryFor(base: StrengthTierBase | null): string {
-  return gradientForTier(base).colors![1];
+  return XP_BY_TIER[base ?? 'E'];
 }
 
 const LIGHT_BY_TIER: Record<StrengthTierBase, string> = {

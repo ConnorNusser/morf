@@ -1,12 +1,13 @@
 // Session wins (docs/workout-reward-spec.md): every logged session ends with at
 // least one honest "you got better" moment. Pure: built from the reward diff
 // (computeSessionRewards), the percentile move and history. The UI shows the
-// top win as the hero "SYSTEM" notice and up to two more below it.
+// top win as the hero notice and up to two more below it.
 import { getStrengthTier, StrengthTier, TIER_THRESHOLDS } from '@/lib/data/strengthStandards';
+import { plural } from '@/lib/ui/plural';
 import { convertWeight, LoggedWorkout, WeightUnit } from '@/types';
-import { isRankUp, rankForLevel } from './ranks';
+import { isRankUp } from './ranks';
 import type { SessionRewards } from './sessionRewards';
-import { getTierBandProgress } from './tierTimeline';
+import { nextTierLine, prettyTier } from './strengthDisplay';
 
 export type WinKind =
   | 'tierUp'
@@ -34,18 +35,18 @@ export const WIN_RANK: Record<WinKind, number> = {
   xp: 10,
 };
 
-// Isekai "system message" labels, shown as [TAG].
+// Short lead-in shown above each win.
 export const WIN_TAG: Record<WinKind, string> = {
-  tierUp: 'Class up',
-  rankUp: 'Rank up',
+  tierUp: 'Strength rank up',
+  rankUp: 'Level milestone',
   pr: 'New record',
-  repPr: 'Skill up',
-  achievement: 'Title acquired',
-  percentile: 'Stat up',
-  weeklyGoal: 'Quest',
-  streak: 'Combo',
-  sessionRecord: 'Feat',
-  xp: 'EXP',
+  repPr: 'Rep record',
+  achievement: 'Achievement',
+  percentile: 'Stronger',
+  weeklyGoal: 'Weekly goal',
+  streak: 'Streak',
+  sessionRecord: 'Biggest session',
+  xp: 'XP earned',
 };
 
 export interface Win {
@@ -70,7 +71,6 @@ export interface WinInput {
   now?: Date;
 }
 
-const pretty = (t: string) => t.replace('-', '−');
 const isWorking = (s: { completed: boolean; isWarmup?: boolean }) => s.completed && s.isWarmup !== true;
 
 function newest(history: LoggedWorkout[]): LoggedWorkout | null {
@@ -146,13 +146,13 @@ export function rankSessionWins(input: WinInput): Win[] {
     const to = getStrengthTier(percentileMove.after);
     const rank = (t: StrengthTier) => TIER_THRESHOLDS.findIndex(x => x.label === t);
     if (!from || rank(to) > rank(from)) {
-      push('tierUp', from ? `${pretty(from)} → ${pretty(to)}` : `Ranked ${pretty(to)}`, 'Strength class advanced');
+      push('tierUp', from ? `${prettyTier(from)} → ${prettyTier(to)}` : `Ranked ${prettyTier(to)}`, 'Overall strength');
     }
   }
 
-  // 2. Level rank up
+  // 2. Milestone level reached
   if (isRankUp(rewards.levelBefore.level, rewards.levelAfter.level)) {
-    push('rankUp', `Rank ${rankForLevel(rewards.levelAfter.level).name}`, `Level ${rewards.levelAfter.level}`);
+    push('rankUp', `Level ${rewards.levelAfter.level}`);
   }
 
   // 3. e1RM PRs
@@ -161,7 +161,7 @@ export function rankSessionWins(input: WinInput): Win[] {
     push(
       'pr',
       previous == null ? `${lift.name} ${now1} ${unit}` : `${lift.name} ${Math.round(previous)} → ${now1} ${unit}`,
-      previous == null ? 'First recorded max' : `+${now1 - Math.round(previous)} ${unit} est. 1RM`,
+      previous == null ? 'First recorded max' : `+${now1 - Math.round(previous)} ${unit} estimated max`,
     );
   }
 
@@ -170,7 +170,7 @@ export function rankSessionWins(input: WinInput): Win[] {
     const prIds = new Set(rewards.newPRs.map(p => p.lift.exerciseId));
     for (const r of detectRepPrs(session, prior, unit)) {
       if (prIds.has(r.exerciseId)) continue;
-      push('repPr', `${nameFor(r.exerciseId)}: ${r.reps} reps @ ${r.weight}`, `Best was ${r.previous} reps`);
+      push('repPr', `${nameFor(r.exerciseId)}: ${plural(r.reps, 'rep')} at ${r.weight} ${unit}`, `Your best was ${plural(r.previous, 'rep')}`);
     }
   }
 
@@ -181,8 +181,7 @@ export function rankSessionWins(input: WinInput): Win[] {
   if (percentileMove && percentileMove.before > 0 && !wins.some(w => w.kind === 'tierUp')) {
     const delta = Math.round((percentileMove.after - percentileMove.before) * 10) / 10;
     if (delta >= 0.1) {
-      const band = getTierBandProgress(percentileMove.after);
-      push('percentile', `STR +${delta} percentile`, band.nextTier ? `${band.toNext} to ${pretty(band.nextTier)}` : undefined);
+      push('percentile', `Up ${delta} percentile ${delta === 1 ? 'point' : 'points'}`, nextTierLine(percentileMove.after) ?? undefined);
     }
   }
 
@@ -190,7 +189,7 @@ export function rankSessionWins(input: WinInput): Win[] {
   const sx = rewards.sessionXp;
   const goal = input.weeklyGoal ?? 0;
   if (sx && sx.weeklyGoal > 0) {
-    push('weeklyGoal', 'Weekly quest cleared', `+${sx.weeklyGoal} EXP`);
+    push('weeklyGoal', 'Weekly goal reached', `+${sx.weeklyGoal} XP`);
   } else if (session && goal > 0) {
     const ws = new Date(session.createdAt);
     const monday = new Date(ws);
@@ -207,15 +206,15 @@ export function rankSessionWins(input: WinInput): Win[] {
   // 8. Streak kept (multiplier > 1 means 2+ consecutive weeks)
   if (sx && sx.multiplier > 1) {
     const weeks = Math.round((sx.multiplier - 1) / 0.05) + 1;
-    push('streak', `${weeks}-week combo`, `×${sx.multiplier.toFixed(2)} EXP`);
+    push('streak', `${weeks}-week streak`, `×${sx.multiplier.toFixed(2)} XP`);
   }
 
   // 9. Session record
-  if (session && isSessionRecord(session, prior, now)) push('sessionRecord', 'Biggest session this month', `${workingSets(session)} working sets`);
+  if (session && isSessionRecord(session, prior, now)) push('sessionRecord', 'Biggest session this month', plural(workingSets(session), 'working set'));
 
   // 10. Floor: always present
   const lv = rewards.levelAfter;
-  push('xp', `+${rewards.xpGained} EXP`, lv.xpToNext > 0 ? `${lv.xpToNext} to Lv ${lv.level + 1}` : undefined);
+  push('xp', `+${rewards.xpGained} XP`, lv.xpToNext > 0 ? `${lv.xpToNext} XP to level ${lv.level + 1}` : undefined);
 
   return wins.sort((a, b) => a.rank - b.rank);
 }
@@ -226,9 +225,9 @@ export type BonusKind = 'xpSurge' | 'luckyLift' | 'rankShard';
 export const BONUS_CHANCE = 0.25;
 export const BONUS_PITY = 4; // a bonus at least every 4 qualifying sessions
 export const BONUS_LABEL: Record<BonusKind, { title: string; detail: string }> = {
-  xpSurge: { title: 'EXP surge ×1.5', detail: 'This session’s EXP boosted' },
-  luckyLift: { title: 'Lucky lift', detail: 'Your next PR earns double EXP' },
-  rankShard: { title: 'Rank shard', detail: '+75 EXP toward your next rank' },
+  xpSurge: { title: '1.5× XP', detail: 'Bonus XP on this session' },
+  luckyLift: { title: 'Lucky lift', detail: 'Your next PR earns double XP' },
+  rankShard: { title: '+75 XP', detail: 'Bonus toward your next level' },
 };
 
 // FNV-1a → [0,1). Deterministic per workout id so replays never re-roll.
@@ -268,14 +267,14 @@ export function rollBonuses(history: LoggedWorkout[], minSets = 3): Map<string, 
 export function nextGoalLine(opts: { percentile: number; daysThisWeek?: number; weeklyGoal?: number }): string | null {
   const { percentile, daysThisWeek, weeklyGoal } = opts;
   if (weeklyGoal && daysThisWeek != null && daysThisWeek < weeklyGoal && weeklyGoal - daysThisWeek === 1) {
-    return 'One session to clear your weekly quest';
+    return 'One more session to hit your weekly goal';
   }
   if (percentile > 0) {
-    const band = getTierBandProgress(percentile);
-    if (band.nextTier) return `${band.toNext} percentile to class ${pretty(band.nextTier)}`;
+    const line = nextTierLine(percentile);
+    if (line) return line;
   }
   if (weeklyGoal && daysThisWeek != null && daysThisWeek < weeklyGoal) {
-    return `${weeklyGoal - daysThisWeek} sessions to clear your weekly quest`;
+    return `${weeklyGoal - daysThisWeek} more sessions to hit your weekly goal`;
   }
   return null;
 }

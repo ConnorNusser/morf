@@ -10,47 +10,30 @@ import Animated, {
   withTiming,
 } from 'react-native-reanimated';
 
+import { Text, useInk } from '@/components/Themed';
 import { HapticTab } from '@/components/HapticTab';
-import ProfileIcon from '@/components/icons/ProfileIcon';
-import { HistoryIcon, HomeIcon, RoutinesIcon, WorkoutIcon } from '@/components/icons/TabIcons';
+import { HistoryIcon, HomeIcon, ProfileIcon, RoutinesIcon } from '@/components/icons/TabIcons';
+import WorkoutTabIcon from '@/components/WorkoutTabIcon';
 import { OnboardingModal } from '@/components/OnboardingModal';
 import TabBarBackground from '@/components/ui/TabBarBackground';
 import { userService } from '@/lib/services/userService';
+import { space } from '@/lib/ui/tokens';
 
-
-function TabBarIcon({ iconName, focused }: {
-  iconName: 'home' | 'workout' | 'history' | 'routines' | 'profile';
-  focused: boolean;
-}) {
-  const { currentTheme } = useTheme();
-  const color = focused ? currentTheme.colors.primary : '#8E8E93';
-
-  // One monoline family (see components/icons/TabIcons.tsx); the center
-  // workout tab runs larger, matching the old "+".
-  const getIcon = () => {
-    switch (iconName) {
-      case 'home':
-        return <HomeIcon size={22} color={color} />;
-      case 'workout':
-        return <WorkoutIcon size={28} color={color} />;
-      case 'history':
-        return <HistoryIcon size={22} color={color} />;
-      case 'routines':
-        return <RoutinesIcon size={22} color={color} />;
-      case 'profile':
-        return <ProfileIcon color={color} size={22} />;
-      default:
-        return null;
-    }
-  };
-
-  return getIcon();
-}
+// One monoline family (components/icons/TabIcons.tsx). The workout tab has no icon
+// here: WorkoutTabIcon swaps between the hex mark and a running clock.
+const TABS = [
+  { name: 'index', title: 'Home', Icon: HomeIcon },
+  { name: 'history', title: 'History', Icon: HistoryIcon },
+  { name: 'workout', title: 'Workout', Icon: null },
+  { name: 'routines', title: 'Routines', Icon: RoutinesIcon },
+  { name: 'profile', title: 'Profile', Icon: ProfileIcon },
+] as const;
 
 // Tab bar with transparent background on scroll
 function AnimatedTabBar(props: BottomTabBarProps) {
   const { tabBarBackgroundVisible } = useTabBar();
   const { currentTheme } = useTheme();
+  const ink = useInk();
 
   const backgroundAnimatedStyle = useAnimatedStyle(() => {
     return {
@@ -63,7 +46,7 @@ function AnimatedTabBar(props: BottomTabBarProps) {
   const { state, descriptors, navigation } = props;
 
   return (
-    <Animated.View style={styles.tabBarContainer}>
+    <View style={styles.tabBarContainer}>
       <Animated.View style={[styles.tabBarBackground, backgroundAnimatedStyle]}>
         <TabBarBackground />
       </Animated.View>
@@ -71,6 +54,7 @@ function AnimatedTabBar(props: BottomTabBarProps) {
         {state.routes.map((route, index) => {
           const { options } = descriptors[route.key];
           const isFocused = state.index === index;
+          const color = isFocused ? currentTheme.colors.primary : ink.muted;
 
           const onPress = () => {
             const event = navigation.emit({
@@ -96,20 +80,22 @@ function AnimatedTabBar(props: BottomTabBarProps) {
               key={route.key}
               accessibilityRole="button"
               accessibilityState={isFocused ? { selected: true } : {}}
-              accessibilityLabel={options.tabBarAccessibilityLabel}
+              accessibilityLabel={options.title}
               onPress={onPress}
               onLongPress={onLongPress}
-              style={[
-                styles.tabItem,
-                { backgroundColor: isFocused ? currentTheme.colors.primary + '15' : 'transparent' }
-              ]}
+              style={styles.tabItem}
             >
-              {options.tabBarIcon?.({ focused: isFocused, color: isFocused ? currentTheme.colors.primary : '#8E8E93', size: 24 })}
+              {route.name === 'workout'
+                ? <WorkoutTabIcon color={color} />
+                : options.tabBarIcon?.({ focused: isFocused, color, size: 24 })}
+              <Text weight="medium" style={[styles.label, { color }]} numberOfLines={1} maxFontSizeMultiplier={1.2}>
+                {options.title}
+              </Text>
             </HapticTab>
           );
         })}
       </View>
-    </Animated.View>
+    </View>
   );
 }
 
@@ -120,51 +106,13 @@ function TabsContent() {
       screenOptions={{
         headerShown: false,
       }}>
-      <Tabs.Screen
-        name="index"
-        options={{
-          title: 'Home',
-          tabBarIcon: ({ focused }) => (
-            <TabBarIcon iconName="home" focused={focused} />
-          ),
-        }}
-      />
-      <Tabs.Screen
-        name="history"
-        options={{
-          title: 'History',
-          tabBarIcon: ({ focused }) => (
-            <TabBarIcon iconName="history" focused={focused} />
-          ),
-        }}
-      />
-      <Tabs.Screen
-        name="workout"
-        options={{
-          title: 'Workout',
-          tabBarIcon: ({ focused }) => (
-            <TabBarIcon iconName="workout" focused={focused} />
-          ),
-        }}
-      />
-      <Tabs.Screen
-        name="routines"
-        options={{
-          title: 'Routines',
-          tabBarIcon: ({ focused }) => (
-            <TabBarIcon iconName="routines" focused={focused} />
-          ),
-        }}
-      />
-      <Tabs.Screen
-        name="profile"
-        options={{
-          title: 'Profile',
-          tabBarIcon: ({ focused }) => (
-            <TabBarIcon iconName="profile" focused={focused} />
-          ),
-        }}
-      />
+      {TABS.map(({ name, title, Icon }) => (
+        <Tabs.Screen
+          key={name}
+          name={name}
+          options={{ title, tabBarIcon: Icon ? (props) => <Icon {...props} /> : undefined }}
+        />
+      ))}
     </Tabs>
   );
 }
@@ -231,18 +179,10 @@ const styles = StyleSheet.create({
   tabBarContent: {
     flex: 1,
     flexDirection: 'row',
-    justifyContent: 'space-around',
-    alignItems: 'center',
-    paddingTop: 12,
-    paddingBottom: Platform.OS === 'ios' ? 28 : 12,
-    paddingHorizontal: 16,
+    alignItems: 'flex-end',
+    paddingBottom: Platform.OS === 'ios' ? 24 : space.xs, // clears the home indicator
+    paddingHorizontal: space.sm,
   },
-  tabItem: {
-    flex: 1,
-    alignItems: 'center',
-    justifyContent: 'center',
-    paddingVertical: 12,
-    marginHorizontal: 8,
-    borderRadius: 16,
-  },
+  tabItem: { flex: 1, minHeight: 52, alignItems: 'center', justifyContent: 'flex-end', gap: space.xs, paddingBottom: space.xs },
+  label: { fontSize: 12 },
 });

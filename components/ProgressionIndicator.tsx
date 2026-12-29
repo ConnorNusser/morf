@@ -1,352 +1,75 @@
-import { useTheme } from '@/contexts/ThemeContext';
-import { FEMALE_STANDARDS, MALE_STANDARDS, TIER_COLORS } from '@/lib/data/strengthStandards';
+// Weight needed for the B, A and S ranks on one lift.
+import { Text, useInk } from '@/components/Themed';
+import TierBadge from '@/components/TierBadge';
+import {
+  AGE_ADJUSTMENT_FACTORS,
+  FEMALE_STANDARDS,
+  getAgeCategory,
+  MALE_STANDARDS,
+} from '@/lib/data/strengthStandards';
+import { space } from '@/lib/ui/tokens';
 import { convertWeightForPreference } from '@/lib/utils/utils';
-import { FeaturedLiftType, Gender } from '@/types';
-import React, { useEffect, useState } from 'react';
-import { Animated, StyleSheet, Text, View } from 'react-native';
+import { FeaturedLiftType, Gender, WeightUnit } from '@/types';
+import React from 'react';
+import { StyleSheet, View } from 'react-native';
 
 interface ProgressionIndicatorProps {
+  /** Best 1RM and body weight, both in lbs. */
   currentOneRM: number;
   bodyWeight: number;
   gender: Gender;
-  age: number;
+  age?: number;
   liftId: FeaturedLiftType;
-  weightUnit: 'lbs' | 'kg';
+  weightUnit: WeightUnit;
 }
 
-const STRENGTH_TARGETS = [
-  { key: 'advanced', name: 'B Tier', level: '~50th percentile', color: TIER_COLORS.B },
-  { key: 'elite', name: 'A Tier', level: '~75th percentile', color: TIER_COLORS.A },
-  { key: 'god', name: 'S Tier', level: '~90th percentile', color: TIER_COLORS.S },
+const TARGETS = [
+  { key: 'advanced', tier: 'B' },
+  { key: 'elite', tier: 'A' },
+  { key: 'god', tier: 'S' },
 ] as const;
-
-interface ProgressTarget {
-  name: string;
-  level: string;
-  color: string;
-  targetWeight: number;
-  deficit: number;
-  isAchieved: boolean;
-  progressPercent: number;
-}
-
-const roundToIncrement = (value: number, unit: 'lbs' | 'kg'): number => {
-  const increment = unit === 'kg' ? 2.5 : 5;
-  return Math.round(value / increment) * increment;
-};
 
 export default function ProgressionIndicator({
   currentOneRM,
   bodyWeight,
   gender,
-  age: _age,
+  age,
   liftId,
-  weightUnit
+  weightUnit,
 }: ProgressionIndicatorProps) {
-  const { currentTheme } = useTheme();
-  const [slideAnim] = useState(new Animated.Value(0));
+  const ink = useInk();
+  const standards = (gender === 'female' ? FEMALE_STANDARDS : MALE_STANDARDS)[liftId];
+  if (!standards) return null;
 
-  const strengthGender: 'male' | 'female' = gender === 'female' ? 'female' : 'male';
-
-  const standards = strengthGender === 'male' ? MALE_STANDARDS[liftId] : FEMALE_STANDARDS[liftId];
-
-  useEffect(() => {
-    Animated.timing(slideAnim, {
-      toValue: 1,
-      duration: 400,
-      useNativeDriver: true,
-    }).start();
-  }, [slideAnim]);
-
-  const currentOneRMRounded = convertWeightForPreference(currentOneRM, 'lbs', weightUnit);
-
-  const targets: ProgressTarget[] = STRENGTH_TARGETS.map(target => {
-    const multiplier = standards[target.key];
-    const targetWeightLbs = bodyWeight * multiplier;
-
-    const targetInDisplayUnits = convertWeightForPreference(targetWeightLbs, 'lbs', weightUnit);
-    const targetRounded = roundToIncrement(targetInDisplayUnits, weightUnit);
-
-    // Deficit from rounded values so the math adds up.
-    const isAchieved = currentOneRMRounded >= targetRounded;
-    const deficit = Math.max(0, targetRounded - currentOneRMRounded);
-    const progressPercent = isAchieved ? 100 : Math.min(95, (currentOneRMRounded / targetRounded) * 100);
-
-    return {
-      name: target.name,
-      level: target.level,
-      color: target.color,
-      targetWeight: targetRounded,
-      deficit,
-      isAchieved,
-      progressPercent,
-    };
-  });
+  const ageFactor = age ? (AGE_ADJUSTMENT_FACTORS[getAgeCategory(age)] ?? 1) : 1;
+  const increment = weightUnit === 'kg' ? 2.5 : 5;
+  const current = Math.round(convertWeightForPreference(currentOneRM, 'lbs', weightUnit));
 
   return (
-    <Animated.View 
-      style={[
-        styles.container,
-        { 
-          backgroundColor: currentTheme.colors.surface,
-          transform: [{ 
-            translateY: slideAnim.interpolate({
-              inputRange: [0, 1],
-              outputRange: [20, 0],
-            })
-          }],
-          opacity: slideAnim,
-        }
-      ]}
-    >
-      <View style={styles.header}>
-        <Text style={[styles.title, { color: currentTheme.colors.text }]}>
-          Strength Progression
-        </Text>
-        <View style={[styles.divider, { backgroundColor: currentTheme.colors.primary }]} />
-      </View>
-
-      <View style={styles.currentStatus}>
-        <Text style={[styles.currentLabel, { color: currentTheme.colors.text + '70' }]}>
-          Current 1RM
-        </Text>
-        <Text style={[styles.currentValue, { color: currentTheme.colors.primary }]}>
-          {currentOneRMRounded} {weightUnit}
-        </Text>
-      </View>
-
-      <View style={styles.grid}>
-        <View style={styles.gridHeader}>
-          <View style={styles.nameColumn}>
-            <Text style={[styles.columnLabel, { color: currentTheme.colors.text + '70' }]}>
-              Level
-            </Text>
-          </View>
-          <View style={styles.targetColumn}>
-            <Text style={[styles.columnLabel, { color: currentTheme.colors.text + '70' }]}>
-              Target
-            </Text>
-          </View>
-          <View style={styles.statusColumn}>
-            <Text style={[styles.columnLabel, { color: currentTheme.colors.text + '70' }]}>
-              Progress
-            </Text>
-          </View>
-        </View>
-
-        {targets.map((target, _index) => {
-          return (
-            <View key={target.name} style={styles.gridRow}>
-              <View style={styles.nameColumn}>
-                <Text style={[styles.levelName, { color: currentTheme.colors.text }]}>
-                  {target.name}
-                </Text>
-                <Text style={[styles.levelDescription, { color: currentTheme.colors.text + '60' }]}>
-                  {target.level}
-                </Text>
-              </View>
-
-              <View style={styles.targetColumn}>
-                <Text style={[styles.targetWeight, { color: currentTheme.colors.text }]}>
-                  {target.targetWeight}
-                </Text>
-                <Text style={[styles.targetUnit, { color: currentTheme.colors.text + '60' }]}>
-                  {weightUnit}
-                </Text>
-              </View>
-
-              <View style={styles.statusColumn}>
-                {target.isAchieved ? (
-                  <View style={styles.achievedStatus}>
-                    <Text style={[styles.achievedText, { color: target.color }]}>
-                      ✓ Achieved
-                    </Text>
-                  </View>
-                ) : (
-                  <View style={styles.pendingStatus}>
-                    <Text style={[styles.toGoText, { color: target.color }]}>
-                      {target.deficit} {weightUnit} to go
-                    </Text>
-                    <Text style={[styles.progressText, { color: target.color + 'CC' }]}>
-                      {Math.round(target.progressPercent)}% there
-                    </Text>
-                  </View>
-                )}
-              </View>
-
-              <View style={styles.progressContainer}>
-                <View style={[styles.progressTrack, { backgroundColor: target.color + '20' }]}>
-                  <View 
-                    style={[
-                      styles.progressBar,
-                      { 
-                        width: `${target.progressPercent}%`,
-                        backgroundColor: target.color + (target.isAchieved ? '' : '80')
-                      }
-                    ]} 
-                  />
-                </View>
-              </View>
+    <View>
+      {TARGETS.map(({ key, tier }) => {
+        const lbs = bodyWeight * standards[key] * ageFactor;
+        const target = Math.round(convertWeightForPreference(lbs, 'lbs', weightUnit) / increment) * increment;
+        return (
+          <View key={key} style={[styles.row, { borderBottomColor: ink.hairline }]}>
+            <View style={styles.mark}>
+              <TierBadge tier={tier} variant="text" showTooltip={false} />
             </View>
-          );
-        })}
-      </View>
-
-      <View style={styles.footer}>
-        <Text style={[styles.footnote, { color: currentTheme.colors.text + '50' }]}>
-          Based on strength standards from powerlifting competition data
-        </Text>
-      </View>
-    </Animated.View>
+            <Text variant="body" tone="primary" weight="medium" style={styles.target}>
+              {target} {weightUnit}
+            </Text>
+            <Text variant="meta" tone="muted">
+              {current >= target ? 'Reached' : `${target - current} ${weightUnit} to go`}
+            </Text>
+          </View>
+        );
+      })}
+    </View>
   );
 }
 
 const styles = StyleSheet.create({
-  container: {
-    marginBottom: 24,
-    borderRadius: 12,
-    paddingVertical: 24,
-    paddingHorizontal: 24,
-    shadowColor: '#000',
-    shadowOffset: {
-      width: 0,
-      height: 2,
-    },
-    shadowOpacity: 0.05,
-    shadowRadius: 8,
-    elevation: 2,
-  },
-  header: {
-    marginBottom: 20,
-    paddingBottom: 16,
-  },
-  title: {
-    fontSize: 18,
-    fontWeight: '600',
-    marginBottom: 8,
-    letterSpacing: -0.3,
-  },
-  divider: {
-    height: 3,
-    width: 40,
-    borderRadius: 2,
-  },
-  currentStatus: {
-    flexDirection: 'row',
-    justifyContent: 'space-between',
-    alignItems: 'center',
-    paddingVertical: 8,
-    marginBottom: 20,
-  },
-  currentLabel: {
-    fontSize: 14,
-    fontWeight: '500',
-  },
-  currentValue: {
-    fontSize: 18,
-    fontWeight: '600',
-    letterSpacing: -0.2,
-  },
-  grid: {
-    gap: 0,
-  },
-  gridHeader: {
-    flexDirection: 'row',
-    paddingBottom: 12,
-    marginBottom: 16,
-    borderBottomWidth: 1,
-    borderBottomColor: '#00000008',
-  },
-  gridRow: {
-    flexDirection: 'row',
-    paddingVertical: 16,
-    borderBottomWidth: 1,
-    borderBottomColor: '#00000005',
-  },
-  nameColumn: {
-    flex: 2,
-    justifyContent: 'center',
-  },
-  targetColumn: {
-    flex: 1,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  statusColumn: {
-    flex: 1.5,
-    alignItems: 'flex-end',
-    justifyContent: 'center',
-  },
-  columnLabel: {
-    fontSize: 12,
-    fontWeight: '500',
-    letterSpacing: 0.3,
-  },
-  levelName: {
-    fontSize: 16,
-    fontWeight: '600',
-    marginBottom: 2,
-    letterSpacing: -0.2,
-  },
-  levelDescription: {
-    fontSize: 12,
-    fontWeight: '400',
-  },
-  targetWeight: {
-    fontSize: 18,
-    fontWeight: '500',
-    lineHeight: 20,
-  },
-  targetUnit: {
-    fontSize: 12,
-    fontWeight: '400',
-    marginTop: 2,
-  },
-  achievedStatus: {
-    alignItems: 'flex-end',
-  },
-  achievedText: {
-    fontSize: 13,
-    fontWeight: '600',
-  },
-  pendingStatus: {
-    alignItems: 'flex-end',
-  },
-  toGoText: {
-    fontSize: 13,
-    fontWeight: '500',
-  },
-  progressText: {
-    fontSize: 11,
-    fontWeight: '400',
-    marginTop: 2,
-  },
-  progressContainer: {
-    position: 'absolute',
-    bottom: 0,
-    left: 0,
-    right: 0,
-    height: 3,
-  },
-  progressTrack: {
-    height: '100%',
-    width: '100%',
-    borderRadius: 2,
-  },
-  progressBar: {
-    height: '100%',
-    borderRadius: 2,
-  },
-  footer: {
-    marginTop: 20,
-    paddingTop: 16,
-    borderTopWidth: 1,
-    borderTopColor: '#00000008',
-  },
-  footnote: {
-    fontSize: 11,
-    fontWeight: '400',
-    textAlign: 'center',
-    lineHeight: 16,
-  },
-}); 
+  row: { flexDirection: 'row', alignItems: 'center', paddingVertical: space.md, borderBottomWidth: StyleSheet.hairlineWidth },
+  mark: { width: 32, alignItems: 'flex-start' },
+  target: { flex: 1, fontVariant: ['tabular-nums'] },
+});

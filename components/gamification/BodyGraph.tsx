@@ -8,7 +8,7 @@ import { BodyRegion } from '@/lib/data/bodyRegions';
 import { getTierColor, StrengthTierBase, TIER_COLORS } from '@/lib/data/strengthStandards';
 import { RegionState } from '@/lib/gamification/bodyGraph';
 import { RegionFill, regionFill } from '@/lib/gamification/bodyGraphDisplay';
-import { Ink, radius, space, withAlpha } from '@/lib/ui/tokens';
+import { Ink, radius, space } from '@/lib/ui/tokens';
 import React, { useEffect, useId, useMemo, useState } from 'react';
 import { LayoutChangeEvent, StyleSheet, View } from 'react-native';
 import Animated, {
@@ -51,24 +51,9 @@ interface Props {
   compact?: boolean;
   /** Fixed view. Omit to show both side by side when there's room, else a Front/Back toggle. */
   view?: BodyGraphView;
-  /** 'dark' for always-dark screens (workout complete), which ignore the theme. */
+  /** @deprecated No effect: every theme is dark. */
   surface?: 'theme' | 'dark';
   showLegend?: boolean;
-}
-
-const WHITE = '#FFFFFF';
-const DARK_INK: Ink = {
-  primary: WHITE,
-  secondary: withAlpha(WHITE, 'secondary'),
-  muted: withAlpha(WHITE, 'muted'),
-  faint: withAlpha(WHITE, 'faint'),
-  ghost: withAlpha(WHITE, 'ghost'),
-  hairline: withAlpha(WHITE, 'hairline'),
-};
-
-function useGraphInk(surface: 'theme' | 'dark'): Ink {
-  const themeInk = useInk();
-  return surface === 'dark' ? DARK_INK : themeInk;
 }
 
 export default function BodyGraph({
@@ -77,15 +62,14 @@ export default function BodyGraph({
   highlight,
   compact = false,
   view,
-  surface = 'theme',
   showLegend = !compact,
 }: Props) {
   const { currentTheme } = useTheme();
-  const ink = useGraphInk(surface);
+  const ink = useInk();
   const [width, setWidth] = useState(0);
   const [toggled, setToggled] = useState<FigureView>('front');
   const hatchId = `hatch${useId().replace(/[^a-zA-Z0-9]/g, '')}`;
-  const outline = surface === 'dark' ? '#000000' : currentTheme.colors.background;
+  const outline = currentTheme.colors.background;
 
   const byRegion = useMemo(() => new Map(regions.map(r => [r.region, r])), [regions]);
   const highlightSet = useMemo(() => (highlight ? new Set(highlight) : null), [highlight]);
@@ -174,14 +158,14 @@ export default function BodyGraph({
                         />
                       </G>
                       {anyFresh && state?.fresh && (
-                        <FreshPulse shapes={REGION_PATHS[v][region]!} pulse={pulse} />
+                        <FreshPulse shapes={REGION_PATHS[v][region]!} pulse={pulse} color={ink.primary} />
                       )}
                     </G>
                   );
                 })}
               </Svg>
               {!compact && views.length === 2 && (
-                <Text variant="meta" tone="faint" style={styles.viewLabel}>
+                <Text variant="meta" tone="muted" style={styles.viewLabel}>
                   {v === 'front' ? 'Front' : 'Back'}
                 </Text>
               )}
@@ -216,11 +200,11 @@ function Shapes({ shapes, fill, stroke }: { shapes: RegionShapes; fill: string; 
 }
 
 // Each pulsing region owns its animated props; the clock is shared.
-function FreshPulse({ shapes, pulse }: { shapes: RegionShapes; pulse: SharedValue<number> }) {
+function FreshPulse({ shapes, pulse, color }: { shapes: RegionShapes; pulse: SharedValue<number>; color: string }) {
   const animatedProps = useAnimatedProps(() => ({ opacity: pulse.value }));
   return (
     <AnimatedG animatedProps={animatedProps} opacity={0}>
-      <Shapes shapes={shapes} fill={WHITE} />
+      <Shapes shapes={shapes} fill={color} />
     </AnimatedG>
   );
 }

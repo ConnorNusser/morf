@@ -1,18 +1,16 @@
-// List of the last few workouts — tap one to load it into the draft to repeat/edit.
+// Workout tab before a session starts: start empty, generate, or repeat a past workout.
+import Button from '@/components/Button';
 import StartButton from '@/components/home/StartButton';
 import RecentWorkoutRow from '@/components/workout/RecentWorkoutRow';
-import { Text } from '@/components/Themed';
+import EmptyState from '@/components/ui/EmptyState';
 import SectionLabel from '@/components/ui/SectionLabel';
-import { useTheme } from '@/contexts/ThemeContext';
 import { useWorkoutLaunch } from '@/contexts/WorkoutLaunchContext';
-import { radius, screenGutter, space } from '@/lib/ui/tokens';
-import { lineHeightFor, type as typeScale } from '@/lib/ui/typography';
+import { screenGutter, space } from '@/lib/ui/tokens';
 import playHapticFeedback from '@/lib/utils/haptic';
 import { getExercise } from '@/lib/workout/exerciseCatalog';
 import { LoggedWorkout } from '@/types';
-import { Ionicons } from '@expo/vector-icons';
 import React from 'react';
-import { Image, ScrollView, StyleSheet, TouchableOpacity, View as RNView } from 'react-native';
+import { ScrollView, StyleSheet, View } from 'react-native';
 
 interface RecentWorkoutsProps {
   workouts: LoggedWorkout[];
@@ -30,126 +28,57 @@ function exerciseNames(w: LoggedWorkout): string[] {
 }
 
 export default function RecentWorkouts({ workouts, onPick, onQuickStart, onGenerate, onImport, onScrollBeginDrag, bottomInset }: RecentWorkoutsProps) {
-  const { currentTheme } = useTheme();
-  const { colors } = currentTheme;
   const launch = useWorkoutLaunch();
 
-  const quickStart = () => {
+  const startEmpty = () => {
+    playHapticFeedback('medium', false);
+    launch({ routineName: 'Empty workout', subtitle: 'Log as you go', onArrive: onQuickStart });
+  };
+
+  const repeat = (w: LoggedWorkout) => {
     playHapticFeedback('medium', false);
     launch({
-      routineName: 'Empty Workout',
-      subtitle: 'Freestyle — log as you go',
-      onArrive: onQuickStart,
+      routineName: w.title || 'Repeat workout',
+      exercises: exerciseNames(w),
+      onArrive: () => onPick(w),
     });
   };
 
-  const actionRow = (
-    <RNView style={styles.actionRow}>
-      <TouchableOpacity style={[styles.secondaryBtn, { borderColor: colors.border }]} activeOpacity={0.7} onPress={() => { playHapticFeedback('light', false); onGenerate(); }}>
-        <Ionicons name="sparkles" size={16} color={colors.primary} />
-        <Text variant="meta" tone="primary" weight="semiBold">Generate</Text>
-      </TouchableOpacity>
-      <TouchableOpacity style={[styles.secondaryBtn, { borderColor: colors.border }]} activeOpacity={0.7} onPress={() => { playHapticFeedback('light', false); onImport(); }}>
-        <Ionicons name="download-outline" size={16} color={colors.primary} />
-        <Text variant="meta" tone="primary" weight="semiBold">Import</Text>
-      </TouchableOpacity>
-    </RNView>
-  );
-
-  // Fresh user: no history, so the launcher becomes a full-view centered hero.
-  if (workouts.length === 0) {
-    return (
-      <ScrollView style={styles.scroll} contentContainerStyle={styles.emptyContent} keyboardShouldPersistTaps="always" onScrollBeginDrag={onScrollBeginDrag}>
-        <RNView style={styles.emptyHero}>
-          <Image
-            source={require('@/assets/achievements/barbell.png')}
-            style={styles.emptyArt}
-            resizeMode="contain"
-          />
-          <Text variant="heading" weight="semiBold" tone="primary" style={styles.emptyTitle}>
-            Start your first workout
-          </Text>
-          <Text variant="body" tone="muted" style={styles.emptySubtitle}>
-            Quick start and log sets as you go — or generate a routine to follow.
-          </Text>
-        </RNView>
-        <StartButton label="Quick start — empty workout" onPress={quickStart} />
-        {actionRow}
-      </ScrollView>
-    );
-  }
-
   return (
-    <ScrollView style={styles.scroll} contentContainerStyle={[styles.content, bottomInset != null && { paddingBottom: bottomInset }]} keyboardShouldPersistTaps="always" showsVerticalScrollIndicator onScrollBeginDrag={onScrollBeginDrag}>
-      {actionRow}
+    <ScrollView
+      style={styles.scroll}
+      contentContainerStyle={[styles.content, bottomInset != null && { paddingBottom: bottomInset }]}
+      keyboardShouldPersistTaps="always"
+      onScrollBeginDrag={onScrollBeginDrag}
+    >
+      <StartButton label="Start empty workout" onPress={startEmpty} />
+      <View style={styles.actionRow}>
+        <Button title="Generate" icon="sparkles-outline" variant="secondary" size="small" hapticType="light" onPress={onGenerate} style={styles.secondary} />
+        <Button title="Use a routine" icon="list-outline" variant="secondary" size="small" hapticType="light" onPress={onImport} style={styles.secondary} />
+      </View>
 
-      <StartButton
-        label="Quick start — empty workout"
-        onPress={quickStart}
-        style={styles.quickStart}
-      />
-
-      <SectionLabel style={styles.title}>Recent workouts</SectionLabel>
-      <RNView>
-        {workouts.map((w, i) => (
-          <RecentWorkoutRow
-            key={w.id}
-            workout={w}
-            separator={i > 0}
-            onPress={() => {
-              playHapticFeedback('medium', false);
-              launch({
-                routineName: w.title || 'Repeat Workout',
-                exercises: exerciseNames(w),
-                onArrive: () => onPick(w),
-              });
-            }}
-          />
-        ))}
-      </RNView>
+      {workouts.length === 0 ? (
+        <EmptyState
+          art={require('@/assets/achievements/barbell.png')}
+          title="No workouts yet"
+          subtitle="Finished workouts show up here so you can repeat them."
+        />
+      ) : (
+        <>
+          <SectionLabel style={styles.title}>Recent workouts</SectionLabel>
+          {workouts.map((w, i) => (
+            <RecentWorkoutRow key={w.id} workout={w} separator={i > 0} onPress={() => repeat(w)} />
+          ))}
+        </>
+      )}
     </ScrollView>
   );
 }
 
 const styles = StyleSheet.create({
   scroll: { flex: 1 },
-  content: { paddingHorizontal: screenGutter, paddingTop: space.md, paddingBottom: space.section, gap: space.sm },
-  emptyContent: {
-    flexGrow: 1,
-    justifyContent: 'center',
-    paddingHorizontal: screenGutter,
-    paddingBottom: space.section * 2,
-    gap: space.lg,
-  },
-  emptyHero: {
-    alignItems: 'center',
-    gap: space.sm,
-    marginBottom: space.section,
-  },
-  emptyArt: {
-    width: 96,
-    height: 96,
-    marginBottom: space.sm,
-  },
-  emptyTitle: {
-    marginTop: space.md,
-  },
-  emptySubtitle: {
-    textAlign: 'center',
-    lineHeight: lineHeightFor(typeScale.body),
-    paddingHorizontal: space.section,
-  },
-  actionRow: { flexDirection: 'row', gap: space.md },
-  secondaryBtn: {
-    flex: 1,
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'center',
-    gap: space.sm,
-    height: 44,
-    borderWidth: 1,
-    borderRadius: radius.pill,
-  },
-  quickStart: { marginBottom: space.sm },
-  title: { paddingTop: space.sm, marginBottom: 0 },
+  content: { paddingHorizontal: screenGutter, paddingTop: space.md, paddingBottom: space.section },
+  actionRow: { flexDirection: 'row', gap: space.sm, marginTop: space.sm },
+  secondary: { flex: 1, minHeight: 44 },
+  title: { marginTop: space.section, marginBottom: 0 },
 });

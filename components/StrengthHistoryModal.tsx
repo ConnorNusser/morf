@@ -1,630 +1,211 @@
-import SoftBar from '@/components/ui/SoftBar';
-import React, { useEffect, useState } from 'react';
-import { Dimensions, Modal, SafeAreaView, ScrollView, StyleSheet, TouchableOpacity, View } from 'react-native';
-import { formatShortDate as formatDate } from '@/lib/ui/formatters';
-import Svg, { Circle, Defs, Line, LinearGradient, Path, Stop, Text as SvgText } from 'react-native-svg';
-import Card from './Card';
-import IconButton from './IconButton';
-import { Text } from './Themed';
+// Strength percentile over the last 30 synced days, overall or for one split.
+import PercentileRow from '@/components/history/PercentileRow';
+import { Text, useInk } from '@/components/Themed';
+import EmptyState from '@/components/ui/EmptyState';
+import ScreenModal from '@/components/ui/ScreenModal';
+import SectionLabel from '@/components/ui/SectionLabel';
+import StatusSegmented from '@/components/ui/StatusSegmented';
 import { useTheme } from '@/contexts/ThemeContext';
-import { getStrengthTier, getTierColor } from '@/lib/data/strengthStandards';
 import { userSyncService } from '@/lib/services/userSyncService';
-import { MuscleGroupPercentiles, PercentileHistoryEntry, UserPercentileData } from '@/types';
-import { Ionicons } from '@expo/vector-icons';
-import { trend } from '@/lib/ui/tokens';
-
-const getColorForPercentile = (percentile: number): string => {
-  const tier = getStrengthTier(percentile);
-  return getTierColor(tier);
-};
+import { formatShortDate } from '@/lib/ui/formatters';
+import { statusAccent } from '@/lib/ui/status';
+import { screenGutter, space, trend } from '@/lib/ui/tokens';
+import { getPercentileSuffix } from '@/lib/utils/utils';
+import { MuscleGroupPercentiles, UserPercentileData } from '@/types';
+import React, { useEffect, useState } from 'react';
+import { Dimensions, ScrollView, StyleSheet, View } from 'react-native';
+import Svg, { Circle, Line, Path, Text as SvgText } from 'react-native-svg';
 
 interface StrengthHistoryModalProps {
   visible: boolean;
   onClose: () => void;
 }
 
-type ViewMode = 'chart' | 'history';
-type CategoryKey = 'push' | 'pull' | 'legs' | null;
+type Split = 'push' | 'pull' | 'legs';
+type Scope = 'overall' | Split;
 
-const MUSCLE_CATEGORIES = {
-  push: { label: 'Push', muscles: ['chest', 'shoulders'] as const },
-  pull: { label: 'Pull', muscles: ['back', 'arms'] as const },
-  legs: { label: 'Legs', muscles: ['legs', 'glutes'] as const },
+const SCOPES: { key: Scope; label: string }[] = [
+  { key: 'overall', label: 'Overall' },
+  { key: 'push', label: 'Push' },
+  { key: 'pull', label: 'Pull' },
+  { key: 'legs', label: 'Legs' },
+];
+const SPLIT_MUSCLES: Record<Split, (keyof MuscleGroupPercentiles)[]> = {
+  push: ['chest', 'shoulders'],
+  pull: ['back', 'arms'],
+  legs: ['legs', 'glutes'],
+};
+const MAX_ENTRIES = 30;
+
+const cap = (s: string) => s.charAt(0).toUpperCase() + s.slice(1);
+
+// Average of a split's logged muscles; 0 when none are logged.
+const splitPercentile = (groups: MuscleGroupPercentiles | null | undefined, split: Split): number => {
+  const values = SPLIT_MUSCLES[split].map(m => groups?.[m] ?? 0).filter(v => v > 0);
+  return values.length ? Math.round(values.reduce((a, b) => a + b, 0) / values.length) : 0;
 };
 
-export default function StrengthHistoryModal({ visible, onClose }: StrengthHistoryModalProps) {
-  const { currentTheme } = useTheme();
-  const [history, setHistory] = useState<PercentileHistoryEntry[]>([]);
-  const [muscleGroups, setMuscleGroups] = useState<MuscleGroupPercentiles | null>(null);
-  const [overallPercentile, setOverallPercentile] = useState(0);
-  const [viewMode, setViewMode] = useState<ViewMode>('chart');
-  const [selectedCategory, setSelectedCategory] = useState<CategoryKey>(null);
+const Delta = ({ value }: { value: number }) => (
+  <Text variant="meta" weight="semiBold" style={{ color: value > 0 ? trend.up : trend.down }}>
+    {value > 0 ? '+' : '−'}
+    {Math.abs(value)}
+  </Text>
+);
 
-  useEffect(() => {
-    if (!visible) return;
-    loadData();
-  }, [visible]);
+export default function StrengthHistoryModal({ visible, onClose }: StrengthHistoryModalProps) {
+  const ink = useInk();
+  const [data, setData] = useState<UserPercentileData | null>(null);
+  const [scope, setScope] = useState<Scope>('overall');
 
   useEffect(() => {
     if (!visible) {
-      setSelectedCategory(null);
-      setViewMode('chart');
+      setScope('overall');
+      return;
     }
+    (async () => {
+      try {
+        const user = await userSyncService.getCurrentUser();
+        if (user) setData(await userSyncService.getUserPercentileData(user.id));
+      } catch (error) {
+        console.error('Error loading strength history:', error);
+      }
+    })();
   }, [visible]);
 
-  const loadData = async () => {
-    try {
-      const user = await userSyncService.getCurrentUser();
-      if (!user) return;
+  const groups = data?.muscle_groups;
+  const current = scope === 'overall' ? Math.round(data?.overall_percentile ?? 0) : splitPercentile(groups, scope);
+  // Days before a split was first logged are left out rather than plotted as zero.
+  const entries = (data?.percentile_history ?? [])
+    .slice(-MAX_ENTRIES)
+    .map(h => ({
+      date: h.date,
+      percentile: scope === 'overall' ? Math.round(h.percentile) : splitPercentile(h.muscleGroups, scope),
+    }))
+    .filter(e => e.percentile > 0);
+  const change = entries.length > 1 ? entries[entries.length - 1].percentile - entries[0].percentile : 0;
 
-      const data: UserPercentileData | null = await userSyncService.getUserPercentileData(user.id);
-      if (data) {
-        setHistory(data.percentile_history?.map(h => ({ ...h })) || []);
-        setMuscleGroups(data.muscle_groups);
-        setOverallPercentile(data.overall_percentile);
-      }
-    } catch (error) {
-      console.error('Error loading strength history:', error);
-    }
-  };
-
-  const avgCategory = (source: MuscleGroupPercentiles | null | undefined, category: keyof typeof MUSCLE_CATEGORIES): number => {
-    if (!source) return 0;
-    const values = MUSCLE_CATEGORIES[category].muscles.map(m => source[m]).filter(v => v > 0);
-    if (values.length === 0) return 0;
-    return Math.round(values.reduce((a, b) => a + b, 0) / values.length);
-  };
-
-  const getCategoryPercentile = (category: keyof typeof MUSCLE_CATEGORIES): number =>
-    avgCategory(muscleGroups, category);
-
-  const getCategoryPercentileFromEntry = (entry: PercentileHistoryEntry, category: keyof typeof MUSCLE_CATEGORIES): number =>
-    avgCategory(entry.muscleGroups, category);
-
-  const screenWidth = Dimensions.get('window').width;
-  const chartWidth = screenWidth - 72;
-  const chartHeight = 180;
-  const paddingLeft = 40;
-  const paddingRight = 10;
-  const paddingTop = 20;
-  const paddingBottom = 30;
-  const graphWidth = chartWidth - paddingLeft - paddingRight;
-  const graphHeight = chartHeight - paddingTop - paddingBottom;
-
-  const displayHistory = history.slice(-30);
-
-  const getDisplayPercentiles = () => {
-    if (selectedCategory) {
-      return displayHistory.map(h => getCategoryPercentileFromEntry(h, selectedCategory));
-    }
-    return displayHistory.map(h => h.percentile);
-  };
-
-  const displayPercentiles = getDisplayPercentiles();
-  const percentiles = displayPercentiles.length > 0 ? displayPercentiles : [0];
-  const minPercentile = Math.max(0, Math.min(...percentiles) - 5);
-  const maxPercentile = Math.min(100, Math.max(...percentiles) + 5);
-  const range = maxPercentile - minPercentile || 1;
-
-  const points = displayHistory.map((entry, index) => {
-    const pct = selectedCategory ? getCategoryPercentileFromEntry(entry, selectedCategory) : entry.percentile;
-    const x = displayHistory.length === 1
-      ? paddingLeft + graphWidth / 2
-      : paddingLeft + (index / (displayHistory.length - 1)) * graphWidth;
-    const y = paddingTop + graphHeight - ((pct - minPercentile) / range) * graphHeight;
-    return { x, y, percentile: pct, date: entry.date };
-  });
-
-  const pathData = points.length > 0
-    ? points.map((point, index) => `${index === 0 ? 'M' : 'L'} ${point.x} ${point.y}`).join(' ')
-    : '';
-
-  const areaPath = points.length > 0
-    ? `${pathData} L ${points[points.length - 1].x} ${paddingTop + graphHeight} L ${paddingLeft} ${paddingTop + graphHeight} Z`
-    : '';
-
-  const firstValue = displayPercentiles[0] || 0;
-  const lastValue = displayPercentiles[displayPercentiles.length - 1] || 0;
-  const change = lastValue - firstValue;
-  const changeColor = change > 0 ? trend.up : change < 0 ? trend.down : currentTheme.colors.text + '60';
-
-  const overallFirstValue = displayHistory[0]?.percentile || 0;
-  const overallLastValue = displayHistory[displayHistory.length - 1]?.percentile || 0;
-  const overallChange = overallLastValue - overallFirstValue;
-
-  const currentPercentile = selectedCategory ? getCategoryPercentile(selectedCategory) : overallPercentile;
-  const tier = getStrengthTier(currentPercentile);
-  const tierColor = getTierColor(tier);
-
-
-  const formatDateLong = (dateStr: string) => {
-    const date = new Date(dateStr);
-    return date.toLocaleDateString('en-US', { weekday: 'short', month: 'short', day: 'numeric' });
-  };
-
-  const handleClearFilter = () => {
-    setSelectedCategory(null);
-  };
-
-  const headerTitle = selectedCategory
-    ? `${MUSCLE_CATEGORIES[selectedCategory].label} History`
-    : 'Strength History';
+  const parts =
+    scope === 'overall'
+      ? (['push', 'pull', 'legs'] as const).map(s => ({ label: cap(s), percentile: splitPercentile(groups, s) }))
+      : SPLIT_MUSCLES[scope].map(m => ({ label: cap(m), percentile: Math.round(groups?.[m] ?? 0) }));
 
   return (
-    <Modal visible={visible} animationType="slide" presentationStyle="fullScreen" onRequestClose={onClose}>
-      <SafeAreaView style={[styles.container, { backgroundColor: currentTheme.colors.background }]}>
-        <View style={[styles.header, { borderBottomColor: currentTheme.colors.border }]}>
-          <View style={styles.headerSpacer} />
-          <Text variant="emphasis" tone="primary" weight="semiBold">
-            {headerTitle}
-          </Text>
-          <IconButton icon="close" onPress={onClose} />
-        </View>
+    <ScreenModal visible={visible} onClose={onClose} title="Strength history">
+      <ScrollView contentContainerStyle={styles.content} showsVerticalScrollIndicator={false}>
+        <StatusSegmented tabs={SCOPES} active={scope} onChange={setScope} />
 
-        <ScrollView style={styles.content} showsVerticalScrollIndicator={false}>
-          <View style={styles.statsRow}>
-            <View style={styles.statItem}>
-              <Text style={[styles.statValue, { color: tierColor, fontWeight: '700' }]}>
-                {currentPercentile}
+        {entries.length === 0 ? (
+          <EmptyState icon="analytics-outline" title="No history yet" subtitle="Log a main lift to start tracking your strength" />
+        ) : (
+          <>
+            <View style={styles.summary}>
+              <Text variant="hero" weight="bold" tone="primary" style={styles.tabular}>
+                {current}
+                {getPercentileSuffix(current)}
+                <Text variant="body" tone="muted">
+                  {' percentile'}
+                </Text>
               </Text>
-              <Text style={[styles.statLabel, { color: currentTheme.colors.text + '60' }]}>
-                Percentile
-              </Text>
+              {change !== 0 ? (
+                <Text variant="meta" tone="muted">
+                  <Delta value={change} /> since {formatShortDate(entries[0].date)}
+                </Text>
+              ) : null}
             </View>
-            <View style={[styles.statDivider, { backgroundColor: currentTheme.colors.border }]} />
-            <View style={styles.statItem}>
-              <Text style={[styles.statValue, { color: changeColor, fontWeight: '700' }]}>
-                {change > 0 ? '+' : ''}{change}
-              </Text>
-              <Text style={[styles.statLabel, { color: currentTheme.colors.text + '60' }]}>
-                30-Day
-              </Text>
+
+            {entries.length > 1 ? <PercentileChart entries={entries} /> : null}
+
+            <View style={styles.section}>
+              <SectionLabel style={styles.heading}>{scope === 'overall' ? 'By split' : 'By muscle'}</SectionLabel>
+              {parts.map(p => (
+                <PercentileRow key={p.label} {...p} />
+              ))}
             </View>
-            <View style={[styles.statDivider, { backgroundColor: currentTheme.colors.border }]} />
-            <View style={styles.statItem}>
-              <Text style={[styles.statValue, { color: overallChange >= 0 ? trend.up : trend.down, fontWeight: '700' }]}>
-                {overallChange > 0 ? '+' : ''}{overallChange}
-              </Text>
-              <Text style={[styles.statLabel, { color: currentTheme.colors.text + '60' }]}>
-                Overall
-              </Text>
-            </View>
-          </View>
 
-          <View style={[styles.toggleContainer, { backgroundColor: currentTheme.colors.surface }]}>
-            <TouchableOpacity
-              style={[
-                styles.toggleButton,
-                viewMode === 'chart' && { backgroundColor: currentTheme.colors.background }
-              ]}
-              onPress={() => setViewMode('chart')}
-            >
-              <Ionicons
-                name="analytics-outline"
-                size={16}
-                color={viewMode === 'chart' ? currentTheme.colors.text : currentTheme.colors.text + '60'}
-              />
-              <Text style={[
-                styles.toggleText,
-                { color: viewMode === 'chart' ? currentTheme.colors.text : currentTheme.colors.text + '60' }
-              ]}>
-                Chart
-              </Text>
-            </TouchableOpacity>
-            <TouchableOpacity
-              style={[
-                styles.toggleButton,
-                viewMode === 'history' && { backgroundColor: currentTheme.colors.background }
-              ]}
-              onPress={() => setViewMode('history')}
-            >
-              <Ionicons
-                name="list-outline"
-                size={16}
-                color={viewMode === 'history' ? currentTheme.colors.text : currentTheme.colors.text + '60'}
-              />
-              <Text style={[
-                styles.toggleText,
-                { color: viewMode === 'history' ? currentTheme.colors.text : currentTheme.colors.text + '60' }
-              ]}>
-                History
-              </Text>
-            </TouchableOpacity>
-          </View>
-
-          {viewMode === 'chart' ? (
-            <>
-              <Card style={styles.chartCard}>
-                {displayHistory.length > 0 ? (
-                  <Svg width={chartWidth} height={chartHeight}>
-                    {[0, 0.5, 1].map((ratio, i) => (
-                      <Line
-                        key={i}
-                        x1={paddingLeft}
-                        y1={paddingTop + graphHeight * (1 - ratio)}
-                        x2={paddingLeft + graphWidth}
-                        y2={paddingTop + graphHeight * (1 - ratio)}
-                        stroke={currentTheme.colors.border}
-                        strokeWidth={1}
-                        strokeDasharray={i === 0 ? undefined : "4,4"}
-                      />
-                    ))}
-
-                    <SvgText x={paddingLeft - 8} y={paddingTop + 4} fontSize={11} fill={currentTheme.colors.text + '60'} textAnchor="end">
-                      {Math.round(maxPercentile)}
-                    </SvgText>
-                    <SvgText x={paddingLeft - 8} y={paddingTop + graphHeight / 2 + 4} fontSize={11} fill={currentTheme.colors.text + '60'} textAnchor="end">
-                      {Math.round((maxPercentile + minPercentile) / 2)}
-                    </SvgText>
-                    <SvgText x={paddingLeft - 8} y={paddingTop + graphHeight + 4} fontSize={11} fill={currentTheme.colors.text + '60'} textAnchor="end">
-                      {Math.round(minPercentile)}
-                    </SvgText>
-
-                    <Defs>
-                      <LinearGradient id="lineGradient" x1="0%" y1="0%" x2="100%" y2="0%">
-                        {points.map((point, i) => (
-                          <Stop
-                            key={i}
-                            offset={`${(i / Math.max(points.length - 1, 1)) * 100}%`}
-                            stopColor={getColorForPercentile(point.percentile)}
-                          />
-                        ))}
-                      </LinearGradient>
-                      <LinearGradient id="areaGradient" x1="0%" y1="0%" x2="100%" y2="0%">
-                        {points.map((point, i) => (
-                          <Stop
-                            key={i}
-                            offset={`${(i / Math.max(points.length - 1, 1)) * 100}%`}
-                            stopColor={getColorForPercentile(point.percentile)}
-                            stopOpacity={0.15}
-                          />
-                        ))}
-                      </LinearGradient>
-                    </Defs>
-
-                    <Path d={areaPath} fill="url(#areaGradient)" />
-
-                    <Path d={pathData} fill="none" stroke="url(#lineGradient)" strokeWidth={2} strokeLinecap="round" strokeLinejoin="round" />
-
-                    {points.map((point, i) => {
-                      const pointColor = getColorForPercentile(point.percentile);
-                      return (
-                        <Circle
-                          key={i}
-                          cx={point.x}
-                          cy={point.y}
-                          r={i === points.length - 1 ? 5 : 3}
-                          fill={pointColor}
-                        />
-                      );
-                    })}
-
-                    {displayHistory.length >= 2 && (
-                      <>
-                        <SvgText x={paddingLeft} y={chartHeight - 8} fontSize={11} fill={currentTheme.colors.text + '60'} textAnchor="start">
-                          {formatDate(displayHistory[0].date)}
-                        </SvgText>
-                        {displayHistory.length > 5 && (
-                          <SvgText x={paddingLeft + graphWidth / 2} y={chartHeight - 8} fontSize={11} fill={currentTheme.colors.text + '60'} textAnchor="middle">
-                            {formatDate(displayHistory[Math.floor(displayHistory.length / 2)].date)}
-                          </SvgText>
-                        )}
-                        <SvgText x={paddingLeft + graphWidth} y={chartHeight - 8} fontSize={11} fill={currentTheme.colors.text + '60'} textAnchor="end">
-                          {formatDate(displayHistory[displayHistory.length - 1].date)}
-                        </SvgText>
-                      </>
-                    )}
-                  </Svg>
-                ) : (
-                  <View style={styles.emptyChart}>
-                    <Text style={[styles.emptyText, { color: currentTheme.colors.text + '60' }]}>
-                      No history data yet
+            <View style={styles.section}>
+              <SectionLabel style={styles.heading}>By day</SectionLabel>
+              {entries
+                .map((entry, i) => ({ ...entry, change: i > 0 ? entry.percentile - entries[i - 1].percentile : 0 }))
+                .reverse()
+                .map(entry => (
+                  <View key={entry.date} style={[styles.row, { borderBottomColor: ink.hairline }]}>
+                    <Text variant="body" tone="primary" style={styles.flex}>
+                      {formatShortDate(entry.date)}
+                    </Text>
+                    {entry.change !== 0 ? <Delta value={entry.change} /> : null}
+                    <Text variant="body" tone="primary" weight="semiBold" style={styles.rowValue}>
+                      {entry.percentile}
+                      {getPercentileSuffix(entry.percentile)}
                     </Text>
                   </View>
-                )}
-              </Card>
+                ))}
+            </View>
+          </>
+        )}
+      </ScrollView>
+    </ScreenModal>
+  );
+}
 
-              {selectedCategory ? (
-                <>
-                  <View style={styles.sectionHeader}>
-                    <Text style={[styles.sectionTitle, { color: currentTheme.colors.text, fontWeight: '600' }]}>
-                      Muscles
-                    </Text>
-                    <TouchableOpacity
-                      style={[styles.clearButton, { backgroundColor: currentTheme.colors.surface }]}
-                      onPress={handleClearFilter}
-                    >
-                      <Text style={[styles.clearButtonText, { color: currentTheme.colors.text + '80' }]}>
-                        Clear
-                      </Text>
-                      <Ionicons name="close" size={14} color={currentTheme.colors.text + '60'} />
-                    </TouchableOpacity>
-                  </View>
-                  {MUSCLE_CATEGORIES[selectedCategory].muscles.map((muscle, index) => {
-                    const musclePercentile = muscleGroups?.[muscle] || 0;
-                    const muscleTier = getStrengthTier(musclePercentile);
-                    const muscleTierColor = getTierColor(muscleTier);
-                    const isLast = index === MUSCLE_CATEGORIES[selectedCategory].muscles.length - 1;
+const CHART = { width: Dimensions.get('window').width - screenGutter * 2, height: 180, left: 32, right: 8, top: 12, bottom: 28 };
+const AXIS_FONT = 12; // chart axis labels only
 
-                    return (
-                      <View
-                        key={muscle}
-                        style={[
-                          styles.categoryRow,
-                          { borderBottomColor: currentTheme.colors.border },
-                          isLast && { borderBottomWidth: 0 }
-                        ]}
-                      >
-                        <Text style={[styles.categoryLabel, { color: currentTheme.colors.text, width: 80 }]}>
-                          {muscle.charAt(0).toUpperCase() + muscle.slice(1)}
-                        </Text>
-                        <View style={styles.categoryRight}>
-                          <SoftBar progress={(musclePercentile) / 100} color={muscleTierColor} />
-                          <Text style={[styles.categoryValue, { color: muscleTierColor, fontWeight: '600' }]}>
-                            {musclePercentile}
-                          </Text>
-                        </View>
-                      </View>
-                    );
-                  })}
-                </>
-              ) : (
-                <>
-                  <Text style={[styles.sectionTitle, { color: currentTheme.colors.text, fontWeight: '600', marginBottom: 12 }]}>
-                    By Category
-                  </Text>
-                  {Object.entries(MUSCLE_CATEGORIES).map(([key, category]) => {
-                    const categoryKey = key as keyof typeof MUSCLE_CATEGORIES;
-                    const categoryPercentile = getCategoryPercentile(categoryKey);
-                    const catTier = getStrengthTier(categoryPercentile);
-                    const catTierColor = getTierColor(catTier);
+function PercentileChart({ entries }: { entries: { date: string; percentile: number }[] }) {
+  const { currentTheme } = useTheme();
+  const ink = useInk();
+  const accent = statusAccent(currentTheme);
 
-                    return (
-                      <TouchableOpacity
-                        key={key}
-                        style={[styles.categoryRow, { borderBottomColor: currentTheme.colors.border }]}
-                        onPress={() => setSelectedCategory(categoryKey)}
-                        activeOpacity={0.7}
-                      >
-                        <Text style={[styles.categoryLabel, { color: currentTheme.colors.text }]}>
-                          {category.label}
-                        </Text>
-                        <View style={styles.categoryRight}>
-                          <SoftBar progress={(categoryPercentile) / 100} color={catTierColor} />
-                          <Text style={[styles.categoryValue, { color: catTierColor, fontWeight: '600' }]}>
-                            {categoryPercentile}
-                          </Text>
-                          <Ionicons name="chevron-forward" size={16} color={currentTheme.colors.text + '40'} />
-                        </View>
-                      </TouchableOpacity>
-                    );
-                  })}
-                </>
-              )}
-            </>
-          ) : (
-            <>
-              <Card style={styles.historyCard}>
-                {[...displayHistory].reverse().map((entry, index) => {
-                  const currentPct = selectedCategory
-                    ? getCategoryPercentileFromEntry(entry, selectedCategory)
-                    : entry.percentile;
-                  const prevEntry = displayHistory[displayHistory.length - 1 - index - 1];
-                  const prevPct = prevEntry
-                    ? (selectedCategory ? getCategoryPercentileFromEntry(prevEntry, selectedCategory) : prevEntry.percentile)
-                    : currentPct;
-                  const entryChange = currentPct - prevPct;
-                  const entryTier = getStrengthTier(currentPct);
-                  const entryTierColor = getTierColor(entryTier);
-                  const isLast = index === displayHistory.length - 1;
+  const plotW = CHART.width - CHART.left - CHART.right;
+  const plotH = CHART.height - CHART.top - CHART.bottom;
+  const values = entries.map(e => e.percentile);
+  const min = Math.max(0, Math.min(...values) - 5);
+  const max = Math.min(100, Math.max(...values) + 5);
 
-                  return (
-                    <View
-                      key={entry.date}
-                      style={[
-                        styles.historyRow,
-                        { borderBottomColor: currentTheme.colors.border },
-                        isLast && styles.historyRowLast
-                      ]}
-                    >
-                      <View style={styles.historyLeft}>
-                        <Text style={[styles.historyDate, { color: currentTheme.colors.text, fontWeight: '500' }]}>
-                          {formatDateLong(entry.date)}
-                        </Text>
-                        {!selectedCategory && entry.muscleGroups && (
-                          <Text style={[styles.historyDetail, { color: currentTheme.colors.text + '50' }]}>
-                            Push {Math.round((entry.muscleGroups.chest + entry.muscleGroups.shoulders) / 2)} · Pull {Math.round((entry.muscleGroups.back + entry.muscleGroups.arms) / 2)} · Legs {Math.round((entry.muscleGroups.legs + entry.muscleGroups.glutes) / 2)}
-                          </Text>
-                        )}
-                        {selectedCategory && entry.muscleGroups && (
-                          <Text style={[styles.historyDetail, { color: currentTheme.colors.text + '50' }]}>
-                            {MUSCLE_CATEGORIES[selectedCategory].muscles.map(m =>
-                              `${m.charAt(0).toUpperCase() + m.slice(1)} ${entry.muscleGroups![m]}`
-                            ).join(' · ')}
-                          </Text>
-                        )}
-                      </View>
-                      <View style={styles.historyRight}>
-                        <Text style={[styles.historyValue, { color: entryTierColor, fontWeight: '700' }]}>
-                          {currentPct}
-                        </Text>
-                        {entryChange !== 0 && (
-                          <Text style={[
-                            styles.historyChange,
-                            { color: entryChange > 0 ? trend.up : trend.down }
-                          ]}>
-                            {entryChange > 0 ? '+' : ''}{entryChange}
-                          </Text>
-                        )}
-                      </View>
-                    </View>
-                  );
-                })}
-              </Card>
-            </>
-          )}
+  const points = entries.map((e, i) => ({
+    x: CHART.left + (i / (entries.length - 1)) * plotW,
+    y: CHART.top + plotH * (1 - (e.percentile - min) / (max - min || 1)),
+  }));
+  const last = points[points.length - 1];
 
-          <View style={{ height: 40 }} />
-        </ScrollView>
-      </SafeAreaView>
-    </Modal>
+  return (
+    <Svg width={CHART.width} height={CHART.height}>
+      {[max, (max + min) / 2, min].map((value, i) => {
+        const y = CHART.top + (plotH * i) / 2;
+        return (
+          <React.Fragment key={i}>
+            <Line x1={CHART.left} y1={y} x2={CHART.left + plotW} y2={y} stroke={ink.ghost} strokeWidth={StyleSheet.hairlineWidth} />
+            <SvgText x={CHART.left - 8} y={y + 4} fontSize={AXIS_FONT} fill={ink.muted} textAnchor="end">
+              {Math.round(value)}
+            </SvgText>
+          </React.Fragment>
+        );
+      })}
+      <Path
+        d={points.map((p, i) => `${i === 0 ? 'M' : 'L'} ${p.x} ${p.y}`).join(' ')}
+        fill="none"
+        stroke={accent}
+        strokeWidth={2}
+        strokeLinecap="round"
+        strokeLinejoin="round"
+      />
+      <Circle cx={last.x} cy={last.y} r={4} fill={accent} />
+      <SvgText x={CHART.left} y={CHART.height - 8} fontSize={AXIS_FONT} fill={ink.muted} textAnchor="start">
+        {formatShortDate(entries[0].date)}
+      </SvgText>
+      <SvgText x={CHART.left + plotW} y={CHART.height - 8} fontSize={AXIS_FONT} fill={ink.muted} textAnchor="end">
+        {formatShortDate(entries[entries.length - 1].date)}
+      </SvgText>
+    </Svg>
   );
 }
 
 const styles = StyleSheet.create({
-  container: {
-    flex: 1,
-  },
-  header: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-    paddingHorizontal: 16,
-    paddingVertical: 12,
-    borderBottomWidth: StyleSheet.hairlineWidth,
-  },
-  headerSpacer: {
-    width: 40,
-  },
-  content: {
-    padding: 20,
-  },
-  statsRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-around',
-    marginBottom: 20,
-  },
-  statItem: {
-    alignItems: 'center',
-    flex: 1,
-  },
-  statValue: {
-    fontSize: 24,
-  },
-  statLabel: {
-    fontSize: 12,
-    marginTop: 2,
-  },
-  statDivider: {
-    width: 1,
-    height: 32,
-  },
-  toggleContainer: {
-    flexDirection: 'row',
-    borderRadius: 10,
-    padding: 4,
-    marginBottom: 20,
-  },
-  toggleButton: {
-    flex: 1,
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'center',
-    paddingVertical: 8,
-    borderRadius: 8,
-    gap: 6,
-  },
-  toggleText: {
-    fontSize: 14,
-  },
-  chartCard: {
-    padding: 12,
-    marginBottom: 24,
-  },
-  emptyChart: {
-    height: 160,
-    justifyContent: 'center',
-    alignItems: 'center',
-  },
-  emptyText: {
-    fontSize: 14,
-  },
-  sectionHeader: {
-    flexDirection: 'row',
-    justifyContent: 'space-between',
-    alignItems: 'center',
-    marginBottom: 12,
-  },
-  sectionTitle: {
-    fontSize: 15,
-  },
-  clearButton: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    paddingHorizontal: 10,
-    paddingVertical: 5,
-    borderRadius: 12,
-    gap: 4,
-  },
-  clearButtonText: {
-    fontSize: 13,
-  },
-  categoryRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-    paddingVertical: 14,
-    borderBottomWidth: StyleSheet.hairlineWidth,
-  },
-  categoryLabel: {
-    fontSize: 15,
-    width: 50,
-  },
-  categoryRight: {
-    flex: 1,
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 12,
-  },
-  progressBar: {
-    flex: 1,
-    height: 6,
-    borderRadius: 3,
-    overflow: 'hidden',
-  },
-  progressFill: {
-    height: '100%',
-    borderRadius: 3,
-  },
-  categoryValue: {
-    fontSize: 15,
-    width: 28,
-    textAlign: 'right',
-  },
-  historyCard: {
-    padding: 0,
-    overflow: 'hidden',
-  },
-  historyRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-    paddingVertical: 14,
-    paddingHorizontal: 16,
-    borderBottomWidth: StyleSheet.hairlineWidth,
-  },
-  historyRowLast: {
-    borderBottomWidth: 0,
-  },
-  historyLeft: {
-    flex: 1,
-  },
-  historyDate: {
-    fontSize: 14,
-  },
-  historyDetail: {
-    fontSize: 12,
-    marginTop: 2,
-  },
-  historyRight: {
-    alignItems: 'flex-end',
-  },
-  historyValue: {
-    fontSize: 18,
-  },
-  historyChange: {
-    fontSize: 12,
-    marginTop: 2,
-  },
+  flex: { flex: 1 },
+  tabular: { fontVariant: ['tabular-nums'] },
+  content: { paddingHorizontal: screenGutter, paddingTop: space.lg, paddingBottom: space.section },
+  summary: { marginTop: space.section, marginBottom: space.md, gap: space.xs },
+  section: { marginTop: space.section },
+  heading: { marginBottom: space.xs },
+  row: { flexDirection: 'row', alignItems: 'center', gap: space.md, paddingVertical: space.md, borderBottomWidth: StyleSheet.hairlineWidth },
+  rowValue: { minWidth: 44, textAlign: 'right', fontVariant: ['tabular-nums'] },
 });

@@ -2,12 +2,13 @@ import AchievementBadge from '@/components/gamification/AchievementBadge';
 import { Text, useInk } from '@/components/Themed';
 import { AchievementFact, CareerSnapshot } from '@/contexts/WorkoutLaunchContext';
 import { useTheme } from '@/contexts/ThemeContext';
-import { getStrengthTier, getTierColor } from '@/lib/data/strengthStandards';
 import { emblemFor } from '@/lib/gamification/achievementEmblems';
 import { formatCompact } from '@/lib/gamification/careerStats';
 import { formatRelativeTime } from '@/lib/ui/formatters';
-import { radius, space, withAlpha } from '@/lib/ui/tokens';
-import { type as typeScale } from '@/lib/ui/typography';
+import { plural } from '@/lib/ui/plural';
+import { statusAccent } from '@/lib/ui/status';
+import { space } from '@/lib/ui/tokens';
+import { lineHeightFor, type as typeScale } from '@/lib/ui/typography';
 import playHapticFeedback from '@/lib/utils/haptic';
 import React, { useEffect, useRef, useState } from 'react';
 import { Modal, Pressable, StyleSheet, View } from 'react-native';
@@ -61,16 +62,16 @@ function buildPool(c: CareerSnapshot): Brief[] {
   const unit = c.unit || 'lbs';
   if (c.totalVolume && c.totalVolume > 0) {
     const lbs = unit === 'kg' ? c.totalVolume * LBS_PER_KG : c.totalVolume;
-    facts.push({ tag: 'TOTAL VOLUME', text: `You’ve moved ${formatCompact(c.totalVolume)} ${unit} — about ${volumeComparison(lbs)}.` });
+    facts.push({ tag: 'Total volume', text: `You’ve moved ${formatCompact(c.totalVolume)} ${unit}, about ${volumeComparison(lbs)}.` });
   }
-  if (c.percentile > 0) facts.push({ tag: 'STRENGTH RANK', text: `You out-lift ${c.percentile}% of lifters. Extend the lead today.` });
-  if (c.currentStreak && c.currentStreak > 0) facts.push({ tag: 'MOMENTUM', text: `${c.currentStreak}-week streak going. Don’t break the chain.` });
-  if (c.totalWorkouts && c.totalWorkouts > 0) facts.push({ tag: 'SESSIONS', text: `${c.totalWorkouts} workouts logged. Every rep compounds.` });
-  if (c.totalSets && c.totalSets > 0) facts.push({ tag: 'WORK DONE', text: `${formatCompact(c.totalSets)} hard sets in the books.` });
-  if (c.daysActive && c.daysActive > 0) facts.push({ tag: 'TIME UNDER THE BAR', text: `${c.daysActive} days trained with Morf.` });
+  if (c.percentile > 0) facts.push({ tag: 'Strength rank', text: `You’re stronger than ${c.percentile}% of lifters.` });
+  if (c.currentStreak && c.currentStreak > 0) facts.push({ tag: 'Streak', text: `You’ve trained ${plural(c.currentStreak, 'week')} in a row.` });
+  if (c.totalWorkouts && c.totalWorkouts > 0) facts.push({ tag: 'Workouts', text: `${plural(c.totalWorkouts, 'workout')} logged so far.` });
+  if (c.totalSets && c.totalSets > 0) facts.push({ tag: 'Sets', text: `${formatCompact(c.totalSets)} ${c.totalSets === 1 ? 'set' : 'sets'} completed.` });
+  if (c.daysActive && c.daysActive > 0) facts.push({ tag: 'Days trained', text: `${plural(c.daysActive, 'day')} trained with Morf.` });
 
   const achievements: Brief[] = (c.achievements || []).map(a => ({
-    tag: a.isNew ? 'JUST UNLOCKED' : 'ACHIEVEMENT',
+    tag: a.isNew ? 'Just unlocked' : 'Achievement',
     text: a.title,
     achievement: a,
   }));
@@ -82,7 +83,7 @@ function buildPool(c: CareerSnapshot): Brief[] {
     if (achievements[i]) pool.push(achievements[i]);
     if (facts[i]) pool.push(facts[i]);
   }
-  return pool.length ? pool : [{ tag: 'READY', text: 'Let’s move some weight.' }];
+  return pool.length ? pool : [{ tag: 'Ready', text: 'Let’s move some weight.' }];
 }
 
 // A calm "session brief": rotates a personal fun fact / recent achievement / cue each launch; tap anywhere to skip in.
@@ -90,14 +91,12 @@ export default function WorkoutLaunch({ visible, routineName, subtitle, exercise
   const { currentTheme } = useTheme();
   const { colors } = currentTheme;
   const ink = useInk();
-  const tier = getStrengthTier(career.percentile);
-  const tierColor = getTierColor(tier);
-  const meta = subtitle || (exercises.length ? `${exercises.length} exercise${exercises.length === 1 ? '' : 's'}` : '');
+  const meta = subtitle || (exercises.length ? plural(exercises.length, 'exercise') : '');
 
   const pool = buildPool(career);
   const counter = useRef(0);
   const [displayIdx, setDisplayIdx] = useState(0);
-  const item = pool[displayIdx % Math.max(1, pool.length)] ?? { tag: 'READY', text: 'Let’s move some weight.' };
+  const item = pool[displayIdx % pool.length];
 
   const root = useSharedValue(0);
   const timebar = useSharedValue(0);
@@ -116,7 +115,7 @@ export default function WorkoutLaunch({ visible, routineName, subtitle, exercise
   useEffect(() => {
     if (!visible) return;
     done.current = false;
-    setDisplayIdx(counter.current % Math.max(1, pool.length));
+    setDisplayIdx(counter.current % pool.length);
     counter.current += 1;
     playHapticFeedback('medium', false);
     root.value = 0;
@@ -137,23 +136,8 @@ export default function WorkoutLaunch({ visible, routineName, subtitle, exercise
       <Animated.View style={[styles.fill, { backgroundColor: colors.background }, rootStyle]}>
         <Pressable style={styles.fill} onPress={finish}>
           <View style={styles.center}>
-            <Animated.View entering={FadeIn.duration(240)} style={styles.headerRow}>
-              <Text
-                variant="meta"
-                weight="bold"
-                style={[styles.tierChip, { color: tierColor, borderColor: withAlpha(tierColor, 'muted') }]}
-              >
-                {tier}
-              </Text>
-              <Text variant="title" tone="primary" weight="bold" style={styles.routine} numberOfLines={1}>
-                {routineName}
-              </Text>
-            </Animated.View>
-            {!!meta && (
-              <Animated.Text entering={FadeIn.delay(120).duration(240)} style={[styles.meta, { color: ink.secondary }]}>
-                {meta}
-              </Animated.Text>
-            )}
+            <Text variant="title" tone="primary" weight="bold" numberOfLines={1}>{routineName}</Text>
+            {!!meta && <Text variant="body" tone="secondary">{meta}</Text>}
 
             <View style={styles.brief}>
               {item.achievement && (
@@ -171,26 +155,16 @@ export default function WorkoutLaunch({ visible, routineName, subtitle, exercise
                   />
                 </Animated.View>
               )}
-              <Animated.Text
-                key={`${item.tag}-tag`}
-                entering={FadeInDown.delay(220).duration(340).easing(Easing.out(Easing.cubic))}
-                style={[styles.tag, { color: tierColor }]}
-              >
-                {item.tag}
-              </Animated.Text>
-              <Animated.Text
-                key={`${item.tag}-text`}
-                entering={FadeInDown.delay(320).duration(440).easing(Easing.out(Easing.cubic))}
-                style={[styles.cue, { color: colors.text }]}
-              >
-                {item.text}
-              </Animated.Text>
+              <Animated.View key={item.tag} entering={FadeInDown.delay(220).duration(340)} style={styles.fact}>
+                <Text variant="meta" weight="semiBold" tone="secondary">{item.tag}</Text>
+                <Text variant="screenTitle" weight="bold" tone="primary" style={styles.cue}>{item.text}</Text>
+              </Animated.View>
               {item.achievement && (
-                <Animated.View key={`${item.tag}-ach`} entering={FadeInDown.delay(430).duration(360)}>
-                  <Text variant="body" tone="secondary" weight="medium" style={styles.achDesc}>
+                <Animated.View key={`${item.tag}-ach`} entering={FadeInDown.delay(430).duration(360)} style={styles.fact}>
+                  <Text variant="body" tone="secondary">
                     {item.achievement.description}
                   </Text>
-                  <Text variant="meta" tone="muted" weight="semiBold" style={styles.achDate}>
+                  <Text variant="meta" tone="muted">
                     Earned {formatRelativeTime(new Date(item.achievement.unlockedAt))}
                   </Text>
                 </Animated.View>
@@ -198,13 +172,13 @@ export default function WorkoutLaunch({ visible, routineName, subtitle, exercise
             </View>
           </View>
 
-          <Text variant="meta" tone="faint" weight="semiBold" style={styles.hint}>
+          <Text variant="meta" tone="muted" style={styles.hint}>
             Tap to start
           </Text>
         </Pressable>
 
         <View style={[styles.timeTrack, { backgroundColor: ink.hairline }]}>
-          <Animated.View style={[styles.timeFill, timebarStyle, { backgroundColor: tierColor }]} />
+          <Animated.View style={[styles.timeFill, timebarStyle, { backgroundColor: statusAccent(currentTheme) }]} />
         </View>
       </Animated.View>
     </Modal>
@@ -213,27 +187,11 @@ export default function WorkoutLaunch({ visible, routineName, subtitle, exercise
 
 const styles = StyleSheet.create({
   fill: { flex: 1 },
-  center: { flex: 1, justifyContent: 'center', paddingHorizontal: 34 },
-
-  headerRow: { flexDirection: 'row', alignItems: 'center', gap: space.md },
-  tierChip: {
-    letterSpacing: 0.5,
-    borderWidth: 1,
-    borderRadius: radius.badge,
-    paddingHorizontal: space.sm,
-    paddingVertical: space.xs,
-    overflow: 'hidden',
-  },
-  routine: { flex: 1 },
-  meta: { fontSize: typeScale.meta, fontWeight: '500', marginTop: space.sm },
-
-  brief: { marginTop: 34 },
-  badge: { marginBottom: space.xl },
-  tag: { fontSize: typeScale.meta, fontWeight: '800', letterSpacing: 2, marginBottom: space.md },
-  cue: { fontSize: typeScale.screenTitle, fontWeight: '700', lineHeight: 34, letterSpacing: -0.3 },
-  achDesc: { lineHeight: 22, marginTop: space.md },
-  achDate: { marginTop: space.sm },
-
+  center: { flex: 1, justifyContent: 'center', paddingHorizontal: space.section },
+  brief: { marginTop: space.section, gap: space.md },
+  badge: { alignSelf: 'flex-start' },
+  fact: { gap: space.xs },
+  cue: { lineHeight: lineHeightFor(typeScale.screenTitle) },
   hint: { textAlign: 'center', marginBottom: space.section },
   timeTrack: { height: 3, width: '100%' },
   timeFill: { height: '100%' },

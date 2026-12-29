@@ -1,15 +1,7 @@
-import AnimatedBar from '@/components/AnimatedBar';
-import RankEmblem from '@/components/gamification/RankEmblem';
-import StatusLevelChip from '@/components/ui/StatusLevelChip';
 import { Text, TextVariant, useInk } from '@/components/Themed';
-import TierGlass from '@/components/ui/TierGlass';
-import { LevelProgress, levelTitle } from '@/lib/gamification/levelCurve';
-import { levelPillParts } from '@/lib/gamification/levelDisplay';
-import { radius, space, track } from '@/lib/ui/tokens';
-import { useTheme } from '@/contexts/ThemeContext';
+import { track } from '@/lib/ui/tokens';
 import React, { useEffect } from 'react';
-import { StyleSheet, TouchableOpacity, View } from 'react-native';
-import Svg, { Circle } from 'react-native-svg';
+import { StyleSheet, View } from 'react-native';
 import Animated, {
   Easing,
   useAnimatedProps,
@@ -18,6 +10,7 @@ import Animated, {
   withDelay,
   withTiming,
 } from 'react-native-reanimated';
+import Svg, { Circle } from 'react-native-svg';
 
 const AnimatedCircle = Animated.createAnimatedComponent(Circle);
 
@@ -35,33 +28,13 @@ interface LevelRingProps {
   progress: number; // 0..1 through the current level
   size?: number;
   stroke?: number;
-  /** Shows a small "LEVEL" caption above the number (rings ≥ 88 only). */
-  showCaption?: boolean;
-  /** Ring stroke. Defaults to neutral ink: level/XP never take a hue (tier owns color). */
+  /** Ring stroke. Defaults to neutral ink: level never takes a hue. */
   color?: string;
-  /**
-   * Rank emblem: 'inside' replaces the number with the crest; 'beside' puts
-   * the crest to the left of the ring. Omit for the plain number ring.
-   */
-  emblem?: 'inside' | 'beside';
 }
 
-// Account level inside an XP-progress ring. Mirrors TierRing: the arc sweeps
-// from empty to its value once data lands, honoring Reduce Motion.
-export default function LevelRing(props: LevelRingProps) {
-  if (props.emblem === 'beside') {
-    const size = props.size ?? 44;
-    return (
-      <View style={styles.beside}>
-        <RankEmblem level={props.level} progress={props.progress} size={size} />
-        <Ring {...props} />
-      </View>
-    );
-  }
-  return <Ring {...props} />;
-}
-
-function Ring({ level, progress, size = 44, stroke, showCaption = true, color, emblem }: LevelRingProps) {
+// Account level number inside an XP-progress ring. The arc sweeps from empty to
+// its value once data lands, honoring Reduce Motion.
+export default function LevelRing({ level, progress, size = 44, stroke, color }: LevelRingProps) {
   const ink = useInk();
   const sw = stroke ?? Math.max(3, Math.round(size / 14));
   const r = (size - sw) / 2;
@@ -72,11 +45,9 @@ function Ring({ level, progress, size = 44, stroke, showCaption = true, color, e
   const reduced = useReducedMotion();
   const fill = useSharedValue(0);
   useEffect(() => {
-    if (reduced) {
-      fill.value = clamped;
-      return;
-    }
-    fill.value = withDelay(120, withTiming(clamped, { duration: 900, easing: Easing.out(Easing.cubic) }));
+    fill.value = reduced
+      ? clamped
+      : withDelay(120, withTiming(clamped, { duration: 900, easing: Easing.out(Easing.cubic) }));
   }, [clamped, reduced, fill]);
 
   const animatedProps = useAnimatedProps(() => ({
@@ -85,9 +56,9 @@ function Ring({ level, progress, size = 44, stroke, showCaption = true, color, e
 
   return (
     <View
-      style={{ width: size, height: size }}
+      style={[styles.center, { width: size, height: size }]}
       accessibilityRole="image"
-      accessibilityLabel={`Level ${level}, ${levelTitle(level)}, ${Math.round(clamped * 100)}% to next level`}
+      accessibilityLabel={`Level ${level}, ${Math.round(clamped * 100)}% to next level`}
     >
       <Svg width={size} height={size} style={StyleSheet.absoluteFill}>
         <Circle cx={center} cy={center} r={r} stroke={ink.ghost} strokeWidth={sw} fill="none" />
@@ -104,66 +75,14 @@ function Ring({ level, progress, size = 44, stroke, showCaption = true, color, e
           transform={`rotate(-90 ${center} ${center})`}
         />
       </Svg>
-      {emblem === 'inside' ? (
-        <View style={styles.center}>
-          <RankEmblem level={level} progress={clamped} size={Math.round((size - sw * 2) * 0.86)} />
-        </View>
-      ) : (
-        <View style={styles.center}>
-          {showCaption && size >= 88 && (
-            <Text variant="meta" weight="bold" tone="muted" style={styles.caption}>
-              LEVEL
-            </Text>
-          )}
-          <Text variant={numberVariant(size)} weight="bold" tone="primary" style={styles.number}>
-            {level}
-          </Text>
-        </View>
-      )}
+      <Text variant={numberVariant(size)} weight="bold" tone="primary" style={styles.number}>
+        {level}
+      </Text>
     </View>
   );
 }
 
-interface LevelPillProps {
-  level: LevelProgress;
-  onPress?: () => void;
-  color?: string;
-}
-
-// Compact header pill: "[crest] Lv 23  Gold II  370 to 24" over a thin XP bar. Flexes to
-// fill whatever width it's given; the title truncates first, and on very
-// narrow rows the "to next" label drops so the level + bar always fit.
-// Compact header badge: rank crest + level number on tier glass, sized to its
-// content (no title or XP line — those live on the Home card and in Career).
-export function LevelPill({ level, onPress }: LevelPillProps) {
-  const { currentTheme } = useTheme();
-  return (
-    <TouchableOpacity
-      onPress={onPress}
-      disabled={!onPress}
-      activeOpacity={0.7}
-      accessibilityRole="button"
-      accessibilityLabel={`Level ${level.level}, ${level.title}. View career`}
-    >
-      {/* Status-window level plate: glinting rank tile, LV, thin EXP bar. */}
-      <StatusLevelChip level={level.level} progress={level.progress} size="md" glint />
-    </TouchableOpacity>
-  );
-}
-
 const styles = StyleSheet.create({
-  center: { ...StyleSheet.absoluteFillObject, alignItems: 'center', justifyContent: 'center' },
-  caption: { letterSpacing: track.caps, marginBottom: -space.xs },
+  center: { alignItems: 'center', justifyContent: 'center' },
   number: { letterSpacing: track.display, fontVariant: ['tabular-nums'] },
-
-  pill: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: space.xs,
-    paddingLeft: space.sm,
-    paddingRight: space.md,
-    paddingVertical: space.xs,
-    borderRadius: radius.control,
-  },
-  beside: { flexDirection: 'row', alignItems: 'center', gap: space.sm },
 });

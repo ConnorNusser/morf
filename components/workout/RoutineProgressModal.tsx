@@ -1,31 +1,26 @@
-// Routine progress dashboard: insights, timeline, consistency stats.
-
-import StatusChip from '@/components/ui/StatusChip';
-import StatusPanel, { StatusFontContext } from '@/components/ui/StatusPanel';
-import StatusTag from '@/components/ui/StatusTag';
-import { statusAccent, statusFrame } from '@/lib/ui/status';
-import IconButton from '@/components/IconButton';
+// How each routine is going: every lift's trend, its weight history, and which
+// muscles the sets have gone to.
+import Card from '@/components/Card';
 import { Text, useInk } from '@/components/Themed';
+import Divider from '@/components/ui/Divider';
 import EmptyState from '@/components/ui/EmptyState';
-import { useTheme } from '@/contexts/ThemeContext';
+import ScreenModal from '@/components/ui/ScreenModal';
+import SectionLabel from '@/components/ui/SectionLabel';
+import SoftBar from '@/components/ui/SoftBar';
+import StatusChip from '@/components/ui/StatusChip';
 import { useUser } from '@/contexts/UserContext';
 import { storageService } from '@/lib/storage/storage';
-import { radius, screenGutter, space, tint, trend } from '@/lib/ui/tokens';
-import { calculateAllRoutines } from '@/lib/workout/progressiveOverload';
-import { loadExerciseRecords } from '@/lib/workout/exerciseRecordsStore';
+import { formatRelativeDate } from '@/lib/ui/formatters';
+import { plural } from '@/lib/ui/plural';
+import { screenGutter, space, trend } from '@/lib/ui/tokens';
 import { getCatalogExercise } from '@/lib/workout/exerciseCatalog';
+import { loadExerciseRecords } from '@/lib/workout/exerciseRecordsStore';
+import { calculateAllRoutines } from '@/lib/workout/progressiveOverload';
 import { ExerciseRecord, LoggedWorkout, MuscleGroup, Routine } from '@/types';
 import { Ionicons } from '@expo/vector-icons';
 import React, { useEffect, useMemo, useState } from 'react';
-import {
-  Modal,
-  ScrollView,
-  StyleSheet,
-  TouchableOpacity,
-  View,
-} from 'react-native';
-import Svg, { Circle, Line, Polygon, Text as SvgText } from 'react-native-svg';
-import { formatRelativeDate } from '@/lib/ui/formatters';
+import { ScrollView, StyleSheet, TouchableOpacity, View } from 'react-native';
+import Svg, { Polyline } from 'react-native-svg';
 
 interface RoutineProgressModalProps {
   visible: boolean;
@@ -34,33 +29,39 @@ interface RoutineProgressModalProps {
 
 type ExerciseStatus = 'improving' | 'stable' | 'declining' | 'new';
 
-interface WeightDataPoint {
-  weight: number;
-  date: Date;
-  sessionNumber: number;
-}
-
 interface ExerciseProgress {
   exerciseId: string;
   name: string;
   currentWeight: number;
   startWeight: number;
-  weightHistory: WeightDataPoint[];
-  repBonus: number;
+  /** Best working weight per session, oldest first. */
+  history: number[];
   status: ExerciseStatus;
   /** Bodyweight move: values are reps, not load. */
   bodyweight?: boolean;
 }
 
-// Next-session guidance for a row, or null when there's nothing to show.
-function getStatusLabel(exercise: Pick<ExerciseProgress, 'status' | 'repBonus'>): string | null {
-  if (exercise.status === 'improving' && exercise.repBonus >= 3) return 'Weight ↑ next session';
-  if (exercise.status === 'improving' && exercise.repBonus > 0) {
-    return `+${exercise.repBonus} rep${exercise.repBonus > 1 ? 's' : ''} per set`;
-  }
-  if (exercise.status === 'declining') return 'Consider deload';
-  return null;
-}
+const STATUS: Record<ExerciseStatus, string> = {
+  improving: 'Improving',
+  stable: 'Stable',
+  declining: 'Declining, consider a lighter week',
+  new: 'Not logged yet',
+};
+
+const FILTERS = [
+  { key: 'improving', label: 'Improving' },
+  { key: 'stable', label: 'Stable' },
+  { key: 'declining', label: 'Declining' },
+] as const;
+
+const MUSCLES: { key: MuscleGroup; label: string }[] = [
+  { key: 'chest', label: 'Chest' },
+  { key: 'back', label: 'Back' },
+  { key: 'shoulders', label: 'Shoulders' },
+  { key: 'arms', label: 'Arms' },
+  { key: 'legs', label: 'Legs' },
+  { key: 'core', label: 'Core' },
+];
 
 interface RoutineProgress {
   id: string;
@@ -68,18 +69,13 @@ interface RoutineProgress {
   exercises: ExerciseProgress[];
   completions: number;
   lastWorkoutDate: Date | null;
-  improving: number;
-  stable: number;
-  declining: number;
 }
 
 export default function RoutineProgressModal({
   visible,
   onClose,
 }: RoutineProgressModalProps) {
-  const { currentTheme } = useTheme();
   const ink = useInk();
-  const accent = statusAccent(currentTheme);
   const { userProfile } = useUser();
   const weightUnit = userProfile?.weightUnitPreference || 'lbs';
 
@@ -89,8 +85,6 @@ export default function RoutineProgressModal({
   const [expandedRoutineId, setExpandedRoutineId] = useState<string | null>(null);
   const [expandedExerciseId, setExpandedExerciseId] = useState<string | null>(null);
   const [statusFilter, setStatusFilter] = useState<ExerciseStatus | null>(null);
-
-  const colors = currentTheme.colors;
 
   useEffect(() => {
     if (visible) {
@@ -122,875 +116,241 @@ export default function RoutineProgressModal({
 
   const routineProgressList = useMemo((): RoutineProgress[] => {
     return calculatedRoutines.map(routine => {
-      const exercises: ExerciseProgress[] = [];
-      let improving = 0;
-      let stable = 0;
-      let declining = 0;
-
       const routineWorkouts = workoutHistory
         .filter(w => w.routineId === routine.id)
         .sort((a, b) => new Date(a.createdAt).getTime() - new Date(b.createdAt).getTime());
-
       const lastWorkout = routineWorkouts[routineWorkouts.length - 1];
-      const lastWorkoutDate = lastWorkout ? new Date(lastWorkout.createdAt) : null;
 
-      for (const exercise of routine.exercises) {
-        const weightHistory: WeightDataPoint[] = [];
-        let sessionNum = 0;
+      const exercises = routine.exercises.map((exercise): ExerciseProgress => {
+        const history: number[] = [];
         let anyLoaded = false;
         for (const workout of routineWorkouts) {
           const ex = workout.exercises.find(e => e.id === exercise.exerciseId);
-          if (!ex?.completedSets?.length) continue;
-          const work = ex.completedSets.filter(s => s.completed && s.reps > 0 && s.isWarmup !== true);
+          const work = ex?.completedSets?.filter(s => s.completed && s.reps > 0 && s.isWarmup !== true) ?? [];
           if (work.length === 0) continue;
           const loaded = work.filter(s => s.weight > 0);
           if (loaded.length > 0) anyLoaded = true;
-          sessionNum++;
-          weightHistory.push({
-            // Bodyweight moves chart their best reps (no load to plot).
-            weight: loaded.length > 0 ? Math.max(...loaded.map(s => s.weight)) : Math.max(...work.map(s => s.reps)),
-            date: new Date(workout.createdAt),
-            sessionNumber: sessionNum,
-          });
+          // Bodyweight moves chart their best reps (no load to plot).
+          history.push(loaded.length > 0 ? Math.max(...loaded.map(s => s.weight)) : Math.max(...work.map(s => s.reps)));
         }
 
-        const startWeight = weightHistory.length > 0 ? weightHistory[0].weight : 0;
-        const currentWeight = weightHistory.length > 0 ? weightHistory[weightHistory.length - 1].weight : exercise.workingWeight;
-
-        // Status comes from the reactive engine's indicator (record-anchored).
-        let status: ExerciseStatus = 'new';
-        if (weightHistory.length === 0) {
-          status = 'new';
-        } else if (exercise.progression === 'decrease') {
-          status = 'declining';
-          declining++;
-        } else if (exercise.progression === 'increase') {
-          status = 'improving';
-          improving++;
-        } else {
-          status = 'stable';
-          stable++;
-        }
-
-        exercises.push({
+        return {
           exerciseId: exercise.exerciseId,
           name: exercise.exerciseName,
-          currentWeight,
-          startWeight,
-          weightHistory,
-          repBonus: 0,
-          bodyweight: weightHistory.length > 0 && !anyLoaded,
-          status,
-        });
-      }
+          currentWeight: history.length > 0 ? history[history.length - 1] : exercise.workingWeight,
+          startWeight: history[0] ?? 0,
+          history,
+          bodyweight: history.length > 0 && !anyLoaded,
+          // Comes from the reactive engine's indicator (record-anchored).
+          status: history.length === 0 ? 'new'
+            : exercise.progression === 'decrease' ? 'declining'
+            : exercise.progression === 'increase' ? 'improving'
+            : 'stable',
+        };
+      });
 
       return {
         id: routine.id,
         name: routine.name,
         exercises,
         completions: routineWorkouts.length,
-        lastWorkoutDate,
-        improving,
-        stable,
-        declining,
+        lastWorkoutDate: lastWorkout ? new Date(lastWorkout.createdAt) : null,
       };
     });
   }, [calculatedRoutines, workoutHistory]);
 
-  const overallStats = useMemo(() => {
-    const totalSessions = routineProgressList.reduce((sum, r) => sum + r.completions, 0);
-    const totalImproving = routineProgressList.reduce((sum, r) => sum + r.improving, 0);
-    const totalStable = routineProgressList.reduce((sum, r) => sum + r.stable, 0);
-    const totalDeclining = routineProgressList.reduce((sum, r) => sum + r.declining, 0);
+  const allExercises = useMemo(
+    () => routineProgressList.flatMap(r => r.exercises.map(e => ({ ...e, routineName: r.name, routineId: r.id }))),
+    [routineProgressList],
+  );
 
-    return {
-      totalSessions,
-      totalImproving,
-      totalStable,
-      totalDeclining,
-    };
-  }, [routineProgressList]);
-
-  // Working sets per muscle group for the radar; glutes fold into Legs, full-body lifts skipped.
-  const muscleBalance = useMemo(() => {
-    const axes: { key: MuscleGroup; label: string }[] = [
-      { key: 'chest', label: 'Chest' },
-      { key: 'shoulders', label: 'Shoulders' },
-      { key: 'arms', label: 'Arms' },
-      { key: 'legs', label: 'Legs' },
-      { key: 'core', label: 'Core' },
-      { key: 'back', label: 'Back' },
-    ];
-    const counts: Record<string, number> = {};
-    axes.forEach(a => { counts[a.key] = 0; });
+  // Working sets per muscle group; glutes fold into Legs, full-body lifts skipped.
+  const muscleSets = useMemo(() => {
+    const counts: Partial<Record<MuscleGroup, number>> = {};
     for (const workout of workoutHistory) {
       for (const ex of workout.exercises) {
         const sets = ex.completedSets?.filter(s => s.completed && s.weight > 0).length ?? 0;
-        if (!sets) continue;
         let muscle = getCatalogExercise(ex.id)?.primaryMuscles?.[0] as MuscleGroup | undefined;
-        if (!muscle || muscle === 'full-body') continue;
+        if (!sets || !muscle) continue;
         if (muscle === 'glutes') muscle = 'legs';
-        if (counts[muscle] !== undefined) counts[muscle] += sets;
+        counts[muscle] = (counts[muscle] ?? 0) + sets;
       }
     }
-    const values = axes.map(a => counts[a.key]);
-    const max = Math.max(1, ...values);
-    const total = values.reduce((sum, v) => sum + v, 0);
-    return { axes, values, max, total };
+    return MUSCLES.map(m => ({ ...m, sets: counts[m.key] ?? 0 }));
   }, [workoutHistory]);
-
-  const toggleFilter = (filter: ExerciseStatus) => {
-    setStatusFilter(prev => prev === filter ? null : filter);
-  };
+  const maxMuscleSets = Math.max(...muscleSets.map(m => m.sets));
 
   const toggleRoutine = (routineId: string) => {
     setExpandedRoutineId(prev => prev === routineId ? null : routineId);
     setExpandedExerciseId(null);
   };
 
-  const toggleExercise = (exerciseId: string) => {
-    setExpandedExerciseId(prev => prev === exerciseId ? null : exerciseId);
+  const toggleExercise = (rowKey: string) => {
+    setExpandedExerciseId(prev => prev === rowKey ? null : rowKey);
   };
 
-  // Same vocabulary as the routines tab cards (formatRelativeDate).
-  const formatLastWorkout = (date: Date | null) => (date ? formatRelativeDate(date) : 'Never');
-
-  const ProgressDots =({ filled, total = 3, color }: { filled: number, total?: number, color: string }) => (
-    <View style={styles.progressDots}>
-      {Array.from({ length: total }).map((_, i) => (
-        <View
-          key={i}
-          style={[
-            styles.dot,
-            {
-              backgroundColor: i < filled ? color : colors.border,
-            },
-          ]}
-        />
-      ))}
-    </View>
-  );
-
-  const HistoryChart =({ data, unit }: { data: WeightDataPoint[], unit: string }) => {
-    if (data.length < 1) return null;
-
-    const weights = data.map(d => d.weight);
-    const min = Math.min(...weights);
-    const max = Math.max(...weights);
-    const range = max - min || 1;
-    const chartWidth = 280;
-    const chartHeight = 100;
-    const paddingBottom = 24;
-    const paddingTop = 16;
-    const graphHeight = chartHeight - paddingBottom - paddingTop;
-
-    const points = data.map((d, i) => ({
-      x: data.length === 1 ? chartWidth / 2 : (i / (data.length - 1)) * chartWidth,
-      y: paddingTop + graphHeight - ((d.weight - min) / range) * graphHeight,
-      weight: d.weight,
-      session: d.sessionNumber,
-    }));
-
-    const startWeight = data[0].weight;
-    const endWeight = data[data.length - 1].weight;
-    const totalChange = endWeight - startWeight;
+  const renderExercise = (exercise: ExerciseProgress, rowKey: string, index: number, routineName?: string) => {
+    const { history } = exercise;
+    const gain = exercise.currentWeight - exercise.startWeight;
+    const unit = exercise.bodyweight ? 'reps' : weightUnit;
+    const logged = exercise.status !== 'new';
 
     return (
-      <View style={[styles.chartContainer, { backgroundColor: colors.background }]}>
-        <View style={styles.chartHeader}>
-          <Text variant="meta" tone="muted">
-            Weight History
-          </Text>
-          {totalChange !== 0 && (
-            <Text
-              variant="meta"
-              weight="semiBold"
-              style={{ color: totalChange > 0 ? trend.up : trend.down }}
-            >
-              {totalChange > 0 ? '+' : ''}{totalChange} {unit}
-            </Text>
-          )}
-        </View>
-
-        <View style={{ width: chartWidth, height: chartHeight }}>
-          {/* Y-axis fontSize is chart geometry (fits the fixed 100pt plot). */}
-          <Text style={[styles.yLabel, { top: paddingTop - 6, color: ink.faint }]}>
-            {max}
-          </Text>
-          <Text style={[styles.yLabel, { top: paddingTop + graphHeight - 6, color: ink.faint }]}>
-            {min}
-          </Text>
-
-          <View style={[styles.gridLine, { top: paddingTop, backgroundColor: colors.border }]} />
-          <View style={[styles.gridLine, { top: paddingTop + graphHeight / 2, backgroundColor: colors.border }]} />
-          <View style={[styles.gridLine, { top: paddingTop + graphHeight, backgroundColor: colors.border }]} />
-
-          {points.slice(1).map((point, i) => {
-            const prev = points[i];
-            const length = Math.sqrt(Math.pow(point.x - prev.x, 2) + Math.pow(point.y - prev.y, 2));
-            const angle = Math.atan2(point.y - prev.y, point.x - prev.x) * 180 / Math.PI;
-            return (
-              <View
-                key={i}
-                style={{
-                  position: 'absolute',
-                  left: prev.x,
-                  top: prev.y,
-                  width: length,
-                  height: 2,
-                  backgroundColor: colors.primary,
-                  borderRadius: 1,
-                  transform: [{ rotate: `${angle}deg` }],
-                  transformOrigin: 'left center',
-                }}
-              />
-            );
-          })}
-
-          {points.map((point, i) => (
-            <View
-              key={i}
-              style={[
-                styles.dataPoint,
-                {
-                  left: point.x - 4,
-                  top: point.y - 4,
-                  backgroundColor: colors.primary,
-                  borderColor: colors.background,
-                },
-              ]}
-            />
-          ))}
-
-          <View style={styles.xLabels}>
-            {points.length <= 6 ? (
-              points.map((point, i) => (
-                <Text
-                  key={i}
-                  style={[styles.xLabel, { left: point.x - 8, color: ink.faint }]}
-                >
-                  #{point.session}
-                </Text>
-              ))
-            ) : (
-              <>
-                <Text style={[styles.xLabel, { left: points[0].x - 8, color: ink.faint }]}>
-                  #{points[0].session}
-                </Text>
-                <Text style={[styles.xLabel, { left: points[points.length - 1].x - 8, color: ink.faint }]}>
-                  #{points[points.length - 1].session}
-                </Text>
-              </>
-            )}
-          </View>
-        </View>
-
-        <View style={styles.chartSummary}>
-          <View style={styles.summaryItem}>
-            <Text variant="meta" tone="faint" style={styles.summaryItemLabel}>
-              Start
-            </Text>
-            <Text variant="meta" tone="primary" weight="medium">
-              {startWeight} {unit}
-            </Text>
-          </View>
-          <View style={[styles.summaryDivider, { backgroundColor: colors.border }]} />
-          <View style={styles.summaryItem}>
-            <Text variant="meta" tone="faint" style={styles.summaryItemLabel}>
-              Current
-            </Text>
-            <Text variant="meta" tone="primary" weight="medium">
-              {endWeight} {unit}
-            </Text>
-          </View>
-          <View style={[styles.summaryDivider, { backgroundColor: colors.border }]} />
-          <View style={styles.summaryItem}>
-            <Text variant="meta" tone="faint" style={styles.summaryItemLabel}>
-              Sessions
-            </Text>
-            <Text variant="meta" tone="primary" weight="medium">
-              {data.length}
-            </Text>
-          </View>
-        </View>
-      </View>
-    );
-  };
-
-  const StatusIndicator =({ status, repBonus }: { status: ExerciseStatus, repBonus: number }) => {
-    if (status === 'improving') {
-      return (
-        <View style={styles.statusIndicator}>
-          <ProgressDots filled={repBonus} color={trend.up} />
-        </View>
-      );
-    }
-    if (status === 'stable') {
-      return (
-        <View style={styles.statusIndicator}>
-          <View style={[styles.statusDash, { backgroundColor: ink.faint }]} />
-        </View>
-      );
-    }
-    if (status === 'declining') {
-      return (
-        <View style={styles.statusIndicator}>
-          <View style={[styles.statusDot, { backgroundColor: trend.down }]} />
-        </View>
-      );
-    }
-    return (
-      <View style={styles.statusIndicator}>
-        <View style={[styles.statusDot, { backgroundColor: colors.border }]} />
-      </View>
-    );
-  };
-
-  // Shared by the filtered cross-routine list and each routine's expanded list.
-  const renderExerciseRow = (
-    exercise: ExerciseProgress & { routineName?: string },
-    index: number,
-    opts: { showRoutineLabel?: boolean; showNoData?: boolean }
-  ) => {
-    const isExerciseExpanded = expandedExerciseId === exercise.exerciseId;
-    const weightGain = exercise.currentWeight - exercise.startWeight;
-    const statusLabel = getStatusLabel(exercise);
-
-    return (
-      <View key={exercise.exerciseId}>
+      <View key={rowKey}>
+        {index > 0 && <Divider />}
         <TouchableOpacity
-          style={[
-            styles.exerciseRow,
-            index > 0 && { borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: accent + '26', borderStyle: 'dashed' },
-          ]}
-          onPress={() => exercise.weightHistory.length > 0 && toggleExercise(exercise.exerciseId)}
-          activeOpacity={exercise.weightHistory.length > 0 ? 0.7 : 1}
+          style={styles.exercise}
+          onPress={() => toggleExercise(rowKey)}
+          disabled={!logged}
+          activeOpacity={0.7}
+          accessibilityRole="button"
         >
-          <View style={styles.exerciseLeft}>
-            <View style={styles.exerciseNameRow}>
-              <StatusIndicator status={exercise.status} repBonus={exercise.repBonus} />
-              {opts.showRoutineLabel ? (
-                <View>
-                  <Text variant="meta" tone="primary" weight="medium">
-                    {exercise.name}
-                  </Text>
-                  <Text variant="meta" tone="faint" style={styles.routineLabel}>
-                    {exercise.routineName}
-                  </Text>
-                </View>
-              ) : (
-                <Text variant="meta" tone="primary" weight="medium">
-                  {exercise.name}
+          <View style={styles.flex}>
+            <Text variant="body" tone="primary">{exercise.name}</Text>
+            <Text variant="meta" tone="muted">
+              {routineName ? `${routineName} · ` : ''}{STATUS[exercise.status]}
+            </Text>
+          </View>
+          {logged && (
+            <View style={styles.weight}>
+              <Text variant="body" weight="semiBold" tone="primary" style={styles.tabular}>
+                {exercise.currentWeight} <Text variant="meta" tone="muted">{unit}</Text>
+              </Text>
+              {gain !== 0 && (
+                <Text variant="meta" weight="medium" style={[styles.tabular, { color: gain > 0 ? trend.up : trend.down }]}>
+                  {gain > 0 ? '+' : '−'}{Math.abs(gain)}
                 </Text>
               )}
             </View>
-
-            {exercise.status !== 'new' && (
-              <View style={styles.exerciseDetail}>
-                <Text variant="meta" tone="muted">
-                  {exercise.currentWeight} {exercise.bodyweight ? 'reps' : weightUnit}
-                  {weightGain > 0 && (
-                    <Text variant="meta" style={{ color: trend.up }}> (+{weightGain})</Text>
-                  )}
-                </Text>
-                {statusLabel && (
-                  // Engine deloads automatically now — this is just the label, no manual button.
-                  <Text
-                    variant="meta"
-                    weight="medium"
-                    style={{ color: exercise.status === 'declining' ? trend.down : colors.primary }}
-                  >
-                    {statusLabel}
-                  </Text>
-                )}
-              </View>
-            )}
-
-            {opts.showNoData && exercise.status === 'new' && (
-              <Text variant="meta" tone="faint" style={styles.noDataText}>
-                No data yet
-              </Text>
-            )}
-          </View>
-
-          {exercise.weightHistory.length > 0 && (
-            <Ionicons
-              name={isExerciseExpanded ? 'caret-up' : 'caret-down'}
-              size={14}
-              color={accent}
-            />
           )}
         </TouchableOpacity>
-
-        {isExerciseExpanded && exercise.weightHistory.length > 0 && (
-          <View style={[styles.chartWrapper, { borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: colors.border }]}>
-            <HistoryChart data={exercise.weightHistory} unit={exercise.bodyweight ? 'reps' : weightUnit} />
+        {logged && expandedExerciseId === rowKey && (
+          <View style={styles.history}>
+            {history.length > 1 && <HistoryLine data={history} color={ink.secondary} />}
+            <Text variant="meta" tone="muted">
+              {history.length > 1
+                ? `${exercise.startWeight} to ${exercise.currentWeight} ${unit} over ${plural(history.length, 'session')}`
+                : 'One session so far. The trend starts with the next one.'}
+            </Text>
           </View>
         )}
       </View>
     );
   };
 
-  // Muscle-balance radar — drawn with SVG so it matches the app's flat style.
-  const MuscleRadar = ({ axes, values, max }: { axes: { key: MuscleGroup; label: string }[]; values: number[]; max: number }) => {
-    const size = 230;
-    const cx = size / 2;
-    const cy = size / 2;
-    const r = size / 2 - 34; // leave room for labels
-    const n = axes.length;
-    const angleFor = (i: number) => (Math.PI * 2 * i) / n - Math.PI / 2; // start at top
-    const at = (i: number, frac: number) => ({
-      x: cx + Math.cos(angleFor(i)) * r * frac,
-      y: cy + Math.sin(angleFor(i)) * r * frac,
-    });
-    const ringFracs = [0.34, 0.67, 1];
-    const ringPoly = (frac: number) =>
-      axes.map((_, i) => { const p = at(i, frac); return `${p.x},${p.y}`; }).join(' ');
-    const dataPoly = values.map((v, i) => { const p = at(i, max > 0 ? v / max : 0); return `${p.x},${p.y}`; }).join(' ');
-    const grid = ink.ghost;
-    const green = accent;
-
-    return (
-      <Svg width={size} height={size}>
-        {ringFracs.map((f, idx) => (
-          <Polygon key={`ring-${idx}`} points={ringPoly(f)} fill="none" stroke={grid} strokeWidth={1} />
-        ))}
-        {axes.map((_, i) => {
-          const p = at(i, 1);
-          return <Line key={`spoke-${i}`} x1={cx} y1={cy} x2={p.x} y2={p.y} stroke={grid} strokeWidth={1} />;
-        })}
-        <Polygon points={dataPoly} fill={tint(green)} stroke={green} strokeWidth={2} />
-        {values.map((v, i) => { const p = at(i, max > 0 ? v / max : 0); return <Circle key={`v-${i}`} cx={p.x} cy={p.y} r={2.5} fill={green} />; })}
-        {/* SVG fontSize is chart geometry (sized to the 230pt radar). */}
-        {axes.map((a, i) => {
-          const lp = at(i, 1);
-          const lx = cx + (lp.x - cx) * 1.18;
-          const ly = cy + (lp.y - cy) * 1.18;
-          return (
-            <SvgText
-              key={`label-${i}`}
-              x={lx}
-              y={ly + 3}
-              fill={ink.secondary}
-              fontSize={11}
-              fontWeight="500"
-              textAnchor="middle"
-            >
-              {a.label}
-            </SvgText>
-          );
-        })}
-      </Svg>
-    );
-  };
-
-  if (!visible) return null;
+  const filtered = statusFilter ? allExercises.filter(e => e.status === statusFilter) : [];
 
   return (
-    <Modal
-      visible={visible}
-      animationType="slide"
-      presentationStyle="fullScreen"
-      onRequestClose={onClose}
-    >
-      <View style={[styles.container, { backgroundColor: colors.background }]}>
-        <View style={styles.header}>
-          <View>
-            <Text variant="screenTitle" tone="primary" weight="bold">Progress</Text>
-            <Text variant="meta" tone="muted">Every routine, every lift</Text>
-          </View>
-          <IconButton icon="close" onPress={onClose} />
-        </View>
-
+    <ScreenModal visible={visible} onClose={onClose} title="Progress">
+      <ScrollView showsVerticalScrollIndicator={false} contentContainerStyle={styles.content}>
         {routineProgressList.length === 0 ? (
-          <View style={styles.emptyWrap}>
-            <EmptyState
-              art={require('@/assets/achievements/strength.png')}
-              title="No progress yet"
-              subtitle="Complete workouts to track your gains"
-            />
-          </View>
+          <EmptyState
+            art={require('@/assets/achievements/strength.png')}
+            title="No progress yet"
+            subtitle="Finish a workout from a routine to see how its lifts are going."
+          />
         ) : (
-          <ScrollView
-            style={styles.content}
-            showsVerticalScrollIndicator={false}
-            contentContainerStyle={styles.scrollContent}
-          >
-            {muscleBalance.total > 0 && (
-              <StatusPanel title="Muscle balance" style={styles.radarPanel}>
-                <StatusFontContext.Provider value={false}>
-                  <Text variant="meta" tone="muted" style={styles.radarCaption}>
-                    Working sets by muscle group · all time
-                  </Text>
-                </StatusFontContext.Provider>
-                <View style={styles.radarWrap}>
-                  <MuscleRadar axes={muscleBalance.axes} values={muscleBalance.values} max={muscleBalance.max} />
-                </View>
-              </StatusPanel>
-            )}
-
-            <View style={styles.summaryRow}>
-              {([
-                { key: null, value: overallStats.totalSessions, label: 'Sessions', color: accent },
-                { key: 'improving', value: overallStats.totalImproving, label: 'Improving', color: trend.up },
-                { key: 'stable', value: overallStats.totalStable, label: 'Stable', color: ink.secondary },
-                { key: 'declining', value: overallStats.totalDeclining, label: 'Declining', color: trend.down },
-              ] as const).map(t => {
-                const on = t.key != null && statusFilter === t.key;
-                const tile = (
-                  <View style={[styles.summaryCard, statusFrame(t.key == null ? accent : t.color.slice(0, 7), on ? 'full' : 'soft'), !on && styles.quietTile]}>
-                    <StatusFontContext.Provider value={true}>
-                      <Text variant="title" weight="bold" style={[styles.tabular, { color: t.color }]}>
-                        {t.value}
-                      </Text>
-                      <Text variant="meta" tone="muted" style={styles.summaryLabel} numberOfLines={1}>
-                        {t.label.toUpperCase()}
-                      </Text>
-                    </StatusFontContext.Provider>
-                  </View>
-                );
-                return t.key == null ? (
-                  <View key="sessions" style={styles.flex}>{tile}</View>
-                ) : (
-                  <TouchableOpacity key={t.key} style={styles.flex} onPress={() => toggleFilter(t.key as ExerciseStatus)} activeOpacity={0.7}>
-                    {tile}
-                  </TouchableOpacity>
-                );
+          <>
+            <View style={styles.filters}>
+              <StatusChip label="All" selected={!statusFilter} onPress={() => setStatusFilter(null)} />
+              {FILTERS.map(f => {
+                const n = allExercises.filter(e => e.status === f.key).length;
+                return n > 0 ? (
+                  <StatusChip key={f.key} label={`${f.label} ${n}`} selected={statusFilter === f.key} onPress={() => setStatusFilter(f.key)} />
+                ) : null;
               })}
             </View>
 
-            {statusFilter && (
-              <>
-              {/* Explicit way back to the full view; summary cards only deselect on exact re-tap. */}
-              <View style={styles.filterBar}>
-                <View style={styles.flex}>
-                  <StatusTag tag="Filter">{statusFilter}</StatusTag>
-                </View>
-                <StatusChip label="Show all" onPress={() => setStatusFilter(null)} />
-              </View>
-              <StatusPanel strength="soft" style={styles.listPanel}>
-              <StatusFontContext.Provider value={false}>
-                {routineProgressList.flatMap(routine =>
-                  routine.exercises
-                    .filter(e => e.status === statusFilter)
-                    .map(exercise => ({ ...exercise, routineName: routine.name, routineId: routine.id }))
-                ).map((exercise, index) =>
-                  renderExerciseRow(exercise, index, {
-                    showRoutineLabel: true,
-                  })
-                )}
-              </StatusFontContext.Provider>
-              </StatusPanel>
-              </>
+            {statusFilter ? (
+              <Card style={styles.list}>
+                {filtered.map((e, i) => renderExercise(e, `${e.routineId}-${e.exerciseId}`, i, e.routineName))}
+              </Card>
+            ) : (
+              routineProgressList.map(routine => {
+                const isExpanded = expandedRoutineId === routine.id;
+                const improving = routine.exercises.filter(e => e.status === 'improving').length;
+                return (
+                  <Card key={routine.id} style={styles.list}>
+                    <TouchableOpacity
+                      style={styles.routine}
+                      onPress={() => toggleRoutine(routine.id)}
+                      activeOpacity={0.7}
+                      accessibilityRole="button"
+                      accessibilityState={{ expanded: isExpanded }}
+                    >
+                      <View style={styles.flex}>
+                        <Text variant="emphasis" weight="semiBold" tone="primary">{routine.name}</Text>
+                        <Text variant="meta" tone="muted">
+                          {routine.lastWorkoutDate
+                            ? `${plural(routine.completions, 'session')} · Last ${formatRelativeDate(routine.lastWorkoutDate)}`
+                            : 'Not started yet'}
+                        </Text>
+                        {improving > 0 && (
+                          <Text variant="meta" tone="muted">
+                            {improving} of {plural(routine.exercises.length, 'lift')} improving
+                          </Text>
+                        )}
+                      </View>
+                      <Ionicons name={isExpanded ? 'chevron-up' : 'chevron-down'} size={18} color={ink.faint} />
+                    </TouchableOpacity>
+                    {isExpanded && routine.exercises.map((e, i) => renderExercise(e, `${routine.id}-${e.exerciseId}-${i}`, i))}
+                  </Card>
+                );
+              })
             )}
 
-            {!statusFilter && routineProgressList.map((routine) => {
-              const isExpanded = expandedRoutineId === routine.id;
-
-              return (
-                <StatusPanel key={routine.id} title={routine.name} strength="soft" style={styles.routineSection}>
-                <StatusFontContext.Provider value={false}>
-                  <TouchableOpacity
-                    style={styles.routineHeader}
-                    onPress={() => toggleRoutine(routine.id)}
-                    activeOpacity={0.7}
-                  >
-                    <View style={styles.routineHeaderTop}>
-                      <View style={styles.headerBadges}>
-                        {routine.improving > 0 && <StatusTag tag={`${routine.improving} improving`} color={trend.up} />}
-                        {routine.declining > 0 && <StatusTag tag={`${routine.declining} declining`} color={trend.down} />}
-                        {routine.improving === 0 && routine.declining === 0 && <StatusTag tag="Holding" color={ink.secondary} />}
-                      </View>
-                      <Ionicons name={isExpanded ? 'caret-up' : 'caret-down'} size={16} color={accent} />
-                    </View>
-
-                    <View style={styles.routineMeta}>
-                      <Text variant="meta" tone="faint">
-                        {routine.completions} sessions · Last: {formatLastWorkout(routine.lastWorkoutDate)}
-                      </Text>
-                    </View>
-
-                    {/* One segment per lift, colored by trend (matches the routines-screen momentum bar). */}
-                    {routine.exercises.length > 0 && (
-                      <View style={styles.distBar}>
-                        {routine.exercises.map((ex, i) => {
-                          const c = ex.status === 'improving' ? trend.up
-                            : ex.status === 'declining' ? trend.down
-                            : ex.status === 'stable' ? ink.faint
-                            : ink.ghost;
-                          return <View key={`${ex.exerciseId}-${i}`} style={[styles.distSeg, styles.cell, { backgroundColor: c }]} />;
-                        })}
-                      </View>
-                    )}
-                  </TouchableOpacity>
-
-                  {isExpanded && (
-                    <View style={[styles.exerciseList, styles.expandedList, { borderTopColor: accent + '33' }]}>
-                      {routine.exercises.map((exercise, index) =>
-                        renderExerciseRow(exercise, index, {
-                          showNoData: true,
-                        })
-                      )}
-                    </View>
-                  )}
-                </StatusFontContext.Provider>
-                </StatusPanel>
-              );
-            })}
-
-            <View style={styles.bottomSpacer} />
-          </ScrollView>
+            {!statusFilter && maxMuscleSets > 0 && (
+              <View style={styles.muscles}>
+                <SectionLabel>Sets by muscle, all time</SectionLabel>
+                {muscleSets.map(m => (
+                  <View key={m.key} style={styles.muscle}>
+                    <Text variant="meta" tone="secondary" style={styles.muscleLabel}>{m.label}</Text>
+                    <SoftBar progress={m.sets / maxMuscleSets} color={ink.secondary} style={styles.flex} />
+                    <Text variant="meta" tone="muted" style={styles.muscleValue}>{m.sets > 0 ? m.sets : 'None'}</Text>
+                  </View>
+                ))}
+              </View>
+            )}
+          </>
         )}
-      </View>
-    </Modal>
+      </ScrollView>
+    </ScreenModal>
+  );
+}
+
+const CHART_W = 300;
+const CHART_H = 64;
+const CHART_PAD = 4;
+
+function HistoryLine({ data, color }: { data: number[]; color: string }) {
+  const min = Math.min(...data);
+  const range = Math.max(...data) - min || 1;
+  const points = data
+    .map((v, i) => {
+      const x = CHART_PAD + (i / (data.length - 1)) * (CHART_W - CHART_PAD * 2);
+      const y = CHART_H - CHART_PAD - ((v - min) / range) * (CHART_H - CHART_PAD * 2);
+      return `${x},${y}`;
+    })
+    .join(' ');
+  return (
+    <Svg width="100%" height={CHART_H} viewBox={`0 0 ${CHART_W} ${CHART_H}`} preserveAspectRatio="none">
+      <Polyline points={points} fill="none" stroke={color} strokeWidth={2} strokeLinejoin="round" strokeLinecap="round" />
+    </Svg>
   );
 }
 
 const styles = StyleSheet.create({
-  container: {
-    flex: 1,
-  },
-  header: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-    paddingHorizontal: screenGutter,
-    paddingTop: 60,
-    paddingBottom: space.sm,
-  },
   flex: { flex: 1 },
-  quietTile: { shadowOpacity: 0, backgroundColor: 'transparent' },
   tabular: { fontVariant: ['tabular-nums'] },
-  radarPanel: { alignItems: 'stretch' },
-  listPanel: { paddingTop: space.xs, marginBottom: space.lg },
-  cell: { borderRadius: 1 },
-  expandedList: { borderTopWidth: StyleSheet.hairlineWidth, marginTop: space.sm },
-  headerSpacer: {
-    width: 40,
-  },
-  content: {
-    flex: 1,
-  },
-  scrollContent: {
-    paddingHorizontal: screenGutter,
-    paddingTop: space.xs,
-  },
-  emptyWrap: {
-    flex: 1,
-    justifyContent: 'center',
-  },
-
-  summaryRow: {
-    flexDirection: 'row',
-    gap: space.sm,
-    marginTop: space.md,
-    marginBottom: space.sm,
-  },
-  summaryCard: {
-    paddingVertical: space.md,
-    paddingHorizontal: space.xs,
-    alignItems: 'center',
-  },
-  summaryLabel: {
-    marginTop: space.xs,
-  },
-
-  radarCard: {
-    borderWidth: 1,
-    borderRadius: radius.card,
-    padding: space.lg,
-    marginBottom: space.lg,
-  },
-  radarCaption: {
-    marginTop: space.xs,
-  },
-  radarWrap: {
-    alignItems: 'center',
-    marginTop: space.sm,
-  },
-
-  filterBar: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-    marginBottom: space.md,
-  },
-  filterBarLabel: {
-    textTransform: 'capitalize',
-  },
-  filteredList: {
-    borderWidth: 1,
-    marginBottom: space.md,
-  },
-
-  distBar: {
-    flexDirection: 'row',
-    gap: space.xs,
-    marginTop: space.md,
-  },
-  distSeg: {
-    flex: 1,
-    height: 6,
-    borderRadius: 3,
-  },
-
-  progressDots: {
-    flexDirection: 'row',
-    gap: 3,
-    alignItems: 'center',
-  },
-  dot: {
-    width: 6,
-    height: 6,
-    borderRadius: 3,
-  },
-
-  statusIndicator: {
-    width: 20,
-    height: 20,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  statusDot: {
-    width: 8,
-    height: 8,
-    borderRadius: 4,
-  },
-  statusDash: {
-    width: 12,
-    height: 2,
-    borderRadius: 1,
-  },
-
-  routineSection: {
-    marginBottom: space.xs,
-  },
-  routineHeader: {
-    paddingVertical: space.xs,
-  },
-  routineHeaderTop: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-  },
-  routineName: {
-    flex: 1,
-  },
-  headerBadges: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: space.sm,
-  },
-  miniBadge: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    paddingHorizontal: space.sm,
-    paddingVertical: space.xs,
-    borderRadius: radius.badge,
-    gap: space.xs,
-  },
-  routineMeta: {
-    marginTop: space.sm,
-  },
-
-  exerciseList: {
-    marginTop: space.xs,
-    borderRadius: radius.card,
-    overflow: 'hidden',
-  },
-  exerciseRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-    paddingVertical: space.md,
-    paddingHorizontal: space.lg,
-  },
-  exerciseLeft: {
-    flex: 1,
-  },
-  exerciseNameRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: space.sm,
-  },
-  routineLabel: {
-    marginTop: space.xs,
-  },
-  exerciseDetail: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: space.md,
-    marginTop: space.xs,
-    marginLeft: 28,
-  },
-  noDataText: {
-    marginTop: space.xs,
-    marginLeft: 28,
-  },
-
-  chartWrapper: {
-    paddingHorizontal: space.lg,
-    paddingVertical: space.md,
-  },
-  chartContainer: {
-    borderRadius: radius.card,
-    padding: space.md,
-  },
-  chartHeader: {
-    flexDirection: 'row',
-    justifyContent: 'space-between',
-    alignItems: 'center',
-    marginBottom: space.md,
-  },
-  // Axis labels keep 10pt: chart geometry against the fixed 280×100 plot.
-  yLabel: {
-    position: 'absolute',
-    left: -4,
-    fontSize: 10,
-  },
-  gridLine: {
-    position: 'absolute',
-    left: 20,
-    right: 0,
-    height: StyleSheet.hairlineWidth,
-  },
-  dataPoint: {
-    position: 'absolute',
-    width: 8,
-    height: 8,
-    borderRadius: 4,
-    borderWidth: 2,
-  },
-  xLabels: {
-    position: 'absolute',
-    bottom: 0,
-    left: 0,
-    right: 0,
-    height: 20,
-  },
-  xLabel: {
-    position: 'absolute',
-    bottom: 0,
-    fontSize: 10,
-  },
-  chartSummary: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-around',
-    marginTop: space.md,
-    paddingTop: space.md,
-  },
-  summaryItem: {
-    alignItems: 'center',
-  },
-  summaryItemLabel: {
-    marginBottom: space.xs,
-  },
-  summaryDivider: {
-    width: 1,
-    height: 24,
-  },
-  bottomSpacer: {
-    height: 40,
-  },
+  content: { paddingHorizontal: screenGutter, paddingVertical: space.lg },
+  filters: { flexDirection: 'row', flexWrap: 'wrap', gap: space.sm, marginBottom: space.md },
+  list: { paddingVertical: space.xs },
+  routine: { flexDirection: 'row', alignItems: 'center', gap: space.md, paddingVertical: space.md },
+  exercise: { flexDirection: 'row', alignItems: 'center', gap: space.md, paddingVertical: space.md },
+  weight: { alignItems: 'flex-end' },
+  history: { gap: space.sm, paddingBottom: space.lg },
+  muscles: { marginTop: space.section },
+  muscle: { flexDirection: 'row', alignItems: 'center', gap: space.md, minHeight: 32 },
+  muscleLabel: { width: 80 },
+  muscleValue: { width: 48, textAlign: 'right', fontVariant: ['tabular-nums'] },
 });

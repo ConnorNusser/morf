@@ -1,18 +1,14 @@
-import { Text, View } from '@/components/Themed';
-import RankAvatar from '@/components/ui/RankAvatar';
+import { Text } from '@/components/Themed';
 import { useImageCarousel } from '@/hooks/useImageCarousel';
 import { useMute } from '@/hooks/useMute';
-import { useTheme } from '@/contexts/ThemeContext';
 import { useVideoPlayerContext } from '@/contexts/VideoPlayerContext';
-import { formatRelativeTime } from '@/lib/ui/formatters';
 import playHapticFeedback from '@/lib/utils/haptic';
 import StatusActionChip from '@/components/ui/StatusActionChip';
 import StatusLikeButton from '@/components/ui/StatusLikeButton';
 import StatusPanel from '@/components/ui/StatusPanel';
-import { getTierColor } from '@/lib/data/strengthStandards';
 import { FeedPost } from '@/lib/services/feedService';
-import { UserStrengthSummary } from '@/lib/services/userSyncService';
-import { space } from '@/lib/ui/tokens';
+import { cardPad } from '@/lib/ui/status';
+import { radius, screenGutter, space } from '@/lib/ui/tokens';
 import { Ionicons } from '@expo/vector-icons';
 import { useVideoPlayer, VideoView } from 'expo-video';
 import React, { useState, useEffect } from 'react';
@@ -23,14 +19,14 @@ import {
   TouchableOpacity,
   ScrollView,
   Dimensions,
-  View as RNView,
+  View,
 } from 'react-native';
-import LevelChip from './LevelChip';
 import FullScreenImageViewer from './FullScreenImageViewer';
 import FullScreenVideoViewer from './FullScreenVideoViewer';
+import PostHeader from './PostHeader';
 
-const { width: SCREEN_WIDTH } = Dimensions.get('window');
-const MEDIA_WIDTH = SCREEN_WIDTH - 32;
+// Media runs edge to edge inside the card.
+const MEDIA_WIDTH = Dimensions.get('window').width - screenGutter * 2;
 
 interface FeedPostCardProps {
   post: FeedPost;
@@ -39,12 +35,6 @@ interface FeedPostCardProps {
   onComment?: (post: FeedPost) => void;
   currentUserId?: string | null;
   isVisible?: boolean;
-  /** Author's overall strength — colors the username and shows their percentile. */
-  overallStrength?: UserStrengthSummary;
-  /** Author's synced level — a quiet "Lv N" chip after the percentile; omitted when unknown. */
-  authorLevel?: number;
-  /** Animate the avatar's rank ring (the feed turns this off for offscreen rows). */
-  avatarAnimated?: boolean;
 }
 
 function FeedPostCard({
@@ -54,11 +44,7 @@ function FeedPostCard({
   onComment,
   currentUserId,
   isVisible = false,
-  overallStrength,
-  authorLevel,
-  avatarAnimated,
 }: FeedPostCardProps) {
-  const { currentTheme } = useTheme();
   const { registerPlayer, unregisterPlayer, setActiveVideo, clearActiveIfMatches } = useVideoPlayerContext();
   const [showFullScreenVideo, setShowFullScreenVideo] = useState(false);
   const [isHoldingVideo, setIsHoldingVideo] = useState(false);
@@ -105,7 +91,6 @@ function FeedPostCard({
     return () => subscription.remove();
   }, [player, firstVideo?.url]);
 
-
   const handleVideoLongPress = () => {
     if (!player) return;
     setIsHoldingVideo(true);
@@ -140,53 +125,24 @@ function FeedPostCard({
 
   const handleLike = () => onLike?.(post);
 
-  const feedData = post.feed_data;
-  const likes = feedData?.likes || [];
-  const likeCount = likes.length;
-  const userHasLiked = currentUserId ? likes.some(l => l.user_id === currentUserId) : false;
-  const comments = feedData?.comments || [];
-  const commentCount = comments.length;
-
-
+  const likes = post.feed_data?.likes ?? [];
+  const userHasLiked = !!currentUserId && likes.some(l => l.user_id === currentUserId);
 
   return (
     <>
-      <StatusPanel title="Post" strength="soft" style={styles.container}>
-        <View style={styles.header}>
-          <TouchableOpacity style={styles.userInfo} onPress={() => onUserPress?.(post)} activeOpacity={0.7}>
-            <RankAvatar uri={post.profile_picture_url} username={post.username} size={44} level={authorLevel} animated={avatarAnimated} />
-            <View>
-              <Text style={[styles.username, { color: currentTheme.colors.text, fontWeight: '600' }]}>
-                @{post.username}
-              </Text>
-              <RNView style={styles.metaRow}>
-                <Text style={[styles.time, { color: currentTheme.colors.text + '60', fontWeight: '400' }]}>
-                  {formatRelativeTime(post.created_at)}
-                  {overallStrength && (
-                    <>
-                      {' · '}
-                      <Text style={[styles.percentile, { color: getTierColor(overallStrength.tier) }]}>
-                        {overallStrength.percentile}%
-                      </Text>
-                    </>
-                  )}
-                </Text>
-                <LevelChip level={authorLevel} />
-              </RNView>
-            </View>
-          </TouchableOpacity>
-        </View>
+      <StatusPanel style={styles.card}>
+        <PostHeader post={post} onPress={() => onUserPress?.(post)} />
 
-        {post.text && (
-          <Text style={[styles.postText, { color: currentTheme.colors.text, fontWeight: '400' }]}>
+        {post.text ? (
+          <Text variant="body" tone="primary">
             {post.text}
           </Text>
-        )}
+        ) : null}
 
         {hasMedia && (
-          <View style={styles.mediaContainer}>
+          <View style={styles.media}>
             {hasVideo ? (
-              <View style={styles.videoWrapper}>
+              <View>
                 <Pressable
                   onPress={() => setShowFullScreenVideo(true)}
                   onLongPress={handleVideoLongPress}
@@ -195,7 +151,7 @@ function FeedPostCard({
                 >
                   <VideoView
                     player={player}
-                    style={styles.videoMedia}
+                    style={styles.mediaItem}
                     contentFit="cover"
                     nativeControls={false}
                   />
@@ -214,18 +170,18 @@ function FeedPostCard({
                 </TouchableOpacity>
               </View>
             ) : imageUrls.length === 1 ? (
-              <View style={styles.imageWrapper}>
+              <View>
                 <TouchableOpacity onPress={() => handleImagePress(0)} activeOpacity={0.9}>
                   <Image
                     source={{ uri: imageUrls[0] }}
-                    style={styles.fullWidthImage}
+                    style={styles.mediaItem}
                     resizeMode="cover"
                     onError={() => setFailedMedia(prev => new Set(prev).add(imageUrls[0]))}
                   />
                 </TouchableOpacity>
               </View>
             ) : (
-              <View style={styles.imageWrapper}>
+              <View>
                 <ScrollView
                   horizontal
                   pagingEnabled
@@ -233,7 +189,7 @@ function FeedPostCard({
                   onScroll={handleImageScroll}
                   scrollEventThrottle={16}
                   decelerationRate="fast"
-                  snapToInterval={SCREEN_WIDTH}
+                  snapToInterval={MEDIA_WIDTH}
                 >
                   {imageUrls.map((url, index) => (
                     <TouchableOpacity
@@ -243,7 +199,7 @@ function FeedPostCard({
                     >
                       <Image
                         source={{ uri: url }}
-                        style={styles.fullWidthImage}
+                        style={styles.mediaItem}
                         resizeMode="cover"
                         onError={() => setFailedMedia(prev => new Set(prev).add(url))}
                       />
@@ -269,8 +225,8 @@ function FeedPostCard({
                   ))}
                 </View>
 
-                <View style={[styles.counterBadge, { backgroundColor: 'rgba(0,0,0,0.6)' }]}>
-                  <Text style={styles.counterText}>
+                <View style={styles.counterBadge}>
+                  <Text variant="meta" style={styles.counterText}>
                     {currentImageIndex + 1}/{imageUrls.length}
                   </Text>
                 </View>
@@ -279,16 +235,14 @@ function FeedPostCard({
           </View>
         )}
 
-        <View style={styles.actionBar}>
-          <View style={styles.actionLeft}>
-            <StatusLikeButton liked={userHasLiked} count={likeCount} onToggle={handleLike} />
-            <StatusActionChip
-              icon="chatbubble-outline"
-              count={commentCount}
-              onPress={() => onComment?.(post)}
-              accessibilityLabel="Comments"
-            />
-          </View>
+        <View style={styles.actions}>
+          <StatusLikeButton liked={userHasLiked} count={likes.length} onToggle={handleLike} />
+          <StatusActionChip
+            icon="chatbubble-outline"
+            count={post.feed_data?.comments?.length}
+            onPress={() => onComment?.(post)}
+            accessibilityLabel="Comments"
+          />
         </View>
       </StatusPanel>
 
@@ -316,115 +270,42 @@ function FeedPostCard({
 
 export default React.memo(FeedPostCard);
 
+// Black/white here sits on top of photos and video, so it ignores the theme.
 const styles = StyleSheet.create({
-  container: {
-    gap: 12,
-    marginTop: 20,
-  },
-  header: {
-    flexDirection: 'row',
-    justifyContent: 'space-between',
-    alignItems: 'flex-start',
-  },
-  userInfo: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 12,
-    flex: 1,
-  },
-  username: {
-    fontSize: 15,
-  },
-  percentile: {
-    fontSize: 13,
-    fontWeight: '700',
-  },
-  metaRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: space.sm,
-  },
-  time: {
-    fontSize: 13,
-    marginTop: 2,
-  },
-  postText: {
-    fontSize: 16,
-    lineHeight: 24,
-  },
-  mediaContainer: {
-    marginTop: 4,
-  },
-  videoWrapper: {
-    marginHorizontal: -36, // Extend to screen edges (20 list padding + 16 card padding)
-  },
-  videoMedia: {
-    width: SCREEN_WIDTH,
-    height: SCREEN_WIDTH * 1.1,
-  },
+  card: { gap: space.lg, marginTop: space.md },
+  media: { marginHorizontal: -cardPad },
+  mediaItem: { width: MEDIA_WIDTH, height: MEDIA_WIDTH * 1.1 },
   muteButton: {
     position: 'absolute',
-    bottom: 16,
-    right: 16,
+    bottom: space.lg,
+    right: space.lg,
     width: 36,
     height: 36,
-    borderRadius: 18,
+    borderRadius: radius.pill,
     backgroundColor: 'rgba(0,0,0,0.6)',
     justifyContent: 'center',
     alignItems: 'center',
   },
-  imageWrapper: {
-    marginHorizontal: -36, // Extend to screen edges (20 list padding + 16 card padding)
-  },
-  fullWidthImage: {
-    width: SCREEN_WIDTH,
-    height: SCREEN_WIDTH * 1.1,
-  },
   paginationOverlay: {
     position: 'absolute',
-    bottom: 16,
+    bottom: space.lg,
     left: 0,
     right: 0,
     flexDirection: 'row',
     justifyContent: 'center',
     alignItems: 'center',
-    gap: 6,
+    gap: space.sm,
   },
-  dot: {
-    borderRadius: 4,
-  },
+  dot: { borderRadius: radius.pill },
   counterBadge: {
     position: 'absolute',
-    top: 12,
-    right: 12,
-    paddingHorizontal: 10,
-    paddingVertical: 4,
-    borderRadius: 12,
+    top: space.md,
+    right: space.md,
+    paddingHorizontal: space.sm,
+    paddingVertical: space.xs,
+    borderRadius: radius.control,
+    backgroundColor: 'rgba(0,0,0,0.6)',
   },
-  counterText: {
-    color: '#fff',
-    fontSize: 12,
-  },
-  actionBar: {
-    flexDirection: 'row',
-    justifyContent: 'space-between',
-    alignItems: 'center',
-    marginTop: 4,
-  },
-  actionLeft: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 20,
-  },
-  actionButton: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 6,
-    paddingVertical: 6,
-    paddingHorizontal: 10,
-    borderRadius: 10,
-  },
-  actionCount: {
-    fontSize: 14,
-  },
+  counterText: { color: '#fff' },
+  actions: { flexDirection: 'row', alignItems: 'center', gap: space.xl },
 });

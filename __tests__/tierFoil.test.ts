@@ -1,18 +1,9 @@
 import { TIER_COLORS } from '@/lib/data/strengthStandards';
-import { hexAlpha, tierFoil, xpAccentForPercentile } from '@/lib/ui/tierFoil';
-import { gradientForTier } from '@/lib/ui/backgroundGradients';
+import { hexAlpha, tierFoil } from '@/lib/ui/tierFoil';
 import { projectNextWorkoutXp } from '@/lib/gamification/levelDisplay';
 import { XpLedger, WorkoutXp } from '@/lib/gamification/xp';
 
 describe('tierFoil', () => {
-  it('uses the tier gradient\'s secondary shade as the XP accent', () => {
-    expect(xpAccentForPercentile(30)).toBe(gradientForTier('C').colors![1]);
-    expect(xpAccentForPercentile(60)).toBe(gradientForTier('B').colors![1]);
-    expect(xpAccentForPercentile(78)).toBe(gradientForTier('A').colors![1]);
-    expect(xpAccentForPercentile(95)).toBe(gradientForTier('S').colors![1]);
-    expect(xpAccentForPercentile(0)).toBe(gradientForTier('E').colors![1]);
-  });
-
   it('never uses a tier hue as an XP accent', () => {
     const tierHues = new Set(Object.values(TIER_COLORS).map(c => c.toUpperCase()));
     for (const p of [0, 2, 8, 15, 30, 50, 65, 72, 80, 92, 99]) {

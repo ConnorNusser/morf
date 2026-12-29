@@ -1,8 +1,11 @@
+import { Text } from '@/components/Themed';
+import SectionLabel from '@/components/ui/SectionLabel';
 import { useTheme } from '@/contexts/ThemeContext';
 import { Gender } from '@/lib/storage/userProfile';
-import { space } from '@/lib/ui/tokens';
+import { statusAccent, surface } from '@/lib/ui/status';
+import { radius, space, tint } from '@/lib/ui/tokens';
 import React from 'react';
-import { StyleSheet, Text, TouchableOpacity, View, ViewStyle } from 'react-native';
+import { StyleSheet, TouchableOpacity, View, ViewStyle } from 'react-native';
 
 interface GenderInputProps {
   value: Gender;
@@ -18,68 +21,41 @@ const GENDER_OPTIONS: { value: Gender; label: string }[] = [
 ];
 
 export default function GenderInput({ value, onChange, style }: GenderInputProps) {
-  const { currentTheme } = useTheme();
+  const accent = statusAccent(useTheme().currentTheme);
 
   return (
     <View style={[styles.container, style]}>
-      <Text style={[
-        styles.label, 
-        { 
-          color: currentTheme.colors.text,
-        }
-      ]}>
-        Gender
-      </Text>
-      
+      <SectionLabel>Gender</SectionLabel>
       <View style={styles.options}>
-        {GENDER_OPTIONS.map((option) => (
-          <TouchableOpacity
-            key={option.value}
-            style={[
-              styles.optionButton,
-              { 
-                backgroundColor: value === option.value ? currentTheme.colors.primary : currentTheme.colors.surface,
-                borderColor: currentTheme.colors.border,
-              },
-            ]}
-            onPress={() => onChange(option.value)}
-          >
-            <Text style={[
-              styles.optionText,
-              {
-                color: value === option.value ? '#FFFFFF' : currentTheme.colors.text,
-              },
-            ]}>
-              {option.label}
-            </Text>
-          </TouchableOpacity>
-        ))}
+        {GENDER_OPTIONS.map(option => {
+          const selected = value === option.value;
+          return (
+            <TouchableOpacity
+              key={option.value}
+              style={[styles.option, selected && { backgroundColor: tint(accent) }]}
+              onPress={() => onChange(option.value)}
+              accessibilityRole="radio"
+              accessibilityState={{ selected }}
+            >
+              <Text variant="body" weight="medium" tone="primary" style={selected && { color: accent }}>
+                {option.label}
+              </Text>
+            </TouchableOpacity>
+          );
+        })}
       </View>
     </View>
   );
 }
 
 const styles = StyleSheet.create({
-  container: {
-    marginBottom: 20,
+  container: { marginBottom: space.section },
+  options: { gap: space.sm },
+  option: {
+    minHeight: 48,
+    justifyContent: 'center',
+    paddingHorizontal: space.lg,
+    borderRadius: radius.control,
+    backgroundColor: surface.raised,
   },
-  label: {
-    fontSize: 16,
-    fontWeight: '600',
-    marginBottom: 12,
-  },
-  options: {
-    gap: space.sm,
-  },
-  optionButton: {
-    paddingVertical: 12,
-    paddingHorizontal: 16,
-    borderRadius: 8,
-    borderWidth: 1,
-    alignItems: 'center',
-  },
-  optionText: {
-    fontSize: 16,
-    fontWeight: '500',
-  },
-}); 
+});

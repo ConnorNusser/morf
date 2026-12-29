@@ -1,5 +1,6 @@
 import { Text, useInk } from '@/components/Themed';
 import { space } from '@/lib/ui/tokens';
+import { type } from '@/lib/ui/typography';
 import { PercentileHistoryEntry } from '@/types';
 import React, { useState } from 'react';
 import { LayoutChangeEvent, StyleSheet, View } from 'react-native';
@@ -27,8 +28,8 @@ export default function PercentileSparkline({ history, color, height = 72 }: Per
   const onLayout = (e: LayoutChangeEvent) => setWidth(e.nativeEvent.layout.width);
 
   // Side gutters make room for the endpoint value labels; top for the peak label.
-  const padX = 26;
-  const padTop = 16;
+  const padX = 30;
+  const padTop = 20;
   const padBottom = 6;
   const values = history.map(h => h.percentile);
   const min = Math.max(0, Math.min(...values) - 5);
@@ -69,30 +70,29 @@ export default function PercentileSparkline({ history, color, height = 72 }: Per
             <Path d={line} stroke={color} strokeWidth={2} fill="none" strokeLinejoin="round" strokeLinecap="round" />
             {/* start value, left of the line */}
             <Circle cx={first.x} cy={first.y} r={2.5} fill={ink.muted} />
-            <SvgText x={first.x - 6} y={first.y + 4} fill={ink.secondary} fontSize={12} fontWeight="600" textAnchor="end">
+            <SvgText x={first.x - 6} y={first.y + 4} fill={ink.secondary} fontSize={type.meta} fontWeight="600" textAnchor="end">
               {values[0]}
             </SvgText>
             {/* peak marker, when the high point is mid-window */}
             {showPeak && (
               <>
                 <Circle cx={peak.x} cy={peak.y} r={2.5} fill={ink.muted} />
-                <SvgText x={peak.x} y={peak.y - 7} fill={ink.muted} fontSize={11} fontWeight="600" textAnchor="middle">
+                <SvgText x={peak.x} y={peak.y - 7} fill={ink.muted} fontSize={type.meta} fontWeight="600" textAnchor="middle">
                   {values[peakIndex]}
                 </SvgText>
               </>
             )}
-            {/* current value, right of the end dot, in the tier color */}
+            {/* current value, right of the end dot */}
             <Circle cx={last.x} cy={last.y} r={3.5} fill={color} />
-            <SvgText x={last.x + 7} y={last.y + 4} fill={color} fontSize={12} fontWeight="700" textAnchor="start">
+            <SvgText x={last.x + 7} y={last.y + 4} fill={ink.primary} fontSize={type.meta} fontWeight="700" textAnchor="start">
               {values[values.length - 1]}
             </SvgText>
           </Svg>
         )}
       </View>
       <View style={styles.dateRow}>
-        <Text variant="meta" tone="faint">{formatDay(history[0].date)}</Text>
-        <Text variant="meta" tone="faint">Percentile</Text>
-        <Text variant="meta" tone="faint">{formatDay(history[history.length - 1].date)}</Text>
+        <Text variant="meta" tone="muted">{formatDay(history[0].date)}</Text>
+        <Text variant="meta" tone="muted">{formatDay(history[history.length - 1].date)}</Text>
       </View>
     </View>
   );

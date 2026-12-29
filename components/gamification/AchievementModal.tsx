@@ -1,14 +1,17 @@
-// Full-screen spotlight for one achievement; tap anywhere (or the X) to dismiss.
+// Full-screen spotlight for one achievement; tap anywhere to dismiss.
 import AchievementBadge from '@/components/gamification/AchievementBadge';
+import IconButton from '@/components/IconButton';
+import { Text } from '@/components/Themed';
+import StatusButton from '@/components/ui/StatusButton';
 import { useTheme } from '@/contexts/ThemeContext';
 import { emblemFor } from '@/lib/gamification/achievementEmblems';
 import { Rarity, RARITY_META } from '@/lib/gamification/rarity';
 import { userSyncService } from '@/lib/services/userSyncService';
 import { storageService } from '@/lib/storage/storage';
-import { type as typeScale } from '@/lib/ui/typography';
-import { Ionicons } from '@expo/vector-icons';
+import { screenGutter, space } from '@/lib/ui/tokens';
 import React, { useEffect, useState } from 'react';
-import { Modal, Pressable, StyleSheet, Text, TouchableOpacity, View } from 'react-native';
+import { Modal, Pressable, StyleSheet, View } from 'react-native';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 export interface AchievementModalItem {
   id: string;
@@ -20,7 +23,7 @@ export interface AchievementModalItem {
   earnedLabel?: string;
   /** Locked achievements render muted, with progress instead of an earned line. */
   unlocked?: boolean;
-  /** Secret achievement — rarity reads SECRET. */
+  /** Secret achievement — rarity reads Secret. */
   masked?: boolean;
   /** Standing toward the target, already formatted (e.g. "12.4k / 100k · 12%"). */
   progressLabel?: string;
@@ -35,7 +38,7 @@ interface Props {
 
 export default function AchievementModal({ item, onClose, featurable }: Props) {
   const { currentTheme } = useTheme();
-  const { colors } = currentTheme;
+  const insets = useSafeAreaInsets();
   const [featuredId, setFeaturedId] = useState<string | null>(null);
   const canFeature = !!featurable && (item?.unlocked ?? true);
 
@@ -44,7 +47,6 @@ export default function AchievementModal({ item, onClose, featurable }: Props) {
   }, [item, canFeature]);
 
   if (!item) return null;
-  const accent = RARITY_META[item.rarity].accent;
   const isFeatured = featuredId === item.id;
 
   const toggleFeature = () => {
@@ -55,13 +57,15 @@ export default function AchievementModal({ item, onClose, featurable }: Props) {
     userSyncService.syncFeaturedAchievement(next).catch(() => {});
   };
 
-  return (
-    <Modal visible transparent={false} animationType="fade" onRequestClose={onClose} statusBarTranslucent>
-      <Pressable style={[styles.fill, { backgroundColor: colors.background }]} onPress={onClose}>
-        <TouchableOpacity style={styles.close} onPress={onClose} hitSlop={12}>
-          <Ionicons name="close" size={26} color={colors.text + '99'} />
-        </TouchableOpacity>
+  const rarity = item.masked ? 'Secret' : RARITY_META[item.rarity].label;
+  const footnote = item.progressLabel ?? (item.earnedLabel ? `Earned · ${item.earnedLabel}` : null);
 
+  return (
+    <Modal visible animationType="fade" onRequestClose={onClose} statusBarTranslucent>
+      <Pressable style={[styles.fill, { backgroundColor: currentTheme.colors.background }]} onPress={onClose}>
+        <View style={[styles.close, { top: insets.top + space.md }]}>
+          <IconButton icon="close" onPress={onClose} />
+        </View>
         <View style={styles.center}>
           <AchievementBadge
             icon={item.icon}
@@ -70,44 +74,22 @@ export default function AchievementModal({ item, onClose, featurable }: Props) {
             unlocked={item.unlocked ?? true}
             size={132}
           />
-          <Text style={[styles.rarity, { color: accent }]}>
-            {item.masked ? 'SECRET' : RARITY_META[item.rarity].label.toUpperCase()}
+          <Text variant="screenTitle" weight="bold" tone="primary" style={styles.title}>{item.title}</Text>
+          <Text variant="body" tone="secondary" style={styles.text}>{item.description}</Text>
+          <Text variant="meta" tone="muted" style={styles.text}>
+            {rarity}
+            {footnote ? ` · ${footnote}` : ''}
           </Text>
-          <Text style={[styles.title, { color: colors.text }]}>{item.title}</Text>
-          <Text style={[styles.desc, { color: colors.text + 'B0' }]}>{item.description}</Text>
-          {!!item.earnedLabel && (
-            <Text style={[styles.earned, { color: colors.text + '66' }]}>
-              Earned · {item.earnedLabel}
-            </Text>
-          )}
-          {!!item.progressLabel && (
-            <Text style={[styles.earned, { color: colors.text + '66' }]}>{item.progressLabel}</Text>
-          )}
-
-          {canFeature && (
-            <TouchableOpacity
-              style={[
-                styles.featureBtn,
-                isFeatured
-                  ? { backgroundColor: accent + '1A', borderColor: accent }
-                  : { backgroundColor: 'transparent', borderColor: colors.text + '33' },
-              ]}
+          {canFeature ? (
+            <StatusButton
+              title={isFeatured ? 'Featured on profile' : 'Feature on profile'}
+              icon={isFeatured ? 'star' : 'star-outline'}
+              variant="secondary"
               onPress={toggleFeature}
-              activeOpacity={0.7}
-            >
-              <Ionicons
-                name={isFeatured ? 'star' : 'star-outline'}
-                size={15}
-                color={isFeatured ? accent : colors.text + '99'}
-              />
-              <Text style={[styles.featureText, { color: isFeatured ? accent : colors.text + '99' }]}>
-                {isFeatured ? 'Featured on your profile' : 'Feature on profile'}
-              </Text>
-            </TouchableOpacity>
-          )}
+              style={styles.feature}
+            />
+          ) : null}
         </View>
-
-        <Text style={[styles.hint, { color: colors.text + '4D' }]}>Tap to close</Text>
       </Pressable>
     </Modal>
   );
@@ -115,22 +97,9 @@ export default function AchievementModal({ item, onClose, featurable }: Props) {
 
 const styles = StyleSheet.create({
   fill: { flex: 1 },
-  close: { position: 'absolute', top: 64, right: 24, zIndex: 1 },
-  center: { flex: 1, alignItems: 'center', justifyContent: 'center', paddingHorizontal: 34 },
-  rarity: { fontSize: typeScale.meta, fontWeight: '800', letterSpacing: 2, marginTop: 24 },
-  title: { fontSize: typeScale.screenTitle, fontWeight: '700', letterSpacing: -0.4, marginTop: 8, textAlign: 'center' },
-  desc: { fontSize: typeScale.body, fontWeight: '500', lineHeight: 22, marginTop: 10, textAlign: 'center' },
-  earned: { fontSize: typeScale.meta, fontWeight: '600', marginTop: 18 },
-  featureBtn: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 7,
-    marginTop: 26,
-    paddingHorizontal: 16,
-    paddingVertical: 10,
-    borderRadius: 22,
-    borderWidth: 1,
-  },
-  featureText: { fontSize: typeScale.meta, fontWeight: '600' },
-  hint: { fontSize: typeScale.meta, fontWeight: '600', textAlign: 'center', marginBottom: 48 },
+  close: { position: 'absolute', right: screenGutter, zIndex: 1 },
+  center: { flex: 1, alignItems: 'center', justifyContent: 'center', gap: space.sm, paddingHorizontal: space.section },
+  title: { marginTop: space.section, textAlign: 'center' },
+  text: { textAlign: 'center' },
+  feature: { marginTop: space.section },
 });

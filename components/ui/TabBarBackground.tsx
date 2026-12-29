@@ -1,33 +1,10 @@
 import { useTheme } from '@/contexts/ThemeContext';
 import { StyleSheet, View } from 'react-native';
 
-// Shim for web/Android where the tab bar is opaque
+// Web/Android: no blur, so the bar is opaque.
 export default function TabBarBackground() {
   const { currentTheme } = useTheme();
-  return (
-    <View
-      style={[
-        styles.container,
-        {
-          backgroundColor: currentTheme.colors.surface,
-          shadowColor: '#000',
-          shadowOffset: {
-            width: 0,
-            height: 8,
-          },
-          shadowOpacity: 0.15,
-          shadowRadius: 20,
-          elevation: 15,
-        },
-      ]}
-      pointerEvents="none"
-    />
-  );
+  return <View style={[styles.fill, { backgroundColor: currentTheme.colors.background }]} pointerEvents="none" />;
 }
 
-const styles = StyleSheet.create({
-  container: {
-    flex: 1,
-    borderRadius: 25,
-  },
-});
+const styles = StyleSheet.create({ fill: { flex: 1 } });

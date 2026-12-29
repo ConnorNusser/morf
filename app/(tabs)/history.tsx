@@ -1,37 +1,31 @@
-import Card from "@/components/Card";
-import Chip from "@/components/Chip";
 import ExerciseCard from "@/components/history/ExerciseCard";
 import ExerciseHistoryModal from "@/components/history/ExerciseHistoryModal";
 import YourLifts from "@/components/history/YourLifts";
 import { buildPRDays } from "@/components/history/prSessions";
+import TotalClubCard from "@/components/history/TotalClubCard";
 import SessionsFeed from "@/components/history/SessionsFeed";
 import WorkoutDetailModal from "@/components/history/WorkoutDetailModal";
-import PowerliftingTotal from "@/components/home/PowerliftingTotal";
 import MonthlyTrendsModal from "@/components/MonthlyTrendsModal";
 import OverallStatsCard from "@/components/OverallStatsCard";
 import { Text, useInk, View } from "@/components/Themed";
-import Divider from "@/components/ui/Divider";
 import EmptyState from "@/components/ui/EmptyState";
 import NavRow from "@/components/ui/NavRow";
 import ScreenBackground from "@/components/ui/ScreenBackground";
 import SegmentedTabs from "@/components/ui/SegmentedTabs";
-import StatStrip from "@/components/ui/StatStrip";
+import StatusChip from "@/components/ui/StatusChip";
 import { useCustomExercises } from "@/contexts/CustomExercisesContext";
 import { useTheme } from "@/contexts/ThemeContext";
 import { useUser } from "@/contexts/UserContext";
-import { PPL_COLORS } from "@/lib/data/pplCategories";
 import { getStrengthTier } from "@/lib/data/strengthStandards";
-import { computeMainLiftPRs } from "@/lib/gamification/personalRecords";
-import { computeStrengthFeats } from "@/lib/gamification/strengthFeats";
 import { attributeAchievements } from "@/lib/history/achievementAttribution";
 import { buildExerciseStats } from "@/lib/history/exerciseStats";
 import { computeExerciseTrend } from "@/lib/history/exerciseTrend";
 import { buildSessionRecaps } from "@/lib/history/sessionRecap";
 import { userService } from "@/lib/services/userService";
 import { storageService } from "@/lib/storage/storage";
+import { surface } from "@/lib/ui/status";
 import { layout } from "@/lib/ui/styles";
 import {
-  panelPad,
   radius,
   screenGutter,
   scrollBottom,
@@ -234,57 +228,6 @@ export default function HistoryScreen() {
     };
   }, [userProgress]);
 
-  // Powerlifting "big 3" total (lb): combined best e1RM of squat + bench + deadlift.
-  const powerliftingTotal = useMemo(() => {
-    if (!workouts.length) return null;
-    const prsLbs = computeMainLiftPRs(workouts, "lbs");
-    const feats = computeStrengthFeats(prsLbs);
-    const total = feats[0]?.current ?? 0;
-    if (total <= 0) return null;
-    const next = feats.find((f) => !f.unlocked) ?? feats[feats.length - 1];
-    const e1 = (id: string) =>
-      Math.round(prsLbs.find((p) => p.exerciseId === id)?.estimatedOneRM ?? 0);
-    const lifts = [
-      { label: "Squat", value: e1("squat-barbell"), color: PPL_COLORS.legs },
-      {
-        label: "Bench",
-        value: e1("bench-press-barbell"),
-        color: PPL_COLORS.push,
-      },
-      {
-        label: "Deadlift",
-        value: e1("deadlift-barbell"),
-        color: PPL_COLORS.pull,
-      },
-    ];
-    const nextIdx = feats.findIndex((f) => !f.unlocked);
-    const hiIdx = nextIdx === -1 ? feats.length - 1 : nextIdx;
-    const clubs = feats
-      .slice(Math.max(0, hiIdx - 2), hiIdx + 1)
-      .map((f) => ({ value: f.target, achieved: f.unlocked }));
-    const allUnlocked = feats.every((f) => f.unlocked);
-    const claimed = [...feats].reverse().find((f) => f.unlocked);
-    const currentClub = claimed
-      ? {
-          id: claimed.id,
-          title: claimed.title,
-          description: claimed.description,
-          icon: claimed.icon,
-          rarity: claimed.rarity,
-        }
-      : null;
-    return {
-      total,
-      lifts,
-      clubs,
-      nextTarget: allUnlocked ? 0 : next.target,
-      remaining: Math.max(0, next.target - total),
-      achievedCount: feats.filter((f) => f.unlocked).length,
-      allUnlocked,
-      currentClub,
-    };
-  }, [workouts]);
-
   // Usable signal = a weighted 1RM OR a bodyweight rep count (calisthenics has no 1RM).
   const trackedExercises = useMemo(
     () =>
@@ -305,18 +248,6 @@ export default function HistoryScreen() {
         : null,
     [bodyweightLbs, gender, userProfile?.age],
   );
-
-  const exerciseSummary = useMemo(() => {
-    const totalSets = trackedExercises.reduce(
-      (sum, ex) => sum + ex.history.length,
-      0,
-    );
-    const topLift = trackedExercises.reduce<ExerciseWithMax | null>(
-      (best, ex) => (!best || ex.estimated1RM > best.estimated1RM ? ex : best),
-      null,
-    );
-    return { count: trackedExercises.length, totalSets, topLift };
-  }, [trackedExercises]);
 
   const liftsWithData = useMemo(() => {
     const query = exerciseSearch.trim().toLowerCase();
@@ -383,32 +314,18 @@ export default function HistoryScreen() {
           <>
             {/* Keyed on replayKey so a post-workout arrival remounts and sweeps bars up. */}
             {workouts.length > 0 && (
-              <View key={`strength-${replayKey}`}>
+              <React.Fragment key={replayKey}>
                 <OverallStatsCard stats={overallStats} animateFrom={replayFrom} />
-                {powerliftingTotal && (
-                  <>
-                    <Divider style={styles.strengthDivider} />
-                    <PowerliftingTotal data={powerliftingTotal} />
-                  </>
+                <TotalClubCard workouts={workouts} />
+                {userProgress.length > 0 && (
+                  <View style={styles.section}>
+                    <YourLifts lifts={userProgress} />
+                  </View>
                 )}
-              </View>
-            )}
-
-            {/* Keyed to replay the fill on post-workout arrival. */}
-            {workouts.length > 0 && userProgress.length > 0 && (
-              <View style={styles.section} key={`lifts-${replayKey}`}>
-                <YourLifts lifts={userProgress} />
-              </View>
-            )}
-
-            {workouts.length > 0 && (
-              <NavRow
-                label="View Monthly Trends"
-                icon="stats-chart"
-                variant="card"
-                onPress={() => setShowMonthlyTrends(true)}
-                style={styles.monthlyTrendsButton}
-              />
+                <View style={styles.section}>
+                  <NavRow label="Monthly trends" onPress={() => setShowMonthlyTrends(true)} />
+                </View>
+              </React.Fragment>
             )}
 
             {workouts.length === 0 && (
@@ -427,20 +344,19 @@ export default function HistoryScreen() {
         ) : activeTab === "sessions" ? (
           <>
             {sessionRecaps.length > 0 ? (
-              <Card padding={panelPad}>
-                <SessionsFeed
-                  recaps={sessionRecaps}
-                  visibleCount={showAllWorkouts ? sessionRecaps.length : 8}
-                  totalCount={sessionRecaps.length}
-                  onPressSession={setSelectedWorkout}
-                  onToggleShowAll={
-                    sessionRecaps.length > 8
-                      ? () => setShowAllWorkouts((v) => !v)
-                      : undefined
-                  }
-                  achievementsByWorkout={achievementsByWorkout}
-                />
-              </Card>
+              <SessionsFeed
+                recaps={sessionRecaps}
+                unit={weightUnit}
+                visibleCount={showAllWorkouts ? sessionRecaps.length : 8}
+                totalCount={sessionRecaps.length}
+                onPressSession={setSelectedWorkout}
+                onToggleShowAll={
+                  sessionRecaps.length > 8
+                    ? () => setShowAllWorkouts((v) => !v)
+                    : undefined
+                }
+                achievementsByWorkout={achievementsByWorkout}
+              />
             ) : (
               <EmptyState
                 art={require("@/assets/achievements/barbell.png")}
@@ -458,39 +374,11 @@ export default function HistoryScreen() {
           <>
             {trackedExercises.length > 0 ? (
               <>
-                <StatStrip
-                  style={styles.exerciseSummary}
-                  items={[
-                    { value: exerciseSummary.count, label: "Exercises" },
-                    {
-                      value: exerciseSummary.totalSets.toLocaleString(),
-                      label: "Sets logged",
-                    },
-                    ...(exerciseSummary.topLift
-                      ? [
-                          {
-                            value: exerciseSummary.topLift.estimated1RM,
-                            label: "Top 1RM",
-                            accent: true,
-                          },
-                        ]
-                      : []),
-                  ]}
-                />
-
-                <View
-                  style={[
-                    styles.searchBar,
-                    {
-                      backgroundColor: currentTheme.colors.surface,
-                      borderColor: currentTheme.colors.border,
-                    },
-                  ]}
-                >
+                <View style={styles.searchBar}>
                   <Ionicons name="search" size={18} color={ink.muted} />
                   <TextInput
                     style={[styles.searchInput, { color: ink.primary }]}
-                    placeholder="Search exercises..."
+                    placeholder="Search exercises"
                     placeholderTextColor={ink.faint}
                     value={exerciseSearch}
                     onChangeText={setExerciseSearch}
@@ -519,7 +407,7 @@ export default function HistoryScreen() {
                   keyboardShouldPersistTaps="handled"
                 >
                   {EXERCISE_SORTS.map(({ key, label }) => (
-                    <Chip
+                    <StatusChip
                       key={key}
                       label={label}
                       selected={exerciseSort === key}
@@ -530,13 +418,8 @@ export default function HistoryScreen() {
 
                 {liftsWithData.length > 0 ? (
                   <View style={styles.section}>
-                    <Text
-                      variant="meta"
-                      tone="faint"
-                      style={styles.resultCount}
-                    >
-                      {liftsWithData.length} exercise
-                      {liftsWithData.length !== 1 ? "s" : ""}
+                    <Text variant="meta" tone="muted">
+                      {liftsWithData.length} {liftsWithData.length === 1 ? "exercise" : "exercises"} · best 1RM for each
                     </Text>
                     {liftsWithData.map((exercise) => (
                       <ExerciseCard
@@ -558,7 +441,7 @@ export default function HistoryScreen() {
             ) : (
               <EmptyState
                 art={require("@/assets/achievements/dumbbell.png")}
-                title="No exercises tracked"
+                title="No exercises yet"
                 subtitle="Complete workouts to build your exercise history"
                 cta={{
                   label: "Start a workout",
@@ -613,19 +496,14 @@ const styles = StyleSheet.create({
     paddingTop: space.sm,
     paddingBottom: scrollBottom,
   },
-  exerciseSummary: {
-    marginTop: space.xs,
-    marginBottom: space.md,
-  },
   searchBar: {
     flexDirection: "row",
     alignItems: "center",
     paddingHorizontal: space.md,
     paddingVertical: space.sm,
     borderRadius: radius.control,
-    borderWidth: 1,
+    backgroundColor: surface.card,
     gap: space.sm,
-    marginTop: space.xs,
   },
   searchInput: {
     flex: 1,
@@ -636,20 +514,8 @@ const styles = StyleSheet.create({
     flexDirection: "row",
     gap: space.sm,
     paddingTop: space.md,
-    paddingBottom: 2,
-  },
-  resultCount: {
-    marginBottom: space.xs,
   },
   section: {
     marginTop: space.section,
-  },
-  strengthDivider: {
-    marginTop: space.xs,
-    marginBottom: space.md,
-  },
-  monthlyTrendsButton: {
-    marginTop: space.md,
-    marginBottom: space.sm,
   },
 });

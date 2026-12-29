@@ -1,20 +1,13 @@
-import { Text, View } from '@/components/Themed';
-import UserAvatar from '@/components/ui/UserAvatar';
-import StatusLikeButton from '@/components/ui/StatusLikeButton';
-import { StatusFontContext } from '@/components/ui/StatusPanel';
-import StatusTag from '@/components/ui/StatusTag';
-import { readableInkOn } from '@/lib/ui/contrast';
-import { statusAccent, statusFrame } from '@/lib/ui/status';
+import { Text } from '@/components/Themed';
+import EmptyState from '@/components/ui/EmptyState';
 import { useTheme } from '@/contexts/ThemeContext';
 import { usePauseVideosWhileOpen } from '@/contexts/VideoPlayerContext';
-import { formatRelativeTime } from '@/lib/ui/formatters';
-import playHapticFeedback from '@/lib/utils/haptic';
-import { feedService, FeedComment, FeedPost } from '@/lib/services/feedService';
+import { feedService, FeedPost, toggleLikeFor } from '@/lib/services/feedService';
 import { notificationService } from '@/lib/services/notificationService';
-import { Ionicons } from '@expo/vector-icons';
+import { surface } from '@/lib/ui/status';
+import { radius, space } from '@/lib/ui/tokens';
 import React, { useEffect, useRef, useState } from 'react';
 import {
-  ActivityIndicator,
   Dimensions,
   InputAccessoryView,
   Keyboard,
@@ -24,10 +17,10 @@ import {
   StyleSheet,
   TextInput,
   TouchableOpacity,
-  View as RNView,
+  View,
 } from 'react-native';
-import { Swipeable } from 'react-native-gesture-handler';
-import Animated from 'react-native-reanimated';
+import CommentInput from './CommentInput';
+import CommentItem from './CommentItem';
 
 const { height: SCREEN_HEIGHT } = Dimensions.get('window');
 const COMMENTS_INPUT_ACCESSORY_ID = 'commentsInputAccessory';
@@ -42,100 +35,6 @@ interface CommentsModalProps {
   onUserPress?: (userId: string, username: string, profilePictureUrl?: string) => void;
 }
 
-interface CommentItemProps {
-  comment: FeedComment;
-  currentUserId: string | null;
-  isAuthor: boolean;
-  onDelete: (commentId: string) => void;
-  onLike: (commentId: string) => void;
-  onUserPress: (userId: string, username: string, profilePictureUrl?: string) => void;
-}
-
-function CommentItem({
-  comment,
-  currentUserId,
-  isAuthor,
-  onDelete,
-  onLike,
-  onUserPress,
-}: CommentItemProps) {
-  const { currentTheme } = useTheme();
-  const swipeableRef = useRef<Swipeable>(null);
-
-  const likes = comment.likes || [];
-  const likeCount = likes.length;
-  const userHasLiked = currentUserId ? likes.some(l => l.user_id === currentUserId) : false;
-
-  const accent = statusAccent(currentTheme);
-  const handleLike = () => onLike(comment.id);
-
-  const handleDelete = () => {
-    playHapticFeedback('medium', false);
-    swipeableRef.current?.close();
-    onDelete(comment.id);
-  };
-
-  const renderRightActions = () => {
-    if (!isAuthor) return null;
-
-    return (
-      <TouchableOpacity
-        style={[styles.deleteAction, { backgroundColor: '#EF4444' }]}
-        onPress={handleDelete}
-      >
-        <Ionicons name="trash-outline" size={20} color="#fff" />
-      </TouchableOpacity>
-    );
-  };
-
-  const commentContent = (
-    <View style={[styles.commentItem, statusFrame(accent, "soft"), { backgroundColor: currentTheme.colors.background }]}>
-      <TouchableOpacity
-        onPress={() => onUserPress(comment.user_id, comment.username, comment.profile_picture_url)}
-        activeOpacity={0.7}
-      >
-        <UserAvatar uri={comment.profile_picture_url} username={comment.username} size={36} />
-      </TouchableOpacity>
-      <View style={styles.commentContent}>
-        <View style={styles.commentHeader}>
-          <TouchableOpacity
-            onPress={() => onUserPress(comment.user_id, comment.username, comment.profile_picture_url)}
-            activeOpacity={0.7}
-          >
-            <StatusFontContext.Provider value={true}>
-              <Text variant="meta" weight="bold" style={{ color: accent }}>
-                @{comment.username.toUpperCase()}
-              </Text>
-            </StatusFontContext.Provider>
-          </TouchableOpacity>
-          <Text style={[styles.commentTime, { color: currentTheme.colors.text + '50', fontWeight: '400' }]}>
-            {formatRelativeTime(new Date(comment.created_at))}
-          </Text>
-        </View>
-        <Text style={[styles.commentText, { color: currentTheme.colors.text, fontWeight: '400' }]}>
-          {comment.text}
-        </Text>
-      </View>
-      <StatusLikeButton liked={userHasLiked} count={likeCount} onToggle={handleLike} />
-    </View>
-  );
-
-  if (isAuthor) {
-    return (
-      <Swipeable
-        ref={swipeableRef}
-        renderRightActions={renderRightActions}
-        overshootRight={false}
-        friction={2}
-      >
-        {commentContent}
-      </Swipeable>
-    );
-  }
-
-  return commentContent;
-}
-
 export default function CommentsModal({
   visible,
   onClose,
@@ -146,7 +45,6 @@ export default function CommentsModal({
   onUserPress,
 }: CommentsModalProps) {
   const { currentTheme } = useTheme();
-  const sheetAccent = statusAccent(currentTheme);
   usePauseVideosWhileOpen(visible);
   const [commentText, setCommentText] = useState('');
   const [isSubmitting, setIsSubmitting] = useState(false);
@@ -181,89 +79,39 @@ export default function CommentsModal({
   const feedData = post.feed_data;
   const comments = feedData?.comments || [];
 
-  const handleSubmitComment = async () => {
-    if (!commentText.trim() || isSubmitting) return;
+  const publishComments = (next: typeof comments) =>
+    onPostUpdated?.({ ...post, feed_data: { ...feedData, comments: next } });
 
-    const trimmedComment = commentText.trim();
+  const handleSubmitComment = async () => {
+    const text = commentText.trim();
+    if (!text || isSubmitting) return;
+
     Keyboard.dismiss();
     setIsSubmitting(true);
-    const newComment = await feedService.addPostComment(post.id, trimmedComment);
+    const newComment = await feedService.addPostComment(post.id, text);
     setIsSubmitting(false);
+    if (!newComment) return;
 
-    if (newComment) {
-      if (post.user_id !== currentUserId && currentUserId && currentUsername) {
-        notificationService.notifyPostComment(
-          post.user_id,
-          currentUserId,
-          currentUsername,
-          trimmedComment
-        ).catch(err => console.error('Error sending comment notification:', err));
-      }
-
-      setCommentText('');
-      const updatedComments = [...comments, newComment];
-      const updatedPost: FeedPost = {
-        ...post,
-        feed_data: { ...feedData, comments: updatedComments },
-      };
-      onPostUpdated?.(updatedPost);
-      setTimeout(() => {
-        scrollViewRef.current?.scrollToEnd({ animated: true });
-      }, 100);
+    if (post.user_id !== currentUserId && currentUserId && currentUsername) {
+      notificationService
+        .notifyPostComment(post.user_id, currentUserId, currentUsername, text)
+        .catch(err => console.error('Error sending comment notification:', err));
     }
+    setCommentText('');
+    publishComments([...comments, newComment]);
+    setTimeout(() => scrollViewRef.current?.scrollToEnd({ animated: true }), 100);
   };
 
   const handleDeleteComment = async (commentId: string) => {
-    const success = await feedService.deletePostComment(post.id, commentId);
-    if (success) {
-      const updatedComments = comments.filter(c => c.id !== commentId);
-      const updatedPost: FeedPost = {
-        ...post,
-        feed_data: { ...feedData, comments: updatedComments },
-      };
-      onPostUpdated?.(updatedPost);
+    if (await feedService.deletePostComment(post.id, commentId)) {
+      publishComments(comments.filter(c => c.id !== commentId));
     }
   };
 
   const handleLikeComment = async (commentId: string) => {
-    const success = await feedService.togglePostCommentLike(post.id, commentId);
-    if (success) {
-      const updatedComments = comments.map(c => {
-        if (c.id !== commentId) return c;
-
-        const likes = [...(c.likes || [])];
-        const existingIndex = likes.findIndex(l => l.user_id === currentUserId);
-
-        if (existingIndex >= 0) {
-          likes.splice(existingIndex, 1);
-        } else if (currentUserId) {
-          likes.push({
-            user_id: currentUserId,
-            username: '',
-            created_at: new Date().toISOString(),
-          });
-        }
-
-        return { ...c, likes };
-      });
-
-      const updatedPost: FeedPost = {
-        ...post,
-        feed_data: { ...feedData, comments: updatedComments },
-      };
-      onPostUpdated?.(updatedPost);
+    if (await feedService.togglePostCommentLike(post.id, commentId)) {
+      publishComments(comments.map(c => (c.id === commentId ? { ...c, likes: toggleLikeFor(c.likes, currentUserId) } : c)));
     }
-  };
-
-  const handleUserTap = (userId: string, username: string, profilePictureUrl?: string) => {
-    Keyboard.dismiss();
-    inputRef.current?.blur();
-    onClose();
-    onUserPress?.(userId, username, profilePictureUrl);
-  };
-
-  const focusInput = () => {
-    inputRef.current?.focus();
   };
 
   const handleClose = () => {
@@ -272,77 +120,61 @@ export default function CommentsModal({
     onClose();
   };
 
+  const handleUserTap = (userId: string, username: string, profilePictureUrl?: string) => {
+    handleClose();
+    onUserPress?.(userId, username, profilePictureUrl);
+  };
+
+  const { background } = currentTheme.colors;
+
   return (
-    <Modal
-      visible={visible}
-      animationType="slide"
-      transparent
-      onRequestClose={handleClose}
-    >
-      <RNView style={styles.modalWrapper}>
+    <Modal visible={visible} animationType="slide" transparent onRequestClose={handleClose}>
+      <View style={styles.modalWrapper}>
         <Pressable style={styles.backdrop} onPress={handleClose} />
 
-        <View style={[
-          styles.container,
-          statusFrame(sheetAccent, "full"),
-          { backgroundColor: currentTheme.colors.background, borderBottomWidth: 0 },
-          isKeyboardVisible && styles.containerExpanded
-        ]}>
-          <View style={[styles.header, { borderBottomColor: sheetAccent + '40' }]}>
-            <View style={[styles.handle, { backgroundColor: sheetAccent }]} />
-            <StatusFontContext.Provider value={true}>
-              <Text variant="body" weight="bold" style={{ color: sheetAccent, letterSpacing: 2 }}>
-                COMMENTS{comments.length > 0 ? ` [${comments.length}]` : ''}
-              </Text>
-            </StatusFontContext.Provider>
+        <View style={[styles.sheet, { backgroundColor: background }, isKeyboardVisible && styles.sheetExpanded]}>
+          <View style={styles.header}>
+            <View style={[styles.handle, { backgroundColor: currentTheme.colors.border }]} />
+            <Text variant="title" weight="semiBold" tone="primary">
+              Comments
+            </Text>
           </View>
 
           <ScrollView
             ref={scrollViewRef}
-            style={styles.scrollContent}
-            contentContainerStyle={styles.scrollContentContainer}
+            style={styles.flex}
+            contentContainerStyle={styles.list}
             keyboardShouldPersistTaps="handled"
             keyboardDismissMode="interactive"
           >
             {comments.length === 0 ? (
-              <View style={styles.emptyState}>
-                <Ionicons name="chatbubble-outline" size={40} color={sheetAccent} />
-                <Text variant="title" weight="bold" tone="primary" style={styles.emptyTitle}>
-                  No comments yet
-                </Text>
-                <StatusTag tag="Quest">Be the first to comment.</StatusTag>
-              </View>
+              <EmptyState icon="chatbubble-outline" title="No comments yet" />
             ) : (
-              <View style={styles.commentsList}>
-                {comments.map(comment => (
-                  <CommentItem
-                    key={comment.id}
-                    comment={comment}
-                    currentUserId={currentUserId}
-                    isAuthor={comment.user_id === currentUserId}
-                    onDelete={handleDeleteComment}
-                    onLike={handleLikeComment}
-                    onUserPress={handleUserTap}
-                  />
-                ))}
-              </View>
+              comments.map(comment => (
+                <CommentItem
+                  key={comment.id}
+                  comment={comment}
+                  currentUserId={currentUserId}
+                  onDelete={handleDeleteComment}
+                  onLike={handleLikeComment}
+                  onUserPress={handleUserTap}
+                />
+              ))
             )}
           </ScrollView>
 
           {!isKeyboardVisible && (
             <TouchableOpacity
-              style={[styles.inputPlaceholder, { backgroundColor: currentTheme.colors.background, borderTopColor: currentTheme.colors.border }]}
-              onPress={focusInput}
+              style={styles.bar}
+              onPress={() => inputRef.current?.focus()}
               activeOpacity={0.7}
+              accessibilityRole="button"
             >
-              <RNView style={[styles.inputWrapper, statusFrame(sheetAccent, "soft")]}>
-                <Text style={[styles.placeholderText, { color: currentTheme.colors.text + '40', fontWeight: '400' }]}>
-                  Add a comment...
+              <View style={styles.placeholder}>
+                <Text variant="body" tone={commentText ? 'primary' : 'faint'} numberOfLines={1}>
+                  {commentText || 'Add a comment'}
                 </Text>
-                <RNView style={styles.sendButtonPlaceholder}>
-                  <Ionicons name="caret-up" size={22} color={currentTheme.colors.text + '30'} />
-                </RNView>
-              </RNView>
+              </View>
             </TouchableOpacity>
           )}
 
@@ -356,202 +188,38 @@ export default function CommentsModal({
           />
         </View>
 
-        {(
-          <InputAccessoryView nativeID={COMMENTS_INPUT_ACCESSORY_ID}>
-            <RNView style={[styles.accessoryContainer, { backgroundColor: currentTheme.colors.background, borderTopColor: currentTheme.colors.border }]}>
-              <RNView style={[styles.inputWrapper, statusFrame(sheetAccent, "soft")]}>
-                <TextInput
-                  style={[
-                    styles.input,
-                    {
-                      color: currentTheme.colors.text,
-                    }
-                  ]}
-                  placeholder="Add a comment..."
-                  placeholderTextColor={currentTheme.colors.text + '40'}
-                  value={commentText}
-                  onChangeText={setCommentText}
-                  multiline
-                  maxLength={500}
-                  editable={!isSubmitting}
-                  autoFocus
-                />
-                <TouchableOpacity
-                  style={[
-                    styles.sendButton,
-                    {
-                      backgroundColor: commentText.trim() && !isSubmitting
-                        ? sheetAccent
-                        : 'transparent',
-                      borderRadius: 4,
-                    }
-                  ]}
-                  onPress={handleSubmitComment}
-                  disabled={!commentText.trim() || isSubmitting}
-                >
-                  {isSubmitting ? (
-                    <ActivityIndicator size="small" color={currentTheme.colors.primary} />
-                  ) : (
-                    <Ionicons
-                      name="caret-up"
-                      size={22}
-                      color={commentText.trim() ? readableInkOn(sheetAccent) : currentTheme.colors.text + '30'}
-                    />
-                  )}
-                </TouchableOpacity>
-              </RNView>
-            </RNView>
-          </InputAccessoryView>
-        )}
-      </RNView>
+        <InputAccessoryView nativeID={COMMENTS_INPUT_ACCESSORY_ID}>
+          <View style={[styles.bar, { backgroundColor: background }]}>
+            <CommentInput
+              value={commentText}
+              onChangeText={setCommentText}
+              onSubmit={handleSubmitComment}
+              submitting={isSubmitting}
+              autoFocus
+            />
+          </View>
+        </InputAccessoryView>
+      </View>
     </Modal>
   );
 }
 
 const styles = StyleSheet.create({
-  modalWrapper: {
-    flex: 1,
-    justifyContent: 'flex-end',
-  },
-  backdrop: {
-    ...StyleSheet.absoluteFillObject,
-    backgroundColor: 'rgba(0,0,0,0.5)',
-  },
-  container: {
-    height: SCREEN_HEIGHT * 0.5,
-    borderBottomLeftRadius: 0,
-    borderBottomRightRadius: 0,
-  },
-  containerExpanded: {
-    height: SCREEN_HEIGHT * 0.8,
-  },
-  header: {
-    alignItems: 'center',
-    paddingTop: 12,
-    paddingBottom: 12,
-    paddingHorizontal: 16,
-    borderBottomWidth: StyleSheet.hairlineWidth,
-  },
-  handle: {
-    width: 36,
-    height: 4,
-    borderRadius: 2,
-    backgroundColor: 'rgba(128,128,128,0.4)',
-    marginBottom: 10,
-  },
-  scrollContent: {
-    flex: 1,
-  },
-  scrollContentContainer: {
-    padding: 16,
-    paddingBottom: 8,
-    flexGrow: 1,
-  },
-  emptyState: {
-    flex: 1,
-    alignItems: 'center',
+  flex: { flex: 1 },
+  modalWrapper: { flex: 1, justifyContent: 'flex-end' },
+  backdrop: { ...StyleSheet.absoluteFillObject, backgroundColor: 'rgba(0,0,0,0.5)' },
+  sheet: { height: SCREEN_HEIGHT * 0.5, borderTopLeftRadius: radius.card, borderTopRightRadius: radius.card },
+  sheetExpanded: { height: SCREEN_HEIGHT * 0.8 },
+  header: { alignItems: 'center', gap: space.md, paddingVertical: space.md },
+  handle: { width: 36, height: 4, borderRadius: radius.pill },
+  list: { flexGrow: 1, paddingHorizontal: space.lg, paddingBottom: space.sm, gap: space.sm },
+  bar: { paddingHorizontal: space.lg, paddingVertical: space.sm },
+  placeholder: {
+    minHeight: 52,
     justifyContent: 'center',
-    paddingVertical: 40,
-    gap: 8,
+    paddingHorizontal: space.lg,
+    borderRadius: radius.card,
+    backgroundColor: surface.card,
   },
-  emptyTitle: {
-    marginTop: 8,
-  },
-  emptyText: {
-    fontSize: 13,
-    textAlign: 'center',
-  },
-  commentsList: {
-    gap: 16,
-  },
-  commentItem: {
-    flexDirection: 'row',
-    alignItems: 'flex-start',
-    gap: 10,
-    padding: 12,
-  },
-  commentContent: {
-    flex: 1,
-  },
-  commentHeader: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 8,
-  },
-  commentUsername: {
-    fontSize: 14,
-  },
-  commentTime: {
-    fontSize: 12,
-  },
-  commentText: {
-    fontSize: 15,
-    marginTop: 4,
-    lineHeight: 22,
-  },
-  commentLikeButton: {
-    alignItems: 'center',
-    justifyContent: 'center',
-    paddingLeft: 8,
-    paddingTop: 8,
-    minWidth: 36,
-    gap: 2,
-  },
-  commentLikeCount: {
-    fontSize: 12,
-  },
-  deleteAction: {
-    justifyContent: 'center',
-    alignItems: 'center',
-    width: 70,
-    marginLeft: 8,
-    borderRadius: 8,
-  },
-  inputPlaceholder: {
-    paddingHorizontal: 16,
-    paddingVertical: 8,
-    borderTopWidth: StyleSheet.hairlineWidth,
-  },
-  placeholderText: {
-    flex: 1,
-    fontSize: 15,
-    paddingVertical: 8,
-  },
-  sendButtonPlaceholder: {
-    width: 32,
-    height: 32,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  hiddenInput: {
-    position: 'absolute',
-    opacity: 0,
-    height: 0,
-  },
-  accessoryContainer: {
-    paddingHorizontal: 16,
-    paddingVertical: 8,
-    borderTopWidth: StyleSheet.hairlineWidth,
-  },
-  inputWrapper: {
-    flexDirection: 'row',
-    alignItems: 'flex-end',
-    gap: 8,
-    borderRadius: 24,
-    paddingHorizontal: 16,
-    paddingVertical: 8,
-  },
-  input: {
-    flex: 1,
-    fontSize: 15,
-    maxHeight: 100,
-    paddingVertical: 8,
-  },
-  sendButton: {
-    width: 32,
-    height: 32,
-    borderRadius: 16,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
+  hiddenInput: { position: 'absolute', opacity: 0, height: 0 },
 });

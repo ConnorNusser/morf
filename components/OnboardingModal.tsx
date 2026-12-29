@@ -1,3 +1,10 @@
+import { Text, useInk } from '@/components/Themed';
+import SoftBar from '@/components/ui/SoftBar';
+import StatusButton from '@/components/ui/StatusButton';
+import { STATUS_FONT, surface } from '@/lib/ui/status';
+import { layout } from '@/lib/ui/styles';
+import { radius, space } from '@/lib/ui/tokens';
+import { lineHeightFor, type } from '@/lib/ui/typography';
 import { useTheme } from '@/contexts/ThemeContext';
 import { useSound } from '@/hooks/useSound';
 import { analyticsService } from '@/lib/services/analytics';
@@ -7,32 +14,14 @@ import { userSyncService } from '@/lib/services/userSyncService';
 import { getTierColor } from '@/lib/data/strengthStandards';
 import { Equipment, Gender, HeightUnit, WeightUnit } from '@/types';
 import { ALL_EQUIPMENT } from '@/lib/workout/equipment';
-import { Ionicons } from '@expo/vector-icons';
 import React, { useState } from 'react';
-import {
-  ActivityIndicator,
-  Image,
-  LayoutAnimation,
-  Modal,
-  Platform,
-  ScrollView,
-  StyleSheet,
-  Text,
-  TextInput,
-  TouchableOpacity,
-  UIManager,
-  View
-} from 'react-native';
-import Animated, { FadeInDown, ZoomIn } from 'react-native-reanimated';
+import { Image, KeyboardAvoidingView, Modal, Platform, ScrollView, StyleSheet, TextInput, View } from 'react-native';
+import Animated, { FadeIn, ZoomIn } from 'react-native-reanimated';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import EquipmentFilterInput from './inputs/EquipmentFilterInput';
 import GenderInput from './inputs/GenderInput';
 import HeightInput from './inputs/HeightInput';
 import WeightInput from './inputs/WeightInput';
-
-if (Platform.OS === 'android' && UIManager.setLayoutAnimationEnabledExperimental) {
-  UIManager.setLayoutAnimationEnabledExperimental(true);
-}
-
 
 interface OnboardingModalProps {
   visible: boolean;
@@ -49,6 +38,8 @@ export function OnboardingModal({ visible, onComplete }: OnboardingModalProps) {
   const [isCreatingProfile, setIsCreatingProfile] = useState(false);
 
   const { currentTheme } = useTheme();
+  const ink = useInk();
+  const insets = useSafeAreaInsets();
   const { play: playSound } = useSound('pop');
   const { play: playUnlock } = useSound('unlock');
 
@@ -59,14 +50,12 @@ export function OnboardingModal({ visible, onComplete }: OnboardingModalProps) {
     // Reaching the payoff step is the small win — mark it.
     playHapticFeedback(next === totalSteps - 1 ? 'success' : 'selection', false);
     playSound();
-    LayoutAnimation.configureNext(LayoutAnimation.Presets.easeInEaseOut);
     setCurrentStep(next);
   };
 
   const handleBack = () => {
     playHapticFeedback('selection', false);
     playSound();
-    LayoutAnimation.configureNext(LayoutAnimation.Presets.easeInEaseOut);
     setCurrentStep(prev => Math.max(prev - 1, 0));
   };
 
@@ -125,168 +114,85 @@ export function OnboardingModal({ visible, onComplete }: OnboardingModalProps) {
     }
   };
 
+  const isLastStep = currentStep === totalSteps - 1;
+
   const renderStep = () => {
     switch (currentStep) {
       case 0:
         return (
-          <View style={styles.stepContent}>
-            <Image
-              source={require('@/assets/images/icon-original.png')}
-              style={styles.logo}
-              resizeMode="contain"
+          <>
+            <Image source={require('@/assets/images/icon-original.png')} style={styles.logo} resizeMode="contain" />
+            <StepText
+              title="Welcome to Morf"
+              subtitle="Log your lifts and see how you rank against real strength standards."
             />
-            <Text style={[styles.welcomeTitle, { 
-              color: currentTheme.colors.text,
-            }]}>
-              Welcome to Morf
-            </Text>
-            <Text style={[styles.welcomeSubtitle, { 
-              color: currentTheme.colors.text + '90',
-            }]}>
-              Log your lifts, get graded against real strength standards, and
-              climb the tiers.
-            </Text>
-            {/* The climb, in the tier system's own type: E up to S. */}
-            <View style={styles.tierLadderRow}>
-              {(['E', 'D', 'C', 'B', 'A', 'S'] as const).map((t, i) => (
-                <Animated.View key={t} entering={FadeInDown.delay(250 + i * 90).duration(350)}>
-                  <Text style={[styles.tierLadderLetter, { fontSize: 22 + i * 4, color: getTierColor(t) }]}>
-                    {t}
-                  </Text>
-                </Animated.View>
+            {/* The strength ranks you climb, E up to S. */}
+            <View style={styles.ranks}>
+              {(['E', 'D', 'C', 'B', 'A', 'S'] as const).map(t => (
+                <Text key={t} variant="heading" style={[styles.rankLetter, { color: getTierColor(t) }]}>{t}</Text>
               ))}
             </View>
-            <Text style={[styles.stepIndicator, { 
-              color: currentTheme.colors.text + '60',
-            }]}>
-              Setup takes about a minute · no account needed
-            </Text>
-          </View>
+            <Text variant="meta" tone="muted">Takes about a minute. No account needed.</Text>
+          </>
         );
 
       case 1:
         return (
-          <View style={styles.stepContent}>
-            <Text style={[styles.stepTitle, { 
-              color: currentTheme.colors.text,
-            }]}>{"What's your height?"}</Text>
-            <Text style={[styles.stepSubtitle, { 
-              color: currentTheme.colors.text + '80',
-            }]}>
-              Rounds out your strength profile.
-            </Text>
-            <View style={styles.inputWrapper}>
-              <HeightInput value={height} onChange={setHeight} style={styles.inputComponent} />
-            </View>
-          </View>
+          <>
+            <StepText title="How tall are you?" subtitle="Rounds out your strength profile." />
+            <HeightInput value={height} onChange={setHeight} />
+          </>
         );
 
       case 2:
         return (
-          <View style={styles.stepContent}>
-            <Text style={[styles.stepTitle, { 
-              color: currentTheme.colors.text,
-            }]}>{"What's your weight?"}</Text>
-            <Text style={[styles.stepSubtitle, { 
-              color: currentTheme.colors.text + '80',
-            }]}>
-              Your lifts are graded relative to bodyweight — this one matters most.
-            </Text>
-            <View style={styles.inputWrapper}>
-              <WeightInput value={weight} onChange={setWeight} style={styles.inputComponent} />
-            </View>
-          </View>
+          <>
+            <StepText title="How much do you weigh?" subtitle="This one matters most. Your lifts are ranked relative to bodyweight." />
+            <WeightInput value={weight} onChange={setWeight} />
+          </>
         );
 
       case 3:
         return (
-          <View style={styles.stepContent}>
-            <Text style={[styles.stepTitle, { 
-              color: currentTheme.colors.text,
-            }]}>{"What's your gender?"}</Text>
-            <Text style={[styles.stepSubtitle, { 
-              color: currentTheme.colors.text + '80',
-            }]}>
-              {"Strength curves differ — you'll be graded against the right one."}
-            </Text>
-            <View style={styles.inputWrapper}>
-              <GenderInput value={gender} onChange={setGender} style={styles.inputComponent} />
-            </View>
-          </View>
+          <>
+            <StepText title="What is your gender?" subtitle="Strength standards differ, so we use the right one for you." />
+            <GenderInput value={gender} onChange={setGender} />
+          </>
         );
 
       case 4:
         return (
-          <View style={styles.stepContent}>
-            <Text style={[styles.stepTitle, { 
-              color: currentTheme.colors.text,
-            }]}>{"What's your age?"}</Text>
-            <Text style={[styles.stepSubtitle, { 
-              color: currentTheme.colors.text + '80',
-            }]}>
-              {"Standards shift with age — you're graded against your bracket."}
-            </Text>
-            <View style={styles.inputWrapper}>
-              <TextInput
-                style={[
-                  styles.ageInput, 
-                  { 
-                    color: currentTheme.colors.text,
-                    borderColor: currentTheme.colors.border,
-                    backgroundColor: currentTheme.colors.surface,
-                  }
-                ]}
-                keyboardType="numeric"
-                value={age.toString()}
-                onChangeText={(text) => {
-                  const numericAge = parseInt(text) || 0;
-                  setAge(numericAge);
-                }}
-                placeholder="28"
-                placeholderTextColor={currentTheme.colors.text + '60'}
-                maxLength={3}
-              />
-            </View>
-          </View>
+          <>
+            <StepText title="How old are you?" subtitle="Strength standards also change with age." />
+            <TextInput
+              style={[styles.ageInput, { color: ink.primary }]}
+              keyboardType="numeric"
+              value={age ? age.toString() : ''}
+              onChangeText={text => setAge(parseInt(text) || 0)}
+              placeholder="28"
+              placeholderTextColor={ink.faint}
+              maxLength={3}
+              accessibilityLabel="Age"
+            />
+          </>
         );
 
       case 5:
         return (
-          <View style={styles.stepContent}>
-            <Text style={[styles.stepTitle, {
-              color: currentTheme.colors.text,
-            }]}>What equipment do you have?</Text>
-            <Text style={[styles.stepSubtitle, {
-              color: currentTheme.colors.text + '80',
-            }]}>
-              So generated workouts only use gear you can actually reach.
-            </Text>
-            <View style={styles.inputWrapper}>
-              <EquipmentFilterInput
-                value={availableEquipment}
-                onChange={setAvailableEquipment}
-                style={styles.inputComponent}
-              />
-            </View>
-          </View>
+          <>
+            <StepText title="What equipment do you have?" subtitle="Generated workouts only use what you select." />
+            <EquipmentFilterInput value={availableEquipment} onChange={setAvailableEquipment} />
+          </>
         );
 
       case 6:
         return (
-          <View style={styles.stepContent}>
-            <Animated.View entering={ZoomIn.springify().damping(11).delay(120)}>
-              <Text style={[styles.payoffTier, { color: getTierColor('E') }]}>E</Text>
+          <>
+            <Animated.View entering={ZoomIn.duration(280)}>
+              <Text style={[styles.startRank, { color: getTierColor('E') }]}>E</Text>
             </Animated.View>
-            <Text style={[styles.stepTitle, {
-              color: currentTheme.colors.text,
-            }]}>You start at E</Text>
-            <Text style={[styles.stepSubtitle, {
-              color: currentTheme.colors.text + '80',
-            }]}>
-              Everyone does. Log your first workout and your lifts get graded
-              against real strength standards — then the climb begins.
-            </Text>
-          </View>
+            <StepText title="You start at E" subtitle="Everyone does. Log your first workout to get ranked and start climbing." />
+          </>
         );
 
       default:
@@ -294,263 +200,72 @@ export function OnboardingModal({ visible, onComplete }: OnboardingModalProps) {
     }
   };
 
-  const renderProgressBar = () => (
-    <View style={styles.progressBarContainer}>
-      <View style={[styles.progressBar, { backgroundColor: currentTheme.colors.border }]}>
-        <View 
-          style={[
-            styles.progressFill, 
-            { 
-              backgroundColor: currentTheme.colors.primary,
-              width: `${((currentStep + 1) / totalSteps) * 100}%`
-            }
-          ]} 
-        />
-      </View>
-      <Text style={[styles.progressText, { 
-        color: currentTheme.colors.text + '70',
-      }]}>
-        {currentStep + 1} of {totalSteps}
-      </Text>
-    </View>
-  );
-
-  const renderNavigationButtons = () => (
-    <View style={[styles.navigationContainer, { backgroundColor: currentTheme.colors.background }]}>
-      <TouchableOpacity
-        style={[
-          styles.backButton,
-          currentStep === 0 && styles.hiddenButton
-        ]}
-        onPress={handleBack}
-        disabled={currentStep === 0}
-        activeOpacity={0.7}
-      >
-        {currentStep > 0 && (
-          <>
-            <Ionicons name="chevron-back" size={20} color={currentTheme.colors.text} />
-            <Text style={[styles.backButtonText, { 
-              color: currentTheme.colors.text,
-            }]}>Back</Text>
-          </>
-        )}
-      </TouchableOpacity>
-
-      {currentStep < totalSteps - 1 ? (
-        <TouchableOpacity
-          style={[
-            styles.nextButton,
-            { backgroundColor: currentTheme.colors.primary },
-            !canProceedFromStep() && { 
-              backgroundColor: currentTheme.colors.border,
-              opacity: 0.5,
-            }
-          ]}
-          onPress={handleNext}
-          disabled={!canProceedFromStep()}
-          activeOpacity={0.8}
-        >
-          <Text style={[styles.nextButtonText, { 
-            color: currentTheme.colors.background,
-          }]}>Next</Text>
-          <Ionicons name="chevron-forward" size={20} color={currentTheme.colors.background} />
-        </TouchableOpacity>
-      ) : (
-        <TouchableOpacity
-          style={[
-            styles.nextButton,
-            { backgroundColor: currentTheme.colors.primary },
-            (!canProceedFromStep() || isCreatingProfile) && { 
-              backgroundColor: currentTheme.colors.border,
-              opacity: 0.5,
-            }
-          ]}
-          onPress={handleComplete}
-          disabled={!canProceedFromStep() || isCreatingProfile}
-          activeOpacity={0.8}
-        >
-          {isCreatingProfile ? (
-            <ActivityIndicator size="small" color={currentTheme.colors.background} />
-          ) : (
-            <>
-              <Text style={[styles.nextButtonText, { 
-                color: currentTheme.colors.background,
-              }]}>Start lifting</Text>
-              <Ionicons name="arrow-forward" size={20} color={currentTheme.colors.background} />
-            </>
-          )}
-        </TouchableOpacity>
-      )}
-    </View>
-  );
-
   return (
     <Modal visible={visible} animationType="slide" presentationStyle="fullScreen">
-      <View style={[styles.container, { backgroundColor: currentTheme.colors.background }]}>
+      <KeyboardAvoidingView
+        style={[layout.flex1, { backgroundColor: currentTheme.colors.background, paddingTop: insets.top + space.lg }]}
+        behavior={Platform.OS === 'ios' ? 'padding' : undefined}
+      >
+        <View style={styles.progress}>
+          <SoftBar progress={(currentStep + 1) / totalSteps} color={currentTheme.colors.primary} />
+          <Text variant="meta" tone="muted">Step {currentStep + 1} of {totalSteps}</Text>
+        </View>
         <ScrollView
-          contentContainerStyle={styles.scrollContent}
+          contentContainerStyle={styles.scroll}
           showsVerticalScrollIndicator={false}
           keyboardShouldPersistTaps="handled"
           keyboardDismissMode="interactive"
         >
-          {renderProgressBar()}
-          <Animated.View key={currentStep} entering={FadeInDown.duration(280)}>
+          <Animated.View key={currentStep} entering={FadeIn.duration(220)} style={styles.step}>
             {renderStep()}
           </Animated.View>
         </ScrollView>
-        {renderNavigationButtons()}
-      </View>
+        <View style={[styles.actions, { paddingBottom: insets.bottom + space.md }]}>
+          {currentStep > 0 ? (
+            <StatusButton title="Back" variant="secondary" size="large" onPress={handleBack} disabled={isCreatingProfile} />
+          ) : null}
+          <StatusButton
+            title={currentStep === 0 ? 'Get started' : !isLastStep ? 'Next' : isCreatingProfile ? 'Setting up...' : 'Start lifting'}
+            size="large"
+            onPress={isLastStep ? handleComplete : handleNext}
+            disabled={!canProceedFromStep() || isCreatingProfile}
+            style={layout.flex1}
+          />
+        </View>
+      </KeyboardAvoidingView>
     </Modal>
   );
 }
 
+function StepText({ title, subtitle }: { title: string; subtitle: string }) {
+  return (
+    <View style={styles.stepText}>
+      <Text variant="screenTitle" weight="bold" tone="primary">{title}</Text>
+      <Text variant="body" tone="secondary" style={styles.subtitle}>{subtitle}</Text>
+    </View>
+  );
+}
+
+// The starting rank is the one display glyph here, larger than the type scale.
+const START_RANK_SIZE = 88;
+
 const styles = StyleSheet.create({
-  container: {
-    flex: 1,
-  },
-  scrollContent: {
-    flexGrow: 1,
-    justifyContent: 'center',
-    paddingHorizontal: 24,
-    paddingTop: 80,
-    paddingBottom: 140,
-  },
-  progressBarContainer: {
-    alignItems: 'center',
-    marginBottom: 50,
-  },
-  progressBar: {
-    width: '80%',
-    height: 6,
-    borderRadius: 3,
-    marginBottom: 12,
-  },
-  progressFill: {
-    height: '100%',
-    borderRadius: 3,
-  },
-  progressText: {
-    fontSize: 14,
-    fontWeight: '500',
-  },
-  stepContent: {
-    alignItems: 'center',
-    paddingHorizontal: 20,
-  },
-  logo: {
-    width: 100,
-    height: 100,
-    marginBottom: 32,
-  },
-  welcomeTitle: {
-    fontSize: 36,
-    fontWeight: 'bold',
-    textAlign: 'center',
-    marginBottom: 20,
-  },
-  welcomeSubtitle: {
-    fontSize: 18,
-    textAlign: 'center',
-    lineHeight: 26,
-    marginBottom: 24,
-    paddingHorizontal: 20,
-  },
-  stepIndicator: {
-    fontSize: 14,
-    textAlign: 'center',
-  },
-  // The tier letter as display glyph — same treatment as the Career hero.
-  payoffTier: {
-    fontSize: 88,
-    fontWeight: '800',
-    textAlign: 'center',
-    marginBottom: 16,
-  },
-  tierLadderRow: {
-    flexDirection: 'row',
-    alignItems: 'baseline',
-    gap: 14,
-    marginBottom: 24,
-  },
-  tierLadderLetter: {
-    fontWeight: '800',
-  },
-  stepTitle: {
-    fontSize: 32,
-    fontWeight: '600',
-    textAlign: 'center',
-    marginBottom: 16,
-  },
-  stepSubtitle: {
-    fontSize: 16,
-    textAlign: 'center',
-    lineHeight: 24,
-    marginBottom: 40,
-    paddingHorizontal: 20,
-  },
-  inputWrapper: {
-    width: '100%',
-    marginBottom: 20,
-  },
-  inputComponent: {
-    marginBottom: 0,
-  },
+  progress: { gap: space.sm, paddingHorizontal: space.section },
+  scroll: { flexGrow: 1, padding: space.section },
+  step: { gap: space.section },
+  stepText: { gap: space.sm },
+  subtitle: { lineHeight: lineHeightFor(type.body) },
+  logo: { width: 80, height: 80, marginTop: space.section },
+  ranks: { flexDirection: 'row', gap: space.lg },
+  rankLetter: { fontFamily: STATUS_FONT.bold },
+  startRank: { fontFamily: STATUS_FONT.black, fontSize: START_RANK_SIZE, lineHeight: lineHeightFor(START_RANK_SIZE) },
   ageInput: {
-    textAlign: 'center',
-    fontSize: 24,
-    fontWeight: 'bold',
-    paddingVertical: 16,
-    paddingHorizontal: 20,
-    borderRadius: 12,
-    borderWidth: 1,
-    marginHorizontal: 40,
-  },
-  navigationContainer: {
-    position: 'absolute',
-    bottom: 0,
-    left: 0,
-    right: 0,
-    flexDirection: 'row',
-    justifyContent: 'space-between',
-    alignItems: 'center',
-    paddingHorizontal: 24,
-    paddingVertical: 24,
-    paddingBottom: 50,
-    borderTopWidth: 1,
-    borderTopColor: 'rgba(128, 128, 128, 0.2)',
-  },
-  backButton: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    paddingVertical: 12,
-    paddingHorizontal: 16,
-    gap: 8,
-  },
-  hiddenButton: {
-    opacity: 0,
-  },
-  backButtonText: {
-    fontSize: 16,
-    fontWeight: '500',
-  },
-  nextButton: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    paddingVertical: 16,
-    paddingHorizontal: 32,
-    borderRadius: 16,
-    gap: 8,
-    shadowColor: '#000',
-    shadowOffset: {
-      width: 0,
-      height: 2,
-    },
-    shadowOpacity: 0.2,
-    shadowRadius: 4,
-    elevation: 4,
-  },
-  nextButtonText: {
-    fontSize: 16,
+    fontSize: type.statHero,
     fontWeight: '600',
+    paddingVertical: space.lg,
+    paddingHorizontal: space.lg,
+    borderRadius: radius.control,
+    backgroundColor: surface.card,
   },
-}); 
+  actions: { flexDirection: 'row', gap: space.md, paddingHorizontal: space.section, paddingTop: space.md },
+});

@@ -52,6 +52,15 @@ const shortName = (s: string) => s.replace(/\s*\([^)]*\)\s*$/, '').trim();
 
 const COMEBACK_MIN_DAYS = 7;
 
+// Past this, the workout was left open rather than trained.
+const MAX_REAL_MINUTES = 10 * 60;
+
+/** Session length in minutes; 0 when unknown or not believable. */
+export function sessionMinutes(workout: LoggedWorkout): number {
+  const minutes = workout.estimatedDuration || 0;
+  return minutes > MAX_REAL_MINUTES ? 0 : minutes;
+}
+
 // Primary muscles, ordered by sets hitting them.
 function sessionMuscles(workout: LoggedWorkout): MuscleGroup[] {
   const counts = new Map<MuscleGroup, number>();
@@ -204,7 +213,7 @@ export function buildSessionRecaps(
       volumeLbs: myVol,
       volumeDisplay: Math.round(convertWeight(myVol, 'lbs', weightUnit)),
       sets: wStats.totalSets,
-      durationMin: workout.estimatedDuration || 0,
+      durationMin: sessionMinutes(workout),
       muscles,
       split: muscles.length > 0 ? (MUSCLE_TO_PPL[muscles[0]] ?? null) : null,
       lineup: sessionLineup(workout, weightUnit),
