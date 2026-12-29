@@ -5,6 +5,7 @@
 import {
   ALL_BODY_REGIONS,
   BodyRegion,
+  RANK_GROUPS,
   regionMeta,
   regionsForExercise,
 } from '@/lib/data/bodyRegions';
@@ -89,17 +90,23 @@ function round1(n: number): number {
   return Math.round(n * 10) / 10;
 }
 
-// The single-lift improvement that ranks the muscle up with the smallest climb.
-function nextTierTarget(lifts: RegionLift[], percentile: number, profile: RankProfile): NextTierTarget | null {
+const average = (ns: number[]) => ns.reduce((a, b) => a + b, 0) / ns.length;
+
+// The single-lift improvement that ranks up with the smallest climb. `muscles`
+// holds each muscle's lifts; the rank is the average across them.
+function nextTierTarget(muscles: RegionLift[][], percentile: number, profile: RankProfile): NextTierTarget | null {
   const next = TIER_THRESHOLDS.find(t => t.threshold > percentile);
   if (!next) return null;
 
+  const lifts = new Map(muscles.flat().map(l => [l.exerciseId, l]));
   let best: { climb: number; target: NextTierTarget } | null = null;
-  for (const lift of lifts) {
-    const others = lifts.filter(l => l !== lift);
+  for (const lift of lifts.values()) {
     for (let p = lift.percentile + 1; p <= 99; p++) {
       if (best && p - lift.percentile >= best.climb) break;
-      if (Math.round(regionPercentile([...others, { ...lift, percentile: p }])) < next.threshold) continue;
+      const raised = muscles.map(ls =>
+        regionPercentile(ls.map(l => (l.exerciseId === lift.exerciseId ? { ...l, percentile: p } : l))),
+      );
+      if (Math.round(average(raised)) < next.threshold) continue;
       const target = valueForPercentile(lift.exerciseId, lift.metric, p, profile);
       if (target !== null) {
         best = {
@@ -118,6 +125,8 @@ function nextTierTarget(lifts: RegionLift[], percentile: number, profile: RankPr
   }
   return best?.target ?? null;
 }
+
+const toRankProfile = (p: BodyGraphProfile): RankProfile => ({ bodyweightLbs: p.bodyWeightLbs, gender: p.gender, age: p.age });
 
 export function computeBodyGraph(
   history: LoggedWorkout[],
@@ -159,7 +168,7 @@ export function computeBodyGraph(
   }
 
   // Region → ranked lifts that train it as a main muscle.
-  const rankProfile: RankProfile = { bodyweightLbs: profile.bodyWeightLbs, gender: profile.gender, age: profile.age };
+  const rankProfile = toRankProfile(profile);
   const regionLifts = new Map<BodyRegion, RegionLift[]>();
   for (const [exerciseId, sets] of rankableSets) {
     const catalog = getExercise(exerciseId);
@@ -190,7 +199,7 @@ export function computeBodyGraph(
       percentile,
       tier: percentile === null ? null : getStrengthTier(percentile),
       lifts,
-      next: percentile === null ? null : nextTierTarget(lifts, percentile, rankProfile),
+      next: percentile === null ? null : nextTierTarget([lifts], percentile, rankProfile),
       setsPerWeek,
       training: trainingLevel(setsPerWeek),
       lastTrained: last === undefined ? null : new Date(last),
@@ -203,29 +212,43 @@ function tierRank(tier: StrengthTier): number {
   return TIER_THRESHOLDS.findIndex(t => t.label === tier);
 }
 
-export interface RankUp {
-  region: BodyRegion;
-  from: StrengthTier;
+export interface MuscleRank {
+  label: string;
+  regions: RegionState[];
+  percentile: number | null; // average of its ranked regions
+  tier: StrengthTier | null;
+  next: NextTierTarget | null;
 }
 
-/** Muscles that rank higher now than in `before`. First-time ranks don't count. */
-export function rankUpsSince(before: RegionState[], now: RegionState[]): RankUp[] {
-  const old = new Map(before.map(r => [r.region, r.tier]));
-  return now.flatMap(r => {
-    const from = old.get(r.region);
-    return from && r.tier && tierRank(r.tier) > tierRank(from) ? [{ region: r.region, from }] : [];
+/** The five muscles shown on screen, rolled up from the finer regions. */
+export function muscleRanks(regions: RegionState[], profile: BodyGraphProfile): MuscleRank[] {
+  const byId = new Map(regions.map(r => [r.region, r]));
+  return RANK_GROUPS.map(({ label, regions: ids }) => {
+    const members = ids.flatMap(id => byId.get(id) ?? []);
+    const lifts = members.filter(m => m.lifts.length > 0).map(m => m.lifts);
+    if (!lifts.length) return { label, regions: members, percentile: null, tier: null, next: null };
+    const percentile = Math.round(average(lifts.map(regionPercentile)));
+    return {
+      label,
+      regions: members,
+      percentile,
+      tier: getStrengthTier(percentile),
+      next: nextTierTarget(lifts, percentile, toRankProfile(profile)),
+    };
   });
 }
 
-/** The muscles nearest their next rank, one per lift so the advice doesn't repeat. */
-export function closestRankUps(regions: RegionState[], count: number): (RegionState & { next: NextTierTarget })[] {
-  const gap = (r: RegionState) => (TIER_THRESHOLDS.find(t => t.label === r.next?.tier)?.threshold ?? 0) - (r.percentile ?? 0);
-  const seen = new Set<string>();
-  return regions
-    .filter((r): r is RegionState & { next: NextTierTarget } => r.next !== null)
-    .sort((a, b) => gap(a) - gap(b))
-    .filter(r => !seen.has(r.next.exerciseId) && seen.add(r.next.exerciseId))
-    .slice(0, count);
+/** Labels of muscles that rank higher now than before. Only regions ranked back
+ *  then are compared, so a first-time lift doesn't read as progress. */
+export function muscleRankUps(before: RegionState[], now: RegionState[], profile: BodyGraphProfile): string[] {
+  const rankedThen = new Set(before.filter(r => r.tier).map(r => r.region));
+  const old = new Map(muscleRanks(before, profile).map(m => [m.label, m.tier]));
+  return muscleRanks(now.filter(r => rankedThen.has(r.region)), profile)
+    .filter(m => {
+      const from = old.get(m.label);
+      return !!from && !!m.tier && tierRank(m.tier) > tierRank(from);
+    })
+    .map(m => m.label);
 }
 
 // Sub-tier ranks a region must trail the overall tier by to count as lagging.

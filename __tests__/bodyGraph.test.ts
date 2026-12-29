@@ -2,14 +2,15 @@ import { ALL_BODY_REGIONS, BODY_REGIONS, regionsForExercise } from '@/lib/data/b
 import { EXERCISE_REGIONS } from '@/lib/data/exerciseRegions';
 import { calculateStrengthPercentile, getStrengthTier, MALE_STANDARDS } from '@/lib/data/strengthStandards';
 import {
-  closestRankUps,
   computeBodyGraph,
   findLaggingRegion,
-  rankUpsSince,
+  muscleRanks,
+  muscleRankUps,
   regionPercentile,
   RegionState,
   trainingLevel,
 } from '@/lib/gamification/bodyGraph';
+import { muscleHint } from '@/lib/gamification/bodyGraphDisplay';
 import { EXERCISE_CATALOG } from '@/lib/workout/exerciseCatalog';
 import { LoggedWorkout } from '@/types';
 
@@ -187,19 +188,44 @@ describe('trainingLevel + findLaggingRegion', () => {
   });
 });
 
-describe('rank movement', () => {
-  const graph = (weight: number) =>
-    computeBodyGraph([workout('a', 1, [{ id: 'bench-press-barbell', weight, reps: 5 }, { id: 'romanian-deadlift-barbell', weight: 225, reps: 5 }])], profile, NOW);
+describe('muscleRanks', () => {
+  const graph = (lifts: { id: string; weight: number; reps: number }[]) =>
+    computeBodyGraph([workout('a', 1, lifts)], profile, NOW);
+  const bench = (weight: number) => ({ id: 'bench-press-barbell', weight, reps: 5 });
+  const squat = { id: 'squat-barbell', weight: 185, reps: 5 };
+  const rdl = (weight: number) => ({ id: 'romanian-deadlift-barbell', weight, reps: 5 });
+  const find = (regions: RegionState[], label: string) => muscleRanks(regions, profile).find(m => m.label === label)!;
 
-  it('lists muscles that moved up, not unchanged or first-time ones', () => {
-    expect(rankUpsSince(graph(135), graph(225)).map(u => u.region)).toEqual(['chest']);
-    expect(rankUpsSince(graph(225), graph(135))).toEqual([]);
-    expect(rankUpsSince(computeBodyGraph([], profile, NOW), graph(225))).toEqual([]);
+  it('shows five muscles, unranked without lifts', () => {
+    const ranks = muscleRanks(graph([]), profile);
+    expect(ranks.map(m => m.label)).toEqual(['Chest', 'Back', 'Shoulders', 'Arms', 'Legs']);
+    expect(ranks.every(m => m.tier === null && m.next === null)).toBe(true);
   });
 
-  it('suggests each lift once', () => {
-    const lifts = closestRankUps(graph(185), 3).map(r => r.next.exerciseId);
-    expect(lifts.length).toBeGreaterThan(1);
-    expect(new Set(lifts).size).toBe(lifts.length);
+  it('reaches the promised rank when the suggested gain is made', () => {
+    const before = find(graph([bench(185)]), 'Chest');
+    const after = find(graph([{ id: before.next!.exerciseId, weight: Math.ceil(before.next!.target), reps: 1 }]), 'Chest');
+    expect(after.tier).toBe(before.next!.tier);
+  });
+
+  it('hints at a realistic gain, or names the weak spot', () => {
+    const chest = find(graph([bench(185)]), 'Chest');
+    expect(muscleHint(chest, 'lbs')).toMatch(/lb more on Bench Press 1RM for /);
+    const legs = find(graph([squat, rdl(275)]), 'Legs');
+    expect(muscleHint({ ...legs, next: { ...legs.next!, target: 450, delta: 124 } }, 'lbs')).toBe('Weakest spot: quads');
+    expect(muscleHint(find(graph([]), 'Arms'), 'lbs')).toBeNull();
+  });
+
+  it('averages the regions inside a muscle', () => {
+    const regions = graph([squat, rdl(275)]);
+    const ranked = regions.filter(r => ['quads', 'hamstrings', 'glutes', 'calves'].includes(r.region) && r.percentile !== null);
+    const mean = ranked.reduce((sum, r) => sum + r.percentile!, 0) / ranked.length;
+    expect(Math.abs(find(regions, 'Legs').percentile! - mean)).toBeLessThanOrEqual(1);
+  });
+
+  it('reports rank ups, but not first-time lifts', () => {
+    expect(muscleRankUps(graph([bench(135)]), graph([bench(225)]), profile)).toEqual(['Chest']);
+    expect(muscleRankUps(graph([bench(225)]), graph([bench(135)]), profile)).toEqual([]);
+    expect(muscleRankUps(graph([squat]), graph([squat, rdl(405)]), profile)).not.toContain('Back');
   });
 });

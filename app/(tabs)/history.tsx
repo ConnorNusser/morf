@@ -19,7 +19,7 @@ import { useCustomExercises } from "@/contexts/CustomExercisesContext";
 import { useTheme } from "@/contexts/ThemeContext";
 import { useUser } from "@/contexts/UserContext";
 import { getStrengthTier } from "@/lib/data/strengthStandards";
-import { computeBodyGraph } from "@/lib/gamification/bodyGraph";
+import { computeBodyGraph, muscleRanks, muscleRankUps } from "@/lib/gamification/bodyGraph";
 import { attributeAchievements } from "@/lib/history/achievementAttribution";
 import { buildExerciseStats } from "@/lib/history/exerciseStats";
 import { computeExerciseTrend } from "@/lib/history/exerciseTrend";
@@ -252,8 +252,8 @@ export default function HistoryScreen() {
     [bodyweightLbs, gender, userProfile?.age],
   );
 
-  // Muscle ranks now, and as they stood 30 days ago.
-  const [regions, previousRegions] = useMemo(() => {
+  // Muscle ranks, and which went up in the last 30 days.
+  const [muscles, rankedUp] = useMemo(() => {
     if (!grading) return [[], []];
     const profile = {
       bodyWeightLbs: grading.bodyweightLbs,
@@ -262,7 +262,11 @@ export default function HistoryScreen() {
     };
     const monthAgo = new Date(Date.now() - 30 * DAY_MS);
     const earlier = workouts.filter((w) => new Date(w.createdAt) < monthAgo);
-    return [computeBodyGraph(workouts, profile), computeBodyGraph(earlier, profile, monthAgo)];
+    const regions = computeBodyGraph(workouts, profile);
+    return [
+      muscleRanks(regions, profile),
+      muscleRankUps(computeBodyGraph(earlier, profile, monthAgo), regions, profile),
+    ];
   }, [workouts, grading]);
 
   const liftsWithData = useMemo(() => {
@@ -333,7 +337,7 @@ export default function HistoryScreen() {
               <React.Fragment key={replayKey}>
                 <OverallStatsCard stats={overallStats} animateFrom={replayFrom} />
                 <Card title="Muscle ranks">
-                  <MuscleMap regions={regions} previous={previousRegions} unit={weightUnit} />
+                  <MuscleMap muscles={muscles} rankedUp={rankedUp} unit={weightUnit} />
                 </Card>
                 <TotalClubCard workouts={workouts} />
                 {userProgress.length > 0 && (

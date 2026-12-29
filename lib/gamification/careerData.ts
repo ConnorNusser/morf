@@ -6,7 +6,7 @@ import { calculateOverallPercentile } from '@/lib/utils/utils';
 import { convertWeight, UserProfile, UserProgress, WeightUnit } from '@/types';
 import { Achievement, newlyUnlocked, unlockedIds } from './achievements';
 import { CareerStats } from './careerStats';
-import { computeBodyGraph, findLaggingRegion, RegionState } from './bodyGraph';
+import { computeBodyGraph, findLaggingRegion, muscleRanks, MuscleRank, RegionState } from './bodyGraph';
 import { LevelProgress } from './levelCurve';
 import { XpLedger } from './xp';
 import { iconUnlockContext, resolveProfileIconId } from './profileIcons';
@@ -30,6 +30,7 @@ export interface CareerData {
   level: LevelProgress;
   xp: XpLedger;
   bodyGraph: RegionState[]; // empty until bodyweight is set
+  muscles: MuscleRank[]; // likewise
   laggingRegion: RegionState | null;
 }
 
@@ -104,6 +105,8 @@ export async function loadCareerData(): Promise<CareerData> {
 
   const bodyGraph =
     bodyWeightLbs > 0 ? computeBodyGraph(history, { bodyWeightLbs, gender: profile.gender, age: profile.age }) : [];
+  const muscles =
+    bodyGraph.length > 0 ? muscleRanks(bodyGraph, { bodyWeightLbs, gender: profile.gender, age: profile.age }) : [];
 
   const timeline = computeTierTimeline(
     history,
@@ -133,6 +136,7 @@ export async function loadCareerData(): Promise<CareerData> {
     level,
     xp,
     bodyGraph,
+    muscles,
     laggingRegion: findLaggingRegion(bodyGraph, overall),
   };
 }

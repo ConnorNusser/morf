@@ -3,7 +3,6 @@
 import AchievementBadge from '@/components/gamification/AchievementBadge';
 import AchievementModal, { AchievementModalItem } from '@/components/gamification/AchievementModal';
 import MuscleMap from '@/components/gamification/MuscleMap';
-import MuscleDetailSheet from '@/components/gamification/MuscleDetailSheet';
 import IconButton from '@/components/IconButton';
 import { Text, useInk } from '@/components/Themed';
 import Card from '@/components/Card';
@@ -16,7 +15,6 @@ import StatRow from '@/components/ui/StatRow';
 import StatusChip from '@/components/ui/StatusChip';
 import StrengthHeadline from '@/components/ui/StrengthHeadline';
 import { useTheme } from '@/contexts/ThemeContext';
-import { useTrainRegion } from '@/hooks/useTrainRegion';
 import { PPL_COLORS, PPL_LABELS, PPLCategory } from '@/lib/data/pplCategories';
 import { emblemFor } from '@/lib/gamification/achievementEmblems';
 import {
@@ -26,7 +24,7 @@ import {
   summarizeAchievements,
   unlockedIds,
 } from '@/lib/gamification/achievements';
-import { RegionState } from '@/lib/gamification/bodyGraph';
+import { MuscleRank } from '@/lib/gamification/bodyGraph';
 import { CareerData, loadCareerData } from '@/lib/gamification/careerData';
 import { CareerStats, formatCompact, volumeComparison } from '@/lib/gamification/careerStats';
 import { LevelProgress } from '@/lib/gamification/levelCurve';
@@ -123,7 +121,7 @@ export default function CareerModal({ visible, onClose }: Props) {
             </View>
           </ViewShot>
           <PersonalRecords prs={data.prs} stats={data.stats} />
-          <BodySection regions={data.bodyGraph} unit={data.stats.unit} onLeave={onClose} />
+          <BodySection muscles={data.muscles} unit={data.stats.unit} onLeave={onClose} />
           <Progression timeline={data.timeline} stats={data.stats} />
           <ConsistencyView heatmap={data.heatmap} unit={data.stats.unit} />
           <Achievements achievements={data.achievements} unlockedAt={data.achievementUnlockedAt} newIds={newIds} />
@@ -327,12 +325,12 @@ function ConsistencyView({ heatmap, unit }: { heatmap: TrainingHeatmap; unit: st
   );
 }
 
-// ---- Your body: tap a muscle for detail ----
-function BodySection({ regions, unit, onLeave }: { regions: RegionState[]; unit: WeightUnit; onLeave: () => void }) {
+// ---- Your body ----
+function BodySection({ muscles, unit, onLeave }: { muscles: MuscleRank[]; unit: WeightUnit; onLeave: () => void }) {
   return (
     <View>
       <SectionLabel>Muscle ranks</SectionLabel>
-      <MuscleMap regions={regions} unit={unit} onLeave={onLeave} />
+      <MuscleMap muscles={muscles} unit={unit} onLeave={onLeave} />
     </View>
   );
 }

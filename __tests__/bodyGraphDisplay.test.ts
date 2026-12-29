@@ -1,18 +1,15 @@
 import { regionsInView } from '@/components/gamification/bodyGraphPaths';
 import { ALL_BODY_REGIONS, BODY_REGIONS } from '@/lib/data/bodyRegions';
-import { NextTierTarget } from '@/lib/gamification/bodyGraph';
 import {
   formatE1rm,
-  formatNextTierLine,
+  formatGain,
   formatSetsPerWeek,
   formatTierUp,
   laggingLine,
   ordinal,
   regionFill,
   roundDelta,
-  setsBar,
   tierUpGraphStates,
-  trainRegionRequest,
 } from '@/lib/gamification/bodyGraphDisplay';
 
 describe('regionFill', () => {
@@ -32,39 +29,17 @@ describe('regionFill', () => {
   });
 });
 
-describe('next-tier line', () => {
-  const next: NextTierTarget = { tier: 'A-', exerciseId: 'bench', metric: 'e1rm', target: 250, delta: 11.2 };
-  it('rounds up to whole lb', () => {
-    expect(formatNextTierLine(next, 'Bench Press (Barbell)', 'lbs')).toBe('Add 12 lb to your Bench Press (Barbell) 1RM to reach A−');
-  });
-  it('converts to kg and rounds up to 0.5', () => {
-    // 11.2 lb = 5.08 kg → 5.5
-    expect(formatNextTierLine(next, 'Bench Press (Barbell)', 'kg')).toBe('Add 5.5 kg to your Bench Press (Barbell) 1RM to reach A−');
+describe('formatGain', () => {
+  it('rounds up to whole lb, or 0.5 kg', () => {
+    expect(formatGain('e1rm', 11.2, 'lbs')).toBe('12 lb');
+    expect(formatGain('e1rm', 11.2, 'kg')).toBe('5.5 kg'); // 5.08 kg
   });
   it('counts reps for bodyweight lifts', () => {
-    expect(formatNextTierLine({ ...next, metric: 'reps', target: 14, delta: 1 }, 'Pull-up', 'lbs')).toBe('Do 1 more rep of Pull-up to reach A−');
+    expect(formatGain('reps', 1, 'lbs')).toBe('1 rep');
   });
   it('never shows zero', () => {
     expect(roundDelta(0.1, 'lbs')).toBe(1);
     expect(roundDelta(0.1, 'kg')).toBe(0.5);
-  });
-});
-
-describe('setsBar', () => {
-  it('places the 10–20 band on a 25-set scale', () => {
-    const bar = setsBar(5);
-    expect(bar.scale).toBe(25);
-    expect(bar.bandStart).toBeCloseTo(0.4);
-    expect(bar.bandEnd).toBeCloseTo(0.8);
-    expect(bar.fill).toBeCloseTo(0.2);
-    expect(bar.status).toBe('below');
-  });
-  it('grows the scale past 25 and flags over-target', () => {
-    const bar = setsBar(30);
-    expect(bar.scale).toBe(30);
-    expect(bar.fill).toBe(1);
-    expect(bar.status).toBe('above');
-    expect(setsBar(15).status).toBe('in');
   });
 });
 
@@ -85,10 +60,6 @@ describe('copy', () => {
   it('tier-up lines', () => {
     expect(formatTierUp({ region: 'chest', from: 'B', to: 'B+' })).toBe('Chest B → B+');
     expect(formatTierUp({ region: 'quads', from: null, to: 'C' })).toBe('Quads ranked: C');
-  });
-  it('train request names the muscle group and region', () => {
-    expect(trainRegionRequest('hamstrings')).toBe('A legs workout that prioritizes my hamstrings');
-    expect(trainRegionRequest('rear-delts')).toBe('A shoulders workout that prioritizes my rear delts');
   });
   it('ordinals and e1RM', () => {
     expect([1, 2, 3, 4, 11, 12, 13, 21, 62, 100].map(ordinal)).toEqual([

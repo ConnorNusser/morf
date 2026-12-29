@@ -2,12 +2,11 @@
 // are trained but unranked get a neutral wash by volume; the rest stay dim.
 // Artwork lives in bodyGraphPaths.ts, fill rules in lib/gamification/bodyGraphDisplay.ts.
 import { Text, useInk } from '@/components/Themed';
-import { useTheme } from '@/contexts/ThemeContext';
 import { useUser } from '@/contexts/UserContext';
 import { BodyRegion, regionMeta } from '@/lib/data/bodyRegions';
 import { getBaseTier, RADAR_TIER_THRESHOLDS, StrengthTierBase, standardsSex, TIER_COLORS, tierFloorPercentile } from '@/lib/data/strengthStandards';
 import { RegionState } from '@/lib/gamification/bodyGraph';
-import { regionFill, SETS_TARGET } from '@/lib/gamification/bodyGraphDisplay';
+import { regionFill } from '@/lib/gamification/bodyGraphDisplay';
 import { tierFoil } from '@/lib/ui/tierFoil';
 import { mixHex, space } from '@/lib/ui/tokens';
 import React, { useEffect, useId, useMemo } from 'react';
@@ -35,18 +34,14 @@ const tierLight = (base: StrengthTierBase) => tierFoil(Math.max(1, tierFloorPerc
 
 interface Props {
   regions: RegionState[];
-  onRegionPress?: (region: RegionState) => void;
   /** Dims every other region (completion-screen mini view). */
   highlight?: BodyRegion[];
-  /** Small and non-interactive; shows only the views that contain a highlighted region. */
+  /** Small; shows only the views that contain a highlighted region. */
   compact?: boolean;
-  /** 'rank' colors by strength tier; 'training' fills with weekly sets toward the target. */
-  mode?: 'rank' | 'training';
 }
 
-export default function BodyGraph({ regions, onRegionPress, highlight, compact = false, mode = 'rank' }: Props) {
+export default function BodyGraph({ regions, highlight, compact = false }: Props) {
   const ink = useInk();
-  const { currentTheme } = useTheme();
   const { userProfile } = useUser();
   const sex = standardsSex(userProfile?.gender ?? 'male');
   const gradientId = `tier${useId().replace(/[^a-zA-Z0-9]/g, '')}`;
@@ -72,8 +67,6 @@ export default function BodyGraph({ regions, onRegionPress, highlight, compact =
     const needed = both.filter(v => highlight.some(r => regionMeta(r).view === v));
     return needed.length ? needed : ['front'];
   }, [compact, highlight]);
-
-  const interactive = !compact && !!onRegionPress;
 
   const renderFigure = (view: FigureView) => {
     const figure: Figure = FIGURES[sex][view];
@@ -101,18 +94,8 @@ export default function BodyGraph({ regions, onRegionPress, highlight, compact =
                 <G
                   key={region}
                   opacity={dimmed ? DIMMED_OPACITY : 1}
-                  onPress={interactive && state ? () => onRegionPress?.(state) : undefined}
                 >
-                  {mode === 'training' ? (
-                    <>
-                      <Shapes paths={paths} fill={ink.ghost} />
-                      {state && state.setsPerWeek > 0 ? (
-                        <G opacity={0.25 + 0.75 * Math.min(1, state.setsPerWeek / SETS_TARGET.min)}>
-                          <Shapes paths={paths} fill={currentTheme.colors.primary} />
-                        </G>
-                      ) : null}
-                    </>
-                  ) : fill.kind === 'tier' ? (
+                  {fill.kind === 'tier' ? (
                     <Shapes paths={paths} fill={`url(#${gradientId}${getBaseTier(fill.tier)})`} />
                   ) : (
                     <>
@@ -140,9 +123,7 @@ export default function BodyGraph({ regions, onRegionPress, highlight, compact =
   };
 
   return (
-    <View>
-      <View style={styles.figures}>{views.map(renderFigure)}</View>
-    </View>
+    <View style={styles.figures}>{views.map(renderFigure)}</View>
   );
 }
 
