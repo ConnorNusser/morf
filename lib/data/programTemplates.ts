@@ -54,14 +54,14 @@ export const SLOTS = {
   horiz_press: { label: 'Horizontal Press', target: 'chest', options: ['bench-press-barbell', 'bench-press-dumbbells', 'bench-press-smith-machine', 'bench-press-machine', 'push-up-bodyweight'] },
   incline_press: { label: 'Incline Press', target: 'chest', options: ['incline-bench-press-barbell', 'incline-bench-press-dumbbells', 'bench-press-machine', 'push-up-bodyweight'] },
   chest_fly: { label: 'Chest Fly', target: 'chest', options: ['chest-fly-cables', 'flyes-dumbbells', 'chest-fly-machine', 'crossover-cables'] },
-  dips: { label: 'Dips', target: 'chest', options: ['dip-bodyweight'] },
+  dips: { label: 'Dips', target: 'chest', options: ['dip-bodyweight', 'tricep-dip-machine'] },
   ohp: { label: 'Overhead Press', target: 'shoulders', options: ['overhead-press-barbell', 'shoulder-press-dumbbells', 'arnold-press-dumbbells', 'overhead-press-machine'] },
   lateral_raise: { label: 'Lateral Raise', target: 'shoulders', options: ['lateral-raise-dumbbells', 'lateral-raise-cables'] },
   rear_delt: { label: 'Rear Delt', target: 'shoulders', options: ['rear-delt-fly-cables', 'rear-delt-fly-dumbbells'] },
   triceps: { label: 'Triceps', target: 'arms', options: ['tricep-pushdown-cables', 'skull-crushers-dumbbells', 'overhead-tricep-extension-cables', 'tricep-extension-dumbbells', 'dip-bodyweight'] },
 
   // --- Pull ---
-  vert_pull: { label: 'Vertical Pull', target: 'back', options: ['pull-up-bodyweight', 'lat-pulldown-cables', 'assisted-pull-up-machine'] },
+  vert_pull: { label: 'Vertical Pull', target: 'back', options: ['pull-up-bodyweight', 'lat-pulldown-cables', 'lat-pulldown-machine', 'assisted-pull-up-machine', 'inverted-row-bodyweight'] },
   row: { label: 'Horizontal Row', target: 'back', options: ['row-barbell', 'row-dumbbells', 'row-cables', 'seated-row-machine', 'rowing-machine'] },
   deadlift: { label: 'Deadlift', target: 'back', options: ['deadlift-barbell', 'sumo-deadlift-barbell', 'romanian-deadlift-dumbbells'] },
   biceps: { label: 'Biceps', target: 'arms', options: ['bicep-curl-barbell', 'bicep-curl-dumbbells', 'bicep-curl-cables', 'preacher-curl-dumbbells'] },
