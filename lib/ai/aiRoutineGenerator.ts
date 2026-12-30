@@ -17,7 +17,13 @@ import { calculateStrengthPercentile, MALE_STANDARDS, FEMALE_STANDARDS } from '@
 import { determineTrainingAdvancement, PROGRAMMING_RULES } from '@/lib/workout/trainingAdvancement';
 import { classifyEquipment } from '@/lib/workout/equipmentProfile';
 import { ALL_EQUIPMENT, formatEquipmentList } from '@/lib/workout/equipment';
-import { buildDeterministicProgram } from '@/lib/workout/deterministicRoutineBuilder';
+import {
+  buildDeterministicProgram,
+  expandSkippedMuscles,
+  provenHardBodyweight,
+  trainsSkippedMuscle,
+  unprovenHardBodyweight,
+} from '@/lib/workout/deterministicRoutineBuilder';
 
 export { ProgramTemplate, TrainingGoal };
 
@@ -79,7 +85,7 @@ class AIRoutineGeneratorService {
     // API call). Limited/odd setups fall through to the AI.
     if (equipmentProfile.tier === 'standard') {
       try {
-        return this.buildDeterministic(options, equipmentProfile.available);
+        return await this.buildDeterministic(options, equipmentProfile.available);
       } catch (error) {
         console.error('Deterministic build failed, falling back to AI:', error);
       }
@@ -103,7 +109,8 @@ class AIRoutineGeneratorService {
   }
 
   /** Build a program from the deterministic template library for the given equipment. */
-  private buildDeterministic(options: GenerateRoutineOptions, equipment: Equipment[]): GeneratedRoutineProgram {
+  private async buildDeterministic(options: GenerateRoutineOptions, equipment: Equipment[]): Promise<GeneratedRoutineProgram> {
+    const workoutHistory = await storageService.getWorkoutHistory();
     return buildDeterministicProgram({
       goal: options.trainingGoal,
       days: options.weeklyDays,
@@ -114,6 +121,7 @@ class AIRoutineGeneratorService {
       ignoredMuscles: options.ignoredMuscles,
       includedExerciseIds: options.includedExercises,
       excludedExerciseIds: options.excludedExercises,
+      provenExerciseIds: provenHardBodyweight(workoutHistory),
     });
   }
 
@@ -360,12 +368,21 @@ class AIRoutineGeneratorService {
 
     console.log(`[RoutineGenerator] Training advancement: ${advancementResult.level} (source: ${advancementResult.source}, confidence: ${advancementResult.confidence})`);
 
+    // Keep excluded lifts, skipped areas and too-hard bodyweight lifts off the list
+    // the model picks from. An explicit must-include wins over the last two.
     let filteredExerciseNames = allExerciseNames;
-    if (options.excludedExercises && options.excludedExercises.length > 0) {
+    const ignoredMuscles = expandSkippedMuscles(options.ignoredMuscles, options.focusMuscles);
+    const tooHard = unprovenHardBodyweight(options.experienceLevel, provenHardBodyweight(workoutHistory));
+    if (options.excludedExercises?.length || ignoredMuscles.length || tooHard.length) {
       const excludedSet = new Set(options.excludedExercises);
+      const includedSet = new Set(options.includedExercises);
+      const ignoredSet = new Set(ignoredMuscles);
       filteredExerciseNames = allExerciseNames.filter(name => {
         const exercise = [...availableExercises, ...customExercises].find(e => e.name === name);
-        return !exercise || !excludedSet.has(exercise.id);
+        if (!exercise) return true;
+        if (excludedSet.has(exercise.id)) return false;
+        if (includedSet.has(exercise.id)) return true;
+        return !tooHard.includes(exercise.id) && !trainsSkippedMuscle({ primaryMuscles: exercise.primaryMuscles ?? [] }, ignoredSet);
       });
     }
 
@@ -392,7 +409,7 @@ class AIRoutineGeneratorService {
       allExerciseNames: filteredExerciseNames,
       weeklyDays: options.weeklyDays,
       focusMuscles: options.focusMuscles,
-      ignoredMuscles: options.ignoredMuscles,
+      ignoredMuscles,
       trainingAdvancement: {
         level: advancementResult.level,
         allowHeavySquatAndDeadliftSameDay: programmingConfig.allowHeavySquatAndDeadliftSameDay,

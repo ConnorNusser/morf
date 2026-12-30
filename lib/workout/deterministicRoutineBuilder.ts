@@ -4,7 +4,7 @@
  * GeneratedRoutineProgram shape the AI path produces, so downstream works unchanged.
  */
 
-import { Equipment, MuscleGroup, TrainingAdvancement } from '@/types';
+import { Equipment, LoggedWorkout, MuscleGroup, TrainingAdvancement } from '@/types';
 import { TrainingGoal } from '@/lib/ai/splitTemplates';
 import { EXERCISE_CATALOG } from '@/lib/workout/exerciseCatalog';
 import type { GeneratedRoutineDay, GeneratedRoutineProgram } from '@/lib/ai/aiRoutineGenerator';
@@ -29,6 +29,39 @@ export interface DeterministicBuildOptions {
   ignoredMuscles?: string[];
   includedExerciseIds?: string[];
   excludedExerciseIds?: string[];
+  /** Hard bodyweight lifts (HARD_BODYWEIGHT) the user has shown they can do. */
+  provenExerciseIds?: string[];
+}
+
+/** Bodyweight lifts many beginners can't do for a set. They get the easier
+ *  option in the slot until they've logged this many reps, or any added weight. */
+const HARD_BODYWEIGHT: Record<string, number> = { 'pull-up-bodyweight': 8, 'dip-bodyweight': 8 };
+
+export function provenHardBodyweight(history: LoggedWorkout[]): string[] {
+  const proven = new Set<string>();
+  for (const workout of history) {
+    for (const ex of workout.exercises ?? []) {
+      const reps = HARD_BODYWEIGHT[ex.id];
+      if (reps && ex.completedSets?.some(s => s.completed && s.reps > 0 && (s.weight > 0 || s.reps >= reps))) proven.add(ex.id);
+    }
+  }
+  return [...proven];
+}
+
+/** Hard bodyweight lifts to leave out for this level. */
+export function unprovenHardBodyweight(experience?: TrainingAdvancement, proven: string[] = []): string[] {
+  return experience === 'beginner' ? Object.keys(HARD_BODYWEIGHT).filter(id => !proven.includes(id)) : [];
+}
+
+/** The skip screen has no Glutes choice, so skipping legs covers glutes too
+ *  (deadlifts, hip thrusts), unless glutes were picked as a focus. */
+export function expandSkippedMuscles(ignored: string[] = [], focus: string[] = []): string[] {
+  return ignored.includes('legs') && !ignored.includes('glutes') && !focus.includes('glutes') ? [...ignored, 'glutes'] : ignored;
+}
+
+/** True when any of the exercise's main muscles is skipped, not just the first. */
+export function trainsSkippedMuscle(exercise: { primaryMuscles: string[] }, ignored: Set<string>): boolean {
+  return exercise.primaryMuscles.some(m => ignored.has(m));
 }
 
 interface ResolvedExercise {
@@ -103,9 +136,9 @@ function resolveSlot(
     const w = WORKOUT_BY_ID.get(id);
     if (!w) continue;
     if (!w.equipment.every(eq => available.has(eq))) continue;
-    // Reject by the exercise's actual primary muscle, not the slot's label — some
+    // Reject by the exercise's actual main muscles, not the slot's label — some
     // movements sit in a slot whose target differs from what they primarily hit.
-    if (w.primaryMuscles[0] && ignored.has(w.primaryMuscles[0])) continue;
+    if (trainsSkippedMuscle(w, ignored)) continue;
     return { id, name: w.name, isCompound: w.category === 'compound' };
   }
   return null;
@@ -186,7 +219,7 @@ function buildDay(
     if (used.has(inc.id)) { opts.pendingIncludes.splice(i, 1); continue; }
     const w = WORKOUT_BY_ID.get(inc.id);
     const fitsDay = w && w.primaryMuscles.some(m => template.targetMuscles.includes(m));
-    if (fitsDay && !opts.ignored.has(w!.primaryMuscles[0])) {
+    if (fitsDay && !trainsSkippedMuscle(w!, opts.ignored)) {
       used.add(inc.id);
       resolved.push({ ex: inc, isCore: false });
       opts.pendingIncludes.splice(i, 1);
@@ -263,9 +296,13 @@ export function buildDeterministicProgram(options: DeterministicBuildOptions): G
   const program = selectProgram(options.goal, options.days, options.experience);
 
   const available = new Set(options.equipment);
-  const excluded = new Set(options.excludedExerciseIds || []);
+  // Must-includes are placed separately, so asking for pull-ups still gets them.
+  const excluded = new Set([
+    ...(options.excludedExerciseIds || []),
+    ...unprovenHardBodyweight(options.experience, options.provenExerciseIds),
+  ]);
   const focus = new Set((options.focusMuscles || []) as MuscleGroup[]);
-  const ignored = new Set((options.ignoredMuscles || []) as MuscleGroup[]);
+  const ignored = new Set(expandSkippedMuscles(options.ignoredMuscles, options.focusMuscles) as MuscleGroup[]);
   const targetCount = options.exerciseCount?.max ?? 6;
 
   // Resolve must-include IDs up front so we can slot them into matching days.

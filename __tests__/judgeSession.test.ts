@@ -3,6 +3,14 @@ import { calculateRoutine, getExerciseAdherenceStatus } from '@/lib/workout/prog
 import { loadStep } from '@/lib/workout/progression';
 import { LoggedWorkout, Routine } from '@/types';
 
+// Fixtures are dated 2026-02-01; pin the clock so time off doesn't ease targets.
+beforeAll(() => {
+  jest.useFakeTimers({ doNotFake: ['nextTick', 'setImmediate'] }).setSystemTime(new Date('2026-02-03T12:00:00Z'));
+});
+afterAll(() => {
+  jest.useRealTimers();
+});
+
 const BENCH = 'bench-press-barbell';
 const SQUAT = 'squat-barbell';
 const DEADLIFT = 'deadlift-barbell';
@@ -115,5 +123,72 @@ describe('loadStep is proportional', () => {
     expect(loadStep(BENCH, 315, 'lbs')).toBe(10);
     expect(loadStep(SQUAT, 225, 'lbs')).toBe(10);
     expect(loadStep(DEADLIFT, 405, 'lbs')).toBe(20);
+  });
+});
+
+describe('the weight actually lifted wins over the weight asked for', () => {
+  const fives = routine(5, 5);
+  const did = (weight: number, reps: number, targetWeight: number, targetReps = 5) =>
+    next(Array.from({ length: 5 }, () => set(weight, reps, { targetWeight, targetReps })), fives);
+
+  it('follows a heavier choice in full', () => {
+    expect(did(185, 5, 95)).toMatchObject({ weight: 185, reps: 6, status: 'improving' });
+    expect(did(205, 5, 200, 6)).toMatchObject({ weight: 205, reps: 6, status: 'improving' });
+  });
+
+  it('follows a lighter choice, and does not call it improving', () => {
+    expect(did(100, 5, 200, 6)).toMatchObject({ weight: 100, reps: 6, status: 'easing' });
+  });
+
+  it('still eases a choice that was too heavy, measured from what was asked', () => {
+    const r = did(225, 2, 200);
+    expect(r.weight).toBeLessThan(225);
+    expect(r.weight).toBeGreaterThan(200);
+    expect(r.status).toBe('improving');
+  });
+
+  it('one odd set does not override the target', () => {
+    const t = { targetWeight: 135, targetReps: 8 };
+    expect(judgeSession([set(135, 8, t), set(135, 8, t), set(185, 2, t)])).toMatchObject({ weight: 135 });
+  });
+});
+
+describe('time off', () => {
+  const NOW = new Date('2026-02-03T12:00:00Z').getTime();
+  const after = (days: number, reps = 7) => {
+    const at = new Date(NOW - days * 86_400_000);
+    const rec = { exerciseId: SQUAT, isMainLift: true, weight: 315, reps, unit: 'lbs', updatedAt: new Date(at.getTime() + 500), bestE1RMLbs: 390 } as never;
+    const logged = { ...session(Array.from({ length: 5 }, () => set(315, reps)), SQUAT), createdAt: at };
+    const own = calculateRoutine(routine(5, 5, SQUAT), { [SQUAT]: rec }, 'lbs', [logged]).exercises[0];
+    const fresh = calculateRoutine(routine(5, 5, SQUAT), { [SQUAT]: rec }, 'lbs', []).exercises[0];
+    return { own: `${own.workingWeight}x${own.sets[0].reps} ${getExerciseAdherenceStatus(own)}`, newProgram: fresh.workingWeight };
+  };
+
+  it('three weeks or less changes nothing', () => {
+    expect(after(20)).toEqual({ own: '335x5 improving', newProgram: 315 });
+  });
+
+  it('three to eight weeks repeats last time', () => {
+    expect(after(28)).toEqual({ own: '315x7 holding', newProgram: 315 });
+  });
+
+  it('longer breaks start lighter, in a new program too', () => {
+    expect(after(60)).toEqual({ own: '285x5 easing', newProgram: 285 });
+    expect(after(120)).toEqual({ own: '270x5 easing', newProgram: 270 });
+    expect(after(400)).toEqual({ own: '235x5 easing', newProgram: 235 });
+  });
+
+  it('training the lift in another routine is not time off', () => {
+    const at = new Date(NOW - 30 * 86_400_000);
+    const rec = { exerciseId: SQUAT, isMainLift: true, weight: 225, reps: 10, unit: 'lbs', updatedAt: new Date(NOW - 86_400_000), bestE1RMLbs: 390 } as never;
+    const logged = { ...session(Array.from({ length: 5 }, () => set(315, 7)), SQUAT), createdAt: at };
+    expect(calculateRoutine(routine(5, 5, SQUAT), { [SQUAT]: rec }, 'lbs', [logged]).exercises[0].workingWeight).toBe(335);
+  });
+
+  it('bodyweight reps ease as well', () => {
+    const PULLUP = 'pull-up-bodyweight';
+    const at = new Date(NOW - 70 * 86_400_000);
+    const logged = { ...session([set(0, 12), set(0, 12), set(0, 12)], PULLUP), createdAt: at };
+    expect(calculateRoutine(routine(8, 3, PULLUP), {}, 'lbs', [logged]).exercises[0].sets[0].reps).toBe(10);
   });
 });

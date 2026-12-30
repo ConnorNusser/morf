@@ -6,8 +6,9 @@
  * heroic set can't decide it, and pyramids, top-single + back-offs, mixed
  * weights and missed sets all read the same way. That strength is then
  * re-expressed as "reps at the working weight": the weight the routine asked
- * for (recorded on the sets since targets were saved), else the median working
- * weight. The existing double-progression rule (progression.ts) decides what
+ * for (recorded on the sets since targets were saved), unless most sets were
+ * done at a different weight — then, as with no target, the median weight lifted.
+ * The lifter's own choice is the better guide to what they can do. The existing double-progression rule (progression.ts) decides what
  * comes next from those reps, so labels match what actually happened:
  * 135×5,5,5 against a 3×8 target is a miss, 135×12 is an overshoot.
  *
@@ -32,11 +33,15 @@ export interface SessionJudgement extends LastPerformance {
   e1rm: number;
   /** Reps the routine prescribed this session (first working set's target), if recorded. */
   targetReps?: number;
+  /** The weight the routine asked for, set only when most sets used another one. */
+  overriddenWeight?: number;
   /** Working sets judged. */
   sets: number;
 }
 
 const REP_CAP = 30;
+// Within 1% is the same weight (unit conversion rounding).
+const SAME_WEIGHT = 0.01;
 
 const upperMedian = (xs: number[]): number => {
   const s = [...xs].sort((a, b) => a - b);
@@ -75,9 +80,20 @@ export function judgeSession(sets: JudgedSet[]): SessionJudgement | null {
 
   const e1rm = upperMedian(judged.map(s => inUnit(s.weight, s.unit) * epleyFactor(Math.min(s.reps, REP_CAP))));
 
-  // Working weight: what the routine asked for, else the median weight lifted.
+  // Working weight: what the routine asked for, unless most sets ignored it.
   const target = judged.find(s => s.targetWeight != null && s.targetWeight > 0);
-  const weight = target ? inUnit(target.targetWeight!, target.unit) : upperMedian(judged.map(s => inUnit(s.weight, s.unit)));
+  const asked = target ? inUnit(target.targetWeight!, target.unit) : undefined;
+  const lifted = judged.map(s => inUnit(s.weight, s.unit));
+  const overridden = asked != null && lifted.filter(w => Math.abs(w - asked) > asked * SAME_WEIGHT).length > lifted.length / 2;
+  const weight = asked == null || overridden ? upperMedian(lifted) : asked;
 
-  return { weight, reps: repsAt(e1rm, weight), unit, e1rm, targetReps, sets: judged.length };
+  return {
+    weight,
+    reps: repsAt(e1rm, weight),
+    unit,
+    e1rm,
+    targetReps,
+    ...(overridden ? { overriddenWeight: asked } : null),
+    sets: judged.length,
+  };
 }
